@@ -1,5 +1,5 @@
 """
-Django settings for config project.
+Django settings for Fitopia API — ready for local + Docker production.
 """
 import os
 from pathlib import Path
@@ -7,12 +7,17 @@ from datetime import timedelta
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-dev-only-change-me-in-production",
-)
-
 DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() in ("1", "true", "yes")
+
+_secret = os.environ.get("DJANGO_SECRET_KEY", "").strip()
+if not _secret:
+    if DEBUG:
+        _secret = "django-insecure-dev-only-change-me-in-production"
+    else:
+        raise RuntimeError(
+            "DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is false."
+        )
+SECRET_KEY = _secret
 
 ALLOWED_HOSTS = [
     h.strip()
@@ -25,6 +30,13 @@ CSRF_TRUSTED_ORIGINS = [
     for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
     if o.strip()
 ]
+
+# true فقط وقتی پشت HTTPS واقعی هستید (دامنه + گواهی یا Cloudflare Flexible/Full)
+DJANGO_HTTPS = os.environ.get("DJANGO_HTTPS", "false").lower() in (
+    "1",
+    "true",
+    "yes",
+)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -62,7 +74,6 @@ except ImportError:
 
 MIDDLEWARE += [
     "django.contrib.sessions.middleware.SessionMiddleware",
-    # فارسی اجباری — قبل از LocaleMiddleware تا override نشود
     "config.middleware.ForcePersianMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "config.middleware.APICorsMiddleware",
@@ -98,8 +109,13 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": _sqlite_name,
+        "OPTIONS": {
+            "timeout": 30,
+        },
     }
 }
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -108,7 +124,6 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-# فقط فارسی — تا Accept-Language مرورگر انگلیسی را انتخاب نکند
 LANGUAGE_CODE = "fa"
 LANGUAGES = [
     ("fa", "فارسی"),
@@ -116,12 +131,12 @@ LANGUAGES = [
 LOCALE_PATHS = [BASE_DIR / "locale"]
 TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "Asia/Tehran")
 USE_I18N = True
-USE_L10N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_DIRS = [BASE_DIR / "static"]
+_static_dir = BASE_DIR / "static"
+STATICFILES_DIRS = [_static_dir] if _static_dir.is_dir() else []
 
 if _HAS_WHITENOISE:
     STORAGES = {
@@ -135,6 +150,10 @@ if _HAS_WHITENOISE:
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# آپلود (عکس مشتری / مربی)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 15 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 15 * 1024 * 1024
 
 AUTH_USER_MODEL = "users.User"
 
@@ -164,14 +183,52 @@ SPECTACULAR_SETTINGS = {
 }
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
-REDIS_OPTIONAL = os.environ.get("REDIS_OPTIONAL", "true").lower() in ("1", "true", "yes")
+REDIS_OPTIONAL = os.environ.get("REDIS_OPTIONAL", "true").lower() in (
+    "1",
+    "true",
+    "yes",
+)
 
 USE_X_FORWARDED_HOST = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 if not DEBUG:
-    SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
     X_FRAME_OPTIONS = "DENY"
+    # کوکی امن فقط وقتی واقعاً HTTPS است — روی HTTP خالص ادمین را نمی‌شکند
+    if DJANGO_HTTPS:
+        SESSION_COOKIE_SECURE = True
+        CSRF_COOKIE_SECURE = True
+        SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", "false").lower() in (
+            "1",
+            "true",
+            "yes",
+        )
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {
+            "format": "[{levelname}] {asctime} {name}: {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "simple",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": os.environ.get("LOG_LEVEL", "INFO"),
+    },
+    "loggers": {
+        "django.request": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+    },
+}

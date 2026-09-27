@@ -2,13 +2,21 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.http import JsonResponse
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularSwaggerView,
 )
 
+
+def health_check(request):
+    """برای Docker healthcheck و مانیتورینگ — سبک و بدون DB سنگین."""
+    return JsonResponse({"status": "ok", "service": "fitopia-api"})
+
+
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/health/", health_check, name="health"),
     path("api/accounts/", include("accounts.urls")),
     path("api/gym/", include("gym.urls")),
     path("api/core/", include("core.urls")),

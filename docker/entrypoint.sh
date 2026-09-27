@@ -1,13 +1,11 @@
 #!/bin/sh
 set -e
 
-echo "[entrypoint] waiting for filesystem..."
-mkdir -p /app/data /app/media /app/staticfiles
+echo "[entrypoint] preparing directories..."
+mkdir -p /app/data /app/media /app/staticfiles /app/static
 
-# Optional: wait for Redis if not optional
 if [ "${REDIS_OPTIONAL:-true}" != "true" ] && [ -n "${REDIS_URL:-}" ]; then
-  echo "[entrypoint] Redis required — checking..."
-  # soft wait; app can still start if REDIS_OPTIONAL=true
+  echo "[entrypoint] Redis required — brief wait..."
   sleep 2
 fi
 

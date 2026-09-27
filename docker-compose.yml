@@ -11,10 +11,12 @@ services:
       DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}"
       DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-*}"
       DJANGO_TIME_ZONE: "${DJANGO_TIME_ZONE:-Asia/Tehran}"
+      DJANGO_HTTPS: "${DJANGO_HTTPS:-false}"
       REDIS_URL: "${REDIS_URL:-redis://redis:6379/0}"
       REDIS_OPTIONAL: "${REDIS_OPTIONAL:-true}"
       CSRF_TRUSTED_ORIGINS: "${CSRF_TRUSTED_ORIGINS:-}"
       SQLITE_PATH: "/app/data/db.sqlite3"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
     volumes:
       - fitopia_data:/app/data
       - fitopia_media:/app/media
@@ -25,11 +27,11 @@ services:
     expose:
       - "8000"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/api/schema/"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/api/health/"]
       interval: 30s
-      timeout: 10s
+      timeout: 5s
       retries: 5
-      start_period: 40s
+      start_period: 60s
 
   redis:
     image: redis:7-alpine

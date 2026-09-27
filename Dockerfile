@@ -1,5 +1,5 @@
 # Fitopia API — production image
-FROM python:3.11-slim-bookworm AS base
+FROM python:3.11-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -8,7 +8,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# System deps (Pillow, etc.)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libjpeg62-turbo-dev \
@@ -17,17 +16,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Python deps
 COPY req.txt /app/req.txt
 RUN pip install --upgrade pip \
-    && pip install -r req.txt \
-    && pip install gunicorn==23.0.0 whitenoise==6.9.0
+    && pip install -r req.txt
 
-# App code
 COPY . /app/
 
-# Directories for runtime data
-RUN mkdir -p /app/media /app/staticfiles /app/data \
+RUN mkdir -p /app/media /app/staticfiles /app/data /app/static \
     && chmod +x /app/docker/entrypoint.sh
 
 EXPOSE 8000
