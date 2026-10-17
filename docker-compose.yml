@@ -1,3 +1,13 @@
+# Fitopia API — production
+# API:      http://188.121.112.17/api/  |  https://fitopia-app.com/api/
+# Coach:    http://188.121.112.17:8081
+# React:    http://188.121.112.17:8082
+# Dashboard:http://188.121.112.17:8083
+#
+# Usage:
+#   cp .env.example .env
+#   docker compose up -d --build
+
 services:
   web:
     build: .
@@ -9,12 +19,13 @@ services:
     environment:
       DJANGO_DEBUG: "${DJANGO_DEBUG:-false}"
       DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}"
-      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-*}"
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS}"
       DJANGO_TIME_ZONE: "${DJANGO_TIME_ZONE:-Asia/Tehran}"
       DJANGO_HTTPS: "${DJANGO_HTTPS:-false}"
+      CSRF_TRUSTED_ORIGINS: "${CSRF_TRUSTED_ORIGINS}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS}"
       REDIS_URL: "${REDIS_URL:-redis://redis:6379/0}"
       REDIS_OPTIONAL: "${REDIS_OPTIONAL:-true}"
-      CSRF_TRUSTED_ORIGINS: "${CSRF_TRUSTED_ORIGINS:-}"
       SQLITE_PATH: "/app/data/db.sqlite3"
       LOG_LEVEL: "${LOG_LEVEL:-INFO}"
     volumes:
@@ -32,6 +43,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    networks:
+      - fitopia_net
 
   redis:
     image: redis:7-alpine
@@ -45,6 +58,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - fitopia_net
 
   nginx:
     image: nginx:1.27-alpine
@@ -59,9 +74,15 @@ services:
     depends_on:
       web:
         condition: service_healthy
+    networks:
+      - fitopia_net
 
 volumes:
   fitopia_data:
   fitopia_media:
   fitopia_static:
   fitopia_redis:
+
+networks:
+  fitopia_net:
+    driver: bridge

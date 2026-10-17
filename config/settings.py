@@ -1,5 +1,5 @@
 """
-Django settings for Fitopia API — ready for local + Docker production.
+Django settings for Fitopia API — production Docker ready.
 """
 import os
 from pathlib import Path
@@ -21,17 +21,54 @@ SECRET_KEY = _secret
 
 ALLOWED_HOSTS = [
     h.strip()
-    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
+    for h in os.environ.get(
+        "DJANGO_ALLOWED_HOSTS",
+        "188.121.112.17,fitopia-app.com,www.fitopia-app.com,localhost,127.0.0.1",
+    ).split(",")
     if h.strip()
 ]
 
 CSRF_TRUSTED_ORIGINS = [
     o.strip()
-    for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+    for o in os.environ.get(
+        "CSRF_TRUSTED_ORIGINS",
+        ",".join(
+            [
+                "http://188.121.112.17",
+                "http://188.121.112.17:8081",
+                "http://188.121.112.17:8082",
+                "http://188.121.112.17:8083",
+                "https://fitopia-app.com",
+                "https://www.fitopia-app.com",
+                "http://fitopia-app.com",
+                "http://www.fitopia-app.com",
+            ]
+        ),
+    ).split(",")
     if o.strip()
 ]
 
-# true فقط وقتی پشت HTTPS واقعی هستید (دامنه + گواهی یا Cloudflare Flexible/Full)
+# فرانت‌اندها که به API درخواست می‌زنند (CORS)
+CORS_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        ",".join(
+            [
+                "http://188.121.112.17:8081",
+                "http://188.121.112.17:8082",
+                "http://188.121.112.17:8083",
+                "http://188.121.112.17",
+                "https://fitopia-app.com",
+                "https://www.fitopia-app.com",
+                "http://fitopia-app.com",
+                "http://www.fitopia-app.com",
+            ]
+        ),
+    ).split(",")
+    if o.strip()
+]
+
 DJANGO_HTTPS = os.environ.get("DJANGO_HTTPS", "false").lower() in (
     "1",
     "true",
@@ -109,9 +146,7 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": _sqlite_name,
-        "OPTIONS": {
-            "timeout": 30,
-        },
+        "OPTIONS": {"timeout": 30},
     }
 }
 
@@ -125,9 +160,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "fa"
-LANGUAGES = [
-    ("fa", "فارسی"),
-]
+LANGUAGES = [("fa", "فارسی")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
 TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "Asia/Tehran")
 USE_I18N = True
@@ -140,9 +173,7 @@ STATICFILES_DIRS = [_static_dir] if _static_dir.is_dir() else []
 
 if _HAS_WHITENOISE:
     STORAGES = {
-        "default": {
-            "BACKEND": "django.core.files.storage.FileSystemStorage",
-        },
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
         "staticfiles": {
             "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
         },
@@ -151,7 +182,6 @@ if _HAS_WHITENOISE:
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# آپلود (عکس مشتری / مربی)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 15 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 15 * 1024 * 1024
 
@@ -170,8 +200,8 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "100/hour",
-        "user": "1000/hour",
+        "anon": "200/hour",
+        "user": "2000/hour",
     },
 }
 
@@ -195,7 +225,6 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
-    # کوکی امن فقط وقتی واقعاً HTTPS است — روی HTTP خالص ادمین را نمی‌شکند
     if DJANGO_HTTPS:
         SESSION_COOKIE_SECURE = True
         CSRF_COOKIE_SECURE = True
