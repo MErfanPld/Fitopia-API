@@ -1,0 +1,37 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block header_title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h2><i class="bi bi-pencil-square"></i> {{ title }}</h2>
+  <a href="{% url back_url %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
+</div>
+<div class="card-fp col-12 col-lg-7">
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    {% for field in form %}
+    <div class="mb-3 {% if field.field.widget.input_type == 'checkbox' %}form-check{% endif %}">
+      {% if field.field.widget.input_type == 'checkbox' %}
+        {{ field }} <label class="form-check-label">{{ field.label }}</label>
+      {% else %}
+        <label class="form-label fw-semibold">{{ field.label }}</label>
+        {{ field }}
+      {% endif %}
+      {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+    </div>
+    {% endfor %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="d-flex gap-2 flex-wrap">
+      <button class="btn btn-fp"><i class="bi bi-check2"></i> ذخیره</button>
+      {% if delete_url and delete_pk %}
+      <button type="submit" form="delete-form" class="btn btn-outline-danger btn-sm"
+              onclick="return confirm('حذف شود؟')">
+        <i class="bi bi-trash"></i> حذف
+      </button>
+      {% endif %}
+    </div>
+  </form>
+  {% if delete_url and delete_pk %}
+  <form id="delete-form" method="post" action="{% url delete_url delete_pk %}">{% csrf_token %}</form>
+  {% endif %}
+</div>
+{% endblock %}

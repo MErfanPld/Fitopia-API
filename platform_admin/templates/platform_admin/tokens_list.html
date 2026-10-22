@@ -1,0 +1,73 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}توکن‌ها{% endblock %}
+{% block header_title %}توکن‌ها{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h2><i class="bi bi-qr-code"></i> توکن‌های باشگاه</h2>
+  <div class="btn-group btn-group-sm flex-wrap">
+    <a href="?status=" class="btn {% if not status %}btn-fp{% else %}btn-outline-fp{% endif %}">همه</a>
+    <a href="?status=active" class="btn {% if status == 'active' %}btn-fp{% else %}btn-outline-fp{% endif %}">فعال</a>
+    <a href="?status=used" class="btn {% if status == 'used' %}btn-fp{% else %}btn-outline-fp{% endif %}">مصرف‌شده</a>
+    <a href="?status=expired" class="btn {% if status == 'expired' %}btn-fp{% else %}btn-outline-fp{% endif %}">منقضی</a>
+  </div>
+</div>
+<form method="get" class="mb-3" style="max-width:280px">
+  <input type="hidden" name="status" value="{{ status }}">
+  <div class="input-group input-group-sm">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="کد / کاربر / باشگاه...">
+    <button class="btn btn-fp" type="submit"><i class="bi bi-search"></i></button>
+  </div>
+</form>
+
+<div class="table-wrap table-desktop">
+  <div class="table-scroll">
+    <table class="table-modern">
+      <thead>
+        <tr>
+          <th>کد</th><th>کاربر</th><th>باشگاه</th><th>وضعیت</th><th>صدور</th><th>اعتبار تا</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for t in page_obj %}
+        <tr>
+          <td dir="ltr" class="fw-bold" style="font-family:monospace;letter-spacing:.1em">{{ t.token_code }}</td>
+          <td>{{ t.subscription.user }}</td>
+          <td>{% if t.gym %}{{ t.gym.name }}{% else %}<span style="color:var(--fp-muted)">سراسری</span>{% endif %}</td>
+          <td>
+            {% if t.status == 'active' %}<span class="badge" style="background:#16a34a;color:#fff">فعال</span>
+            {% elif t.status == 'used' %}<span class="badge" style="background:#78716c;color:#fff">مصرف‌شده</span>
+            {% else %}<span class="badge badge-rejected">منقضی</span>{% endif %}
+          </td>
+          <td class="small" style="color:var(--fp-muted)">{{ t.issued_at|date:"Y/m/d H:i" }}</td>
+          <td class="small" style="color:var(--fp-muted)">{{ t.valid_until|date:"Y/m/d H:i" }}</td>
+          <td>
+            {% if t.status == 'active' %}
+            <form method="post" action="{% url 'platform_admin:token_expire' t.pk %}" class="d-inline">{% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger" onclick="return confirm('منقضی شود؟')"><i class="bi bi-x-circle"></i></button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="text-center py-4" style="color:var(--fp-muted)">توکنی نیست</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mobile-cards">
+  {% for t in page_obj %}
+  <div class="m-card">
+    <div class="d-flex justify-content-between mb-1">
+      <span dir="ltr" class="fw-bold" style="font-family:monospace;font-size:1.1rem">{{ t.token_code }}</span>
+      {% if t.status == 'active' %}<span class="badge" style="background:#16a34a;color:#fff">فعال</span>
+      {% elif t.status == 'used' %}<span class="badge" style="background:#78716c;color:#fff">مصرف</span>
+      {% else %}<span class="badge badge-rejected">منقضی</span>{% endif %}
+    </div>
+    <div class="m-card-row"><span class="m-card-label">کاربر</span><span>{{ t.subscription.user }}</span></div>
+    <div class="m-card-row"><span class="m-card-label">باشگاه</span><span>{% if t.gym %}{{ t.gym.name }}{% else %}سراسری{% endif %}</span></div>
+  </div>
+  {% empty %}<p class="text-center" style="color:var(--fp-muted)">توکنی نیست</p>{% endfor %}
+</div>
+{% endblock %}

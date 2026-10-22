@@ -1,0 +1,36 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}دسته‌بندی ورزشی{% endblock %}
+{% block header_title %}دسته‌بندی{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h2><i class="bi bi-folder2-open"></i> دسته‌بندی‌های ورزشی</h2>
+  <a href="{% url 'platform_admin:category_create' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> افزودن</a>
+</div>
+<div class="table-wrap table-desktop">
+  <div class="table-scroll">
+    <table class="table-modern">
+      <thead><tr><th>#</th><th>عنوان</th><th>اسلاگ</th><th></th></tr></thead>
+      <tbody>
+      {% for c in items %}
+        <tr>
+          <td style="color:var(--fp-muted)">{{ c.id }}</td>
+          <td class="fw-semibold">{{ c.title }}</td>
+          <td dir="ltr" style="color:var(--fp-muted)">{{ c.slug }}</td>
+          <td><a href="{% url 'platform_admin:category_edit' c.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i> تغییر</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-center py-4" style="color:var(--fp-muted)">موردی نیست</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="mobile-cards">
+  {% for c in items %}
+  <div class="m-card d-flex justify-content-between">
+    <div><strong>{{ c.title }}</strong><div class="small" style="color:var(--fp-muted)" dir="ltr">{{ c.slug }}</div></div>
+    <a href="{% url 'platform_admin:category_edit' c.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i></a>
+  </div>
+  {% empty %}<p class="text-center" style="color:var(--fp-muted)">موردی نیست</p>{% endfor %}
+</div>
+{% endblock %}

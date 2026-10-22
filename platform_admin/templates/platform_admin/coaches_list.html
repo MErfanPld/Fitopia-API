@@ -1,0 +1,45 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}مربیان{% endblock %}
+{% block header_title %}مربیان{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h2><i class="bi bi-person-badge"></i> مربیان</h2>
+  <div class="d-flex gap-2">
+    <form method="get"><input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="جستجو..." style="max-width:160px"></form>
+    <a href="{% url 'platform_admin:coach_create' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> افزودن</a>
+  </div>
+</div>
+<div class="table-wrap table-desktop">
+  <div class="table-scroll">
+    <table class="table-modern">
+      <thead><tr><th>#</th><th>نام</th><th>باشگاه</th><th>تخصص</th><th>وضعیت</th><th></th></tr></thead>
+      <tbody>
+      {% for c in page_obj %}
+        <tr>
+          <td style="color:var(--fp-muted)">{{ c.id }}</td>
+          <td class="fw-semibold">{{ c.full_name }}</td>
+          <td>{{ c.gym.name }}</td>
+          <td>{{ c.specialty }}</td>
+          <td>{% if c.is_active %}<span class="badge" style="background:#16a34a;color:#fff">فعال</span>{% else %}<span class="badge" style="background:#78716c;color:#fff">غیرفعال</span>{% endif %}</td>
+          <td><a href="{% url 'platform_admin:coach_edit' c.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i> تغییر</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center py-4" style="color:var(--fp-muted)">موردی نیست</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="mobile-cards">
+  {% for c in page_obj %}
+  <div class="m-card">
+    <div class="d-flex justify-content-between mb-1">
+      <strong>{{ c.full_name }}</strong>
+      <a href="{% url 'platform_admin:coach_edit' c.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i></a>
+    </div>
+    <div class="m-card-row"><span class="m-card-label">باشگاه</span><span>{{ c.gym.name }}</span></div>
+    <div class="m-card-row"><span class="m-card-label">تخصص</span><span>{{ c.specialty }}</span></div>
+  </div>
+  {% empty %}<p class="text-center" style="color:var(--fp-muted)">موردی نیست</p>{% endfor %}
+</div>
+{% endblock %}

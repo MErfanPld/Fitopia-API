@@ -1,0 +1,39 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}رشته‌های ورزشی{% endblock %}
+{% block header_title %}رشته‌ها{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h2><i class="bi bi-trophy"></i> رشته‌های ورزشی</h2>
+  <div class="d-flex gap-2">
+    <form method="get"><input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="جستجو..." style="max-width:160px"></form>
+    <a href="{% url 'platform_admin:sport_create' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> افزودن</a>
+  </div>
+</div>
+<div class="table-wrap table-desktop">
+  <div class="table-scroll">
+    <table class="table-modern">
+      <thead><tr><th>#</th><th>نام</th><th>دسته‌بندی</th><th></th></tr></thead>
+      <tbody>
+      {% for s in page_obj %}
+        <tr>
+          <td style="color:var(--fp-muted)">{{ s.id }}</td>
+          <td class="fw-semibold">{{ s.name }}</td>
+          <td>{{ s.category.title }}</td>
+          <td><a href="{% url 'platform_admin:sport_edit' s.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i> تغییر</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-center py-4" style="color:var(--fp-muted)">موردی نیست</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="mobile-cards">
+  {% for s in page_obj %}
+  <div class="m-card d-flex justify-content-between">
+    <div><strong>{{ s.name }}</strong><div class="small" style="color:var(--fp-muted)">{{ s.category.title }}</div></div>
+    <a href="{% url 'platform_admin:sport_edit' s.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i></a>
+  </div>
+  {% empty %}<p class="text-center" style="color:var(--fp-muted)">موردی نیست</p>{% endfor %}
+</div>
+{% endblock %}
