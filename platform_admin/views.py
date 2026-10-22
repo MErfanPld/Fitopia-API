@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth import get_user_model, login, logout
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -40,7 +40,11 @@ def login_view(request):
             elif not user.is_active:
                 messages.error(request, "حساب کاربری غیرفعال است.")
             else:
-                login(request, user)
+                login(
+                    request,
+                    user,
+                    backend="django.contrib.auth.backends.ModelBackend",
+                )
                 messages.success(request, f"خوش آمدید، {user.full_name or user}")
                 next_url = request.GET.get("next") or "platform_admin:dashboard"
                 return redirect(next_url)
