@@ -4,28 +4,23 @@
 {% block content %}
 <div class="topbar">
   <h2><i class="bi bi-people"></i> کاربران</h2>
-  <form class="d-flex gap-2 w-100 w-md-auto" method="get" style="max-width:320px">
-    <div class="input-group input-group-sm">
-      <span class="input-group-text"><i class="bi bi-search"></i></span>
-      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="نام / موبایل...">
-      <button class="btn btn-fp btn-sm" type="submit">جستجو</button>
-    </div>
-  </form>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    <form class="d-flex" method="get" style="max-width:260px">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="نام / موبایل...">
+      </div>
+    </form>
+    <a href="{% url 'platform_admin:user_create' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> افزودن</a>
+  </div>
 </div>
 
-{# Desktop table #}
 <div class="table-wrap table-desktop">
   <div class="table-scroll">
     <table class="table-modern">
       <thead>
         <tr>
-          <th>#</th>
-          <th>نام</th>
-          <th>موبایل</th>
-          <th>username</th>
-          <th>وضعیت</th>
-          <th>نقش</th>
-          <th>ثبت</th>
+          <th>#</th><th>نام</th><th>موبایل</th><th>username</th><th>وضعیت</th><th>نقش</th><th>ثبت</th>
         </tr>
       </thead>
       <tbody>
@@ -35,7 +30,7 @@
           <td><a class="row-link" href="{% url 'platform_admin:user_detail' u.pk %}">{{ u.full_name|default:"—" }}</a></td>
           <td dir="ltr">{{ u.phone_number|default:"—" }}</td>
           <td dir="ltr" style="color:var(--fp-muted)">{{ u.username|default:"—" }}</td>
-          <td>{% if u.is_active %}<span class="badge" style="background:#16a34a;color:#fff"><i class="bi bi-check-circle"></i> فعال</span>{% else %}<span class="badge" style="background:#78716c;color:#fff">غیرفعال</span>{% endif %}</td>
+          <td>{% if u.is_active %}<span class="badge" style="background:#16a34a;color:#fff">فعال</span>{% else %}<span class="badge" style="background:#78716c;color:#fff">غیرفعال</span>{% endif %}</td>
           <td>
             <div class="d-flex gap-1 flex-wrap">
               {% if u.is_superuser %}<span class="badge" style="background:#1c1917;color:#fff">super</span>{% endif %}
@@ -46,14 +41,13 @@
           <td class="small" style="color:var(--fp-muted)">{{ u.created_at|date:"Y/m/d" }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="text-center py-5" style="color:var(--fp-muted)"><i class="bi bi-inbox fs-3 d-block mb-2"></i>کاربری یافت نشد</td></tr>
+        <tr><td colspan="7" class="text-center py-5" style="color:var(--fp-muted)">کاربری یافت نشد</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
 
-{# Mobile cards #}
 <div class="mobile-cards">
   {% for u in page_obj %}
   <div class="m-card">
@@ -62,10 +56,9 @@
       {% if u.is_active %}<span class="badge" style="background:#16a34a;color:#fff">فعال</span>{% else %}<span class="badge" style="background:#78716c;color:#fff">غیرفعال</span>{% endif %}
     </div>
     <div class="m-card-row"><span class="m-card-label">موبایل</span><span dir="ltr">{{ u.phone_number|default:"—" }}</span></div>
-    <div class="m-card-row"><span class="m-card-label">ثبت</span><span>{{ u.created_at|date:"Y/m/d" }}</span></div>
   </div>
   {% empty %}
-  <p class="text-center py-4" style="color:var(--fp-muted)"><i class="bi bi-inbox"></i> کاربری یافت نشد</p>
+  <p class="text-center py-4" style="color:var(--fp-muted)">کاربری یافت نشد</p>
   {% endfor %}
 </div>
 
