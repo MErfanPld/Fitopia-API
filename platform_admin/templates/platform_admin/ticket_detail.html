@@ -1,0 +1,47 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}تیکت #{{ ticket.id }}{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h2 class="h4 mb-0">تیکت #{{ ticket.id }} — {{ ticket.gym.name }}</h2>
+  <a href="{% url 'platform_admin:tickets_list' %}" class="btn btn-sm btn-outline-secondary">لیست تیکت‌ها</a>
+</div>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card-fp mb-3">
+      <p><strong>نوع:</strong> {{ ticket.get_request_type_display }}</p>
+      <p><strong>وضعیت:</strong> <span class="badge badge-{{ ticket.status }}">{{ ticket.get_status_display }}</span></p>
+      <p><strong>درخواست‌دهنده:</strong> {{ ticket.requested_by|default:"—" }}</p>
+      <p><strong>تاریخ:</strong> {{ ticket.created_at|date:"Y/m/d H:i" }}</p>
+      <p><strong>یادداشت ادمین:</strong> {{ ticket.admin_note|default:"—" }}</p>
+      <pre class="bg-light p-2 rounded small" style="white-space:pre-wrap">{{ ticket.payload }}</pre>
+    </div>
+    {% if ticket.status == 'pending' or form %}
+    <div class="card-fp">
+      <h3 class="h6">اقدام / پاسخ</h3>
+      <form method="post">{% csrf_token %}
+        <div class="mb-2"><label class="form-label">{{ form.admin_note.label }}</label>{{ form.admin_note }}</div>
+        <div class="mb-2"><label class="form-label">{{ form.message.label }}</label>{{ form.message }}</div>
+        <div class="d-flex gap-2 flex-wrap">
+          {% if ticket.status == 'pending' %}
+          <button name="action" value="approve" class="btn btn-success btn-sm">تایید و اعمال</button>
+          <button name="action" value="reject" class="btn btn-danger btn-sm">رد</button>
+          {% endif %}
+          <button name="action" value="reply" class="btn btn-outline-primary btn-sm">ارسال پیام</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-lg-7">
+    <div class="card-fp">
+      <h3 class="h6 mb-3">گفتگو</h3>
+      {% for m in msgs %}
+      <div class="mb-3 p-2 rounded {% if m.sender_role == 'admin' %}bg-teal-50 border-end border-3 border-success{% else %}bg-light{% endif %}" style="{% if m.sender_role == 'admin' %}background:#ecfdf5{% endif %}">
+        <div class="small text-muted">{{ m.get_sender_role_display }} · {{ m.created_at|date:"Y/m/d H:i" }}</div>
+        <div>{{ m.message }}</div>
+      </div>
+      {% empty %}<p class="text-muted">پیامی نیست</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

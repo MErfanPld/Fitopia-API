@@ -1,0 +1,23 @@
+from django.urls import path
+
+from . import views
+
+app_name = "platform_admin"
+
+urlpatterns = [
+    path("login/", views.login_view, name="login"),
+    path("logout/", views.logout_view, name="logout"),
+    path("", views.dashboard, name="dashboard"),
+    path("users/", views.users_list, name="users_list"),
+    path("users/<int:pk>/", views.user_detail, name="user_detail"),
+    path("gyms/", views.gyms_list, name="gyms_list"),
+    path("gyms/new/", views.gym_create, name="gym_create"),
+    path("gyms/<int:pk>/", views.gym_detail, name="gym_detail"),
+    path("gyms/<int:pk>/toggle-open/", views.gym_toggle_open, name="gym_toggle_open"),
+    path("plans/", views.plans_list, name="plans_list"),
+    path("plans/new/", views.plan_create, name="plan_create"),
+    path("plans/<int:pk>/", views.plan_edit, name="plan_edit"),
+    path("subscriptions/", views.subscriptions_list, name="subscriptions_list"),
+    path("tickets/", views.tickets_list, name="tickets_list"),
+    path("tickets/<int:pk>/", views.ticket_detail, name="ticket_detail"),
+]

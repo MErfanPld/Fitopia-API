@@ -1,0 +1,42 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}کاربران{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h2 class="h4 mb-0">کاربران</h2>
+  <form class="d-flex gap-2" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="جستجو نام / موبایل...">
+    <button class="btn btn-sm btn-fp">جستجو</button>
+  </form>
+</div>
+<div class="card-fp table-responsive">
+  <table class="table table-hover align-middle mb-0">
+    <thead><tr>
+      <th>#</th><th>نام</th><th>موبایل</th><th>username</th><th>وضعیت</th><th>نقش</th><th>ثبت</th>
+    </tr></thead>
+    <tbody>
+    {% for u in page_obj %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td><a href="{% url 'platform_admin:user_detail' u.pk %}">{{ u.full_name|default:"—" }}</a></td>
+        <td dir="ltr">{{ u.phone_number|default:"—" }}</td>
+        <td dir="ltr">{{ u.username|default:"—" }}</td>
+        <td>{% if u.is_active %}<span class="badge bg-success">فعال</span>{% else %}<span class="badge bg-secondary">غیرفعال</span>{% endif %}</td>
+        <td>
+          {% if u.is_superuser %}<span class="badge bg-dark">super</span>{% endif %}
+          {% if u.is_staff %}<span class="badge bg-primary">staff</span>{% endif %}
+          {% if u.is_staff_user %}<span class="badge bg-info text-dark">باشگاه‌دار</span>{% endif %}
+        </td>
+        <td class="small">{{ u.created_at|date:"Y/m/d" }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="text-muted">کاربری یافت نشد</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page_obj.has_other_pages %}
+<nav class="mt-3"><ul class="pagination pagination-sm">
+  {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ q }}">قبلی</a></li>{% endif %}
+  <li class="page-item disabled"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+  {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ q }}">بعدی</a></li>{% endif %}
+</ul></nav>
+{% endif %}
+{% endblock %}

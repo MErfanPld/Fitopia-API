@@ -1,0 +1,55 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}داشبورد — فیتوپیا{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h2 class="h4 mb-0" style="color:#134e4a">داشبورد مدیریت</h2>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="n">{{ stats.users }}</div><div class="l">کاربران ({{ stats.users_active }} فعال)</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="n">{{ stats.gyms }}</div><div class="l">باشگاه ({{ stats.gyms_open }} باز)</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="n">{{ stats.subs_active }}</div><div class="l">اشتراک فعال / {{ stats.plans }} پلن</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="n">{{ stats.tickets_pending }}</div><div class="l">تیکت در انتظار · توکن امروز {{ stats.tokens_today }}</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card-fp">
+      <h3 class="h6 mb-3">آخرین تیکت‌ها</h3>
+      <ul class="list-group list-group-flush">
+        {% for t in recent_tickets %}
+        <li class="list-group-item px-0 d-flex justify-content-between">
+          <a href="{% url 'platform_admin:ticket_detail' t.pk %}">{{ t.gym.name }} — {{ t.get_request_type_display }}</a>
+          <span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span>
+        </li>
+        {% empty %}<li class="list-group-item px-0 text-muted">موردی نیست</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-fp">
+      <h3 class="h6 mb-3">کاربران جدید</h3>
+      <ul class="list-group list-group-flush">
+        {% for u in recent_users %}
+        <li class="list-group-item px-0">
+          <a href="{% url 'platform_admin:user_detail' u.pk %}">{{ u.full_name|default:u }}</a>
+          <small class="text-muted d-block" dir="ltr">{{ u.phone_number|default:u.username }}</small>
+        </li>
+        {% empty %}<li class="list-group-item px-0 text-muted">موردی نیست</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-fp">
+      <h3 class="h6 mb-3">اشتراک‌های اخیر</h3>
+      <ul class="list-group list-group-flush">
+        {% for s in recent_subs %}
+        <li class="list-group-item px-0">
+          {{ s.user }} · {{ s.plan.name }}
+          <small class="text-muted d-block">{{ s.get_status_display }}</small>
+        </li>
+        {% empty %}<li class="list-group-item px-0 text-muted">موردی نیست</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}کاربر {{ obj }}{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h2 class="h4 mb-0">ویرایش کاربر #{{ obj.id }}</h2>
+  <a href="{% url 'platform_admin:users_list' %}" class="btn btn-sm btn-outline-secondary">بازگشت</a>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card-fp">
+      <form method="post">{% csrf_token %}
+        {% for field in form %}
+        <div class="mb-3 {% if field.field.widget.input_type == 'checkbox' %}form-check{% endif %}">
+          {% if field.field.widget.input_type == 'checkbox' %}
+            {{ field }} <label class="form-check-label">{{ field.label }}</label>
+          {% else %}
+            <label class="form-label">{{ field.label }}</label>
+            {{ field }}
+          {% endif %}
+          {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <button class="btn btn-fp">ذخیره</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-fp">
+      <h3 class="h6">اشتراک‌های کاربر</h3>
+      <ul class="list-group list-group-flush">
+        {% for s in subs %}
+        <li class="list-group-item px-0">{{ s.plan.name }} · {{ s.get_status_display }} · تا {{ s.end_date|date:"Y/m/d" }}</li>
+        {% empty %}<li class="list-group-item px-0 text-muted">اشتراکی ندارد</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

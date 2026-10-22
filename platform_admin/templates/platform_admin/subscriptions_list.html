@@ -1,0 +1,35 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}اشتراک‌ها{% endblock %}
+{% block content %}
+<div class="topbar">
+  <h2 class="h4 mb-0">اشتراک‌ها</h2>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm {% if status == '' %}btn-fp{% else %}btn-outline-secondary{% endif %}" href="?status=">همه</a>
+    <a class="btn btn-sm {% if status == 'active' %}btn-fp{% else %}btn-outline-secondary{% endif %}" href="?status=active">فعال</a>
+    <a class="btn btn-sm {% if status == 'expired' %}btn-fp{% else %}btn-outline-secondary{% endif %}" href="?status=expired">منقضی</a>
+    <form method="get" class="d-flex gap-1">
+      <input type="hidden" name="status" value="{{ status }}">
+      <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="جستجو...">
+      <button class="btn btn-sm btn-outline-secondary">جستجو</button>
+    </form>
+  </div>
+</div>
+<div class="card-fp table-responsive">
+  <table class="table table-hover mb-0">
+    <thead><tr><th>#</th><th>کاربر</th><th>پلن</th><th>وضعیت</th><th>توکن</th><th>پرداخت</th><th>پایان</th></tr></thead>
+    <tbody>
+    {% for s in page_obj %}
+      <tr>
+        <td>{{ s.id }}</td>
+        <td><a href="{% url 'platform_admin:user_detail' s.user_id %}">{{ s.user }}</a></td>
+        <td>{{ s.plan.name }}</td>
+        <td>{{ s.get_status_display }}</td>
+        <td>{{ s.tokens_used }}/{{ s.tokens_total }}</td>
+        <td>{{ s.paid_amount|floatformat:0 }}</td>
+        <td>{{ s.end_date|date:"Y/m/d H:i" }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="text-muted">موردی نیست</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
