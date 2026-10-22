@@ -1,5 +1,6 @@
 {% extends "platform_admin/base.html" %}
 {% block title %}{{ title }}{% endblock %}
+{% block header_title %}باشگاه{% endblock %}
 {% block content %}
 <div class="topbar">
   <h2><i class="bi bi-building-add"></i> {{ title }}</h2>
@@ -9,9 +10,9 @@
   <form method="post" enctype="multipart/form-data">{% csrf_token %}
     <div class="row g-3">
     {% for field in form %}
-      <div class="col-md-6 {% if field.name == 'description' or field.name == 'rules' or field.name == 'address' or field.name == 'sports' or field.name == 'facilities' %}col-md-12{% endif %}">
+      <div class="col-12 col-md-6 {% if field.name == 'description' or field.name == 'rules' or field.name == 'address' or field.name == 'sports' or field.name == 'facilities' %}col-md-12{% endif %}">
         {% if field.field.widget.input_type == 'checkbox' %}
-          <div class="form-check mt-4">{{ field }} <label class="form-check-label">{{ field.label }}</label></div>
+          <div class="form-check mt-3">{{ field }} <label class="form-check-label">{{ field.label }}</label></div>
         {% else %}
           <label class="form-label fw-semibold">{{ field.label }}</label>
           {{ field }}

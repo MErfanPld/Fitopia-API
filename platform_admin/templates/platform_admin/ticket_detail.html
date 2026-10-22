@@ -1,50 +1,51 @@
 {% extends "platform_admin/base.html" %}
 {% block title %}تیکت #{{ ticket.id }}{% endblock %}
+{% block header_title %}تیکت{% endblock %}
 {% block content %}
 <div class="topbar">
-  <h2><i class="bi bi-ticket-detailed"></i> تیکت #{{ ticket.id }} — {{ ticket.gym.name }}</h2>
-  <a href="{% url 'platform_admin:tickets_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> لیست تیکت‌ها</a>
+  <h2><i class="bi bi-ticket-detailed"></i> #{{ ticket.id }} — {{ ticket.gym.name }}</h2>
+  <a href="{% url 'platform_admin:tickets_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> لیست</a>
 </div>
 <div class="row g-3">
-  <div class="col-lg-5">
+  <div class="col-12 col-lg-5">
     <div class="card-fp mb-3">
       <div class="card-title-fp"><i class="bi bi-info-circle"></i> جزئیات</div>
-      <p class="mb-2"><i class="bi bi-tag text-muted"></i> <strong>نوع:</strong> {{ ticket.get_request_type_display }}</p>
-      <p class="mb-2"><i class="bi bi-flag text-muted"></i> <strong>وضعیت:</strong> <span class="badge badge-{{ ticket.status }}">{{ ticket.get_status_display }}</span></p>
-      <p class="mb-2"><i class="bi bi-person text-muted"></i> <strong>درخواست‌دهنده:</strong> {{ ticket.requested_by|default:"—" }}</p>
-      <p class="mb-2"><i class="bi bi-calendar text-muted"></i> <strong>تاریخ:</strong> {{ ticket.created_at|date:"Y/m/d H:i" }}</p>
-      <p class="mb-2"><i class="bi bi-chat-left-text text-muted"></i> <strong>یادداشت:</strong> {{ ticket.admin_note|default:"—" }}</p>
-      <pre class="bg-light p-3 rounded-3 small mt-2" style="white-space:pre-wrap;border:1px solid #e2e8f0">{{ ticket.payload }}</pre>
+      <p class="mb-2 small"><strong>نوع:</strong> {{ ticket.get_request_type_display }}</p>
+      <p class="mb-2 small"><strong>وضعیت:</strong> <span class="badge badge-{{ ticket.status }}">{{ ticket.get_status_display }}</span></p>
+      <p class="mb-2 small"><strong>درخواست‌دهنده:</strong> {{ ticket.requested_by|default:"—" }}</p>
+      <p class="mb-2 small"><strong>تاریخ:</strong> {{ ticket.created_at|date:"Y/m/d H:i" }}</p>
+      <p class="mb-2 small"><strong>یادداشت:</strong> {{ ticket.admin_note|default:"—" }}</p>
+      <pre class="p-3 rounded-3 small mt-2" style="white-space:pre-wrap;background:var(--fp-surface-2);border:1px solid var(--fp-border);color:var(--fp-text)">{{ ticket.payload }}</pre>
     </div>
     {% if ticket.status == 'pending' or form %}
     <div class="card-fp">
-      <div class="card-title-fp"><i class="bi bi-reply"></i> اقدام / پاسخ</div>
+      <div class="card-title-fp"><i class="bi bi-reply"></i> اقدام</div>
       <form method="post">{% csrf_token %}
         <div class="mb-2"><label class="form-label fw-semibold">{{ form.admin_note.label }}</label>{{ form.admin_note }}</div>
         <div class="mb-3"><label class="form-label fw-semibold">{{ form.message.label }}</label>{{ form.message }}</div>
         <div class="d-flex gap-2 flex-wrap">
           {% if ticket.status == 'pending' %}
-          <button name="action" value="approve" class="btn btn-success btn-sm"><i class="bi bi-check-lg"></i> تایید و اعمال</button>
+          <button name="action" value="approve" class="btn btn-success btn-sm"><i class="bi bi-check-lg"></i> تایید</button>
           <button name="action" value="reject" class="btn btn-danger btn-sm"><i class="bi bi-x-lg"></i> رد</button>
           {% endif %}
-          <button name="action" value="reply" class="btn btn-outline-fp btn-sm"><i class="bi bi-send"></i> ارسال پیام</button>
+          <button name="action" value="reply" class="btn btn-outline-fp btn-sm"><i class="bi bi-send"></i> پیام</button>
         </div>
       </form>
     </div>
     {% endif %}
   </div>
-  <div class="col-lg-7">
+  <div class="col-12 col-lg-7">
     <div class="card-fp">
       <div class="card-title-fp"><i class="bi bi-chat-dots"></i> گفتگو</div>
       {% for m in msgs %}
-      <div class="mb-3 p-3 rounded-3" style="{% if m.sender_role == 'admin' %}background:#ecfdf5;border-right:3px solid #0d9488{% else %}background:#f8fafc;border-right:3px solid #94a3b8{% endif %}">
-        <div class="small text-muted mb-1">
+      <div class="mb-3 p-3 rounded-3" style="{% if m.sender_role == 'admin' %}background:var(--fp-primary-soft);border-right:3px solid var(--fp-primary){% else %}background:var(--fp-surface-2);border-right:3px solid var(--fp-muted){% endif %}">
+        <div class="small mb-1" style="color:var(--fp-muted)">
           <i class="bi bi-{% if m.sender_role == 'admin' %}shield-check{% else %}person{% endif %}"></i>
           {{ m.get_sender_role_display }} · {{ m.created_at|date:"Y/m/d H:i" }}
         </div>
         <div>{{ m.message }}</div>
       </div>
-      {% empty %}<p class="text-muted"><i class="bi bi-chat"></i> پیامی نیست</p>{% endfor %}
+      {% empty %}<p style="color:var(--fp-muted)"><i class="bi bi-chat"></i> پیامی نیست</p>{% endfor %}
     </div>
   </div>
 </div>

@@ -1,40 +1,74 @@
 {% extends "platform_admin/base.html" %}
 {% block title %}کاربران{% endblock %}
+{% block header_title %}کاربران{% endblock %}
 {% block content %}
 <div class="topbar">
   <h2><i class="bi bi-people"></i> کاربران</h2>
-  <form class="d-flex gap-2" method="get">
-    <div class="input-group input-group-sm" style="max-width:280px">
-      <span class="input-group-text bg-white border-end-0" style="border-color:#99f6e4;border-radius:10px 0 0 10px"><i class="bi bi-search"></i></span>
-      <input type="search" name="q" value="{{ q }}" class="form-control border-start-0" placeholder="نام / موبایل..." style="border-radius:0 10px 10px 0;border-color:#99f6e4">
+  <form class="d-flex gap-2 w-100 w-md-auto" method="get" style="max-width:320px">
+    <div class="input-group input-group-sm">
+      <span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="نام / موبایل...">
+      <button class="btn btn-fp btn-sm" type="submit">جستجو</button>
     </div>
-    <button class="btn btn-sm btn-fp"><i class="bi bi-funnel"></i> فیلتر</button>
   </form>
 </div>
-<div class="card-fp table-responsive p-0 overflow-hidden">
-  <table class="table table-hover align-middle mb-0">
-    <thead><tr>
-      <th>#</th><th><i class="bi bi-person"></i> نام</th><th><i class="bi bi-phone"></i> موبایل</th><th>username</th><th>وضعیت</th><th>نقش</th><th>ثبت</th>
-    </tr></thead>
-    <tbody>
-    {% for u in page_obj %}
-      <tr>
-        <td class="text-muted">{{ u.id }}</td>
-        <td><a href="{% url 'platform_admin:user_detail' u.pk %}" class="fw-semibold text-decoration-none" style="color:#0f766e">{{ u.full_name|default:"—" }}</a></td>
-        <td dir="ltr">{{ u.phone_number|default:"—" }}</td>
-        <td dir="ltr" class="text-muted">{{ u.username|default:"—" }}</td>
-        <td>{% if u.is_active %}<span class="badge bg-success"><i class="bi bi-check-circle"></i> فعال</span>{% else %}<span class="badge bg-secondary">غیرفعال</span>{% endif %}</td>
-        <td class="d-flex gap-1 flex-wrap">
-          {% if u.is_superuser %}<span class="badge bg-dark"><i class="bi bi-shield-lock"></i> super</span>{% endif %}
-          {% if u.is_staff %}<span class="badge bg-primary"><i class="bi bi-person-badge"></i> staff</span>{% endif %}
-          {% if u.is_staff_user %}<span class="badge bg-info text-dark"><i class="bi bi-building"></i> باشگاه‌دار</span>{% endif %}
-        </td>
-        <td class="small text-muted">{{ u.created_at|date:"Y/m/d" }}</td>
-      </tr>
-    {% empty %}<tr><td colspan="7" class="text-muted text-center py-4"><i class="bi bi-inbox fs-4 d-block mb-1"></i> کاربری یافت نشد</td></tr>{% endfor %}
-    </tbody>
-  </table>
+
+{# Desktop table #}
+<div class="table-wrap table-desktop">
+  <div class="table-scroll">
+    <table class="table-modern">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>نام</th>
+          <th>موبایل</th>
+          <th>username</th>
+          <th>وضعیت</th>
+          <th>نقش</th>
+          <th>ثبت</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for u in page_obj %}
+        <tr>
+          <td style="color:var(--fp-muted)">{{ u.id }}</td>
+          <td><a class="row-link" href="{% url 'platform_admin:user_detail' u.pk %}">{{ u.full_name|default:"—" }}</a></td>
+          <td dir="ltr">{{ u.phone_number|default:"—" }}</td>
+          <td dir="ltr" style="color:var(--fp-muted)">{{ u.username|default:"—" }}</td>
+          <td>{% if u.is_active %}<span class="badge" style="background:#16a34a;color:#fff"><i class="bi bi-check-circle"></i> فعال</span>{% else %}<span class="badge" style="background:#78716c;color:#fff">غیرفعال</span>{% endif %}</td>
+          <td>
+            <div class="d-flex gap-1 flex-wrap">
+              {% if u.is_superuser %}<span class="badge" style="background:#1c1917;color:#fff">super</span>{% endif %}
+              {% if u.is_staff %}<span class="badge" style="background:#ea580c;color:#fff">staff</span>{% endif %}
+              {% if u.is_staff_user %}<span class="badge" style="background:#fb923c;color:#1c1917">باشگاه‌دار</span>{% endif %}
+            </div>
+          </td>
+          <td class="small" style="color:var(--fp-muted)">{{ u.created_at|date:"Y/m/d" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="text-center py-5" style="color:var(--fp-muted)"><i class="bi bi-inbox fs-3 d-block mb-2"></i>کاربری یافت نشد</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
+
+{# Mobile cards #}
+<div class="mobile-cards">
+  {% for u in page_obj %}
+  <div class="m-card">
+    <div class="d-flex justify-content-between align-items-start mb-2">
+      <a class="row-link" href="{% url 'platform_admin:user_detail' u.pk %}">{{ u.full_name|default:u }}</a>
+      {% if u.is_active %}<span class="badge" style="background:#16a34a;color:#fff">فعال</span>{% else %}<span class="badge" style="background:#78716c;color:#fff">غیرفعال</span>{% endif %}
+    </div>
+    <div class="m-card-row"><span class="m-card-label">موبایل</span><span dir="ltr">{{ u.phone_number|default:"—" }}</span></div>
+    <div class="m-card-row"><span class="m-card-label">ثبت</span><span>{{ u.created_at|date:"Y/m/d" }}</span></div>
+  </div>
+  {% empty %}
+  <p class="text-center py-4" style="color:var(--fp-muted)"><i class="bi bi-inbox"></i> کاربری یافت نشد</p>
+  {% endfor %}
+</div>
+
 {% if page_obj.has_other_pages %}
 <nav class="mt-3"><ul class="pagination pagination-sm justify-content-center">
   {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ q }}">قبلی</a></li>{% endif %}

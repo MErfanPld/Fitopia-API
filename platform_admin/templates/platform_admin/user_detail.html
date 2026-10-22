@@ -1,12 +1,13 @@
 {% extends "platform_admin/base.html" %}
 {% block title %}کاربر {{ obj }}{% endblock %}
+{% block header_title %}کاربر{% endblock %}
 {% block content %}
 <div class="topbar">
-  <h2><i class="bi bi-person-gear"></i> ویرایش کاربر #{{ obj.id }}</h2>
+  <h2><i class="bi bi-person-gear"></i> کاربر #{{ obj.id }}</h2>
   <a href="{% url 'platform_admin:users_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
 </div>
 <div class="row g-3">
-  <div class="col-lg-6">
+  <div class="col-12 col-lg-6">
     <div class="card-fp">
       <div class="card-title-fp"><i class="bi bi-pencil-square"></i> اطلاعات</div>
       <form method="post">{% csrf_token %}
@@ -25,15 +26,15 @@
       </form>
     </div>
   </div>
-  <div class="col-lg-6">
+  <div class="col-12 col-lg-6">
     <div class="card-fp">
-      <div class="card-title-fp"><i class="bi bi-receipt"></i> اشتراک‌های کاربر</div>
+      <div class="card-title-fp"><i class="bi bi-receipt"></i> اشتراک‌ها</div>
       {% for s in subs %}
       <div class="fp-list-item">
         <span>{{ s.plan.name }} · تا {{ s.end_date|date:"Y/m/d" }}</span>
-        <span class="badge bg-secondary">{{ s.get_status_display }}</span>
+        <span class="badge" style="background:var(--fp-primary);color:#fff">{{ s.get_status_display }}</span>
       </div>
-      {% empty %}<p class="text-muted small"><i class="bi bi-inbox"></i> اشتراکی ندارد</p>{% endfor %}
+      {% empty %}<p class="small" style="color:var(--fp-muted)"><i class="bi bi-inbox"></i> اشتراکی ندارد</p>{% endfor %}
     </div>
   </div>
 </div>

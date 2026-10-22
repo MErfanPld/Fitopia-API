@@ -1,31 +1,54 @@
 {% extends "platform_admin/base.html" %}
 {% block title %}تیکت‌ها{% endblock %}
+{% block header_title %}تیکت‌ها{% endblock %}
 {% block content %}
 <div class="topbar">
-  <h2><i class="bi bi-ticket-detailed"></i> تیکت‌های باشگاه‌داران</h2>
-  <div class="btn-group btn-group-sm">
+  <h2><i class="bi bi-ticket-detailed"></i> تیکت‌ها</h2>
+  <div class="btn-group btn-group-sm flex-wrap">
     <a href="?status=pending" class="btn {% if status == 'pending' %}btn-fp{% else %}btn-outline-fp{% endif %}"><i class="bi bi-hourglass-split"></i> در انتظار</a>
-    <a href="?status=approved" class="btn {% if status == 'approved' %}btn-fp{% else %}btn-outline-fp{% endif %}"><i class="bi bi-check-circle"></i> تایید شده</a>
-    <a href="?status=rejected" class="btn {% if status == 'rejected' %}btn-fp{% else %}btn-outline-fp{% endif %}"><i class="bi bi-x-circle"></i> رد شده</a>
+    <a href="?status=approved" class="btn {% if status == 'approved' %}btn-fp{% else %}btn-outline-fp{% endif %}"><i class="bi bi-check-circle"></i> تایید</a>
+    <a href="?status=rejected" class="btn {% if status == 'rejected' %}btn-fp{% else %}btn-outline-fp{% endif %}"><i class="bi bi-x-circle"></i> رد</a>
   </div>
 </div>
-<div class="card-fp table-responsive p-0 overflow-hidden">
-  <table class="table table-hover mb-0 align-middle">
-    <thead><tr>
-      <th>#</th><th>باشگاه</th><th>نوع</th><th>درخواست‌دهنده</th><th>وضعیت</th><th>تاریخ</th>
-    </tr></thead>
-    <tbody>
-    {% for t in page_obj %}
-      <tr>
-        <td><a href="{% url 'platform_admin:ticket_detail' t.pk %}" class="fw-bold text-decoration-none" style="color:#0f766e">#{{ t.id }}</a></td>
-        <td>{{ t.gym.name }}</td>
-        <td>{{ t.get_request_type_display }}</td>
-        <td>{{ t.requested_by|default:"—" }}</td>
-        <td><span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span></td>
-        <td class="small text-muted">{{ t.created_at|date:"Y/m/d H:i" }}</td>
-      </tr>
-    {% empty %}<tr><td colspan="6" class="text-muted text-center py-4"><i class="bi bi-ticket fs-4 d-block"></i> تیکتی نیست</td></tr>{% endfor %}
-    </tbody>
-  </table>
+
+<div class="table-wrap table-desktop">
+  <div class="table-scroll">
+    <table class="table-modern">
+      <thead>
+        <tr>
+          <th>#</th><th>باشگاه</th><th>نوع</th><th>درخواست‌دهنده</th><th>وضعیت</th><th>تاریخ</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for t in page_obj %}
+        <tr>
+          <td><a class="row-link" href="{% url 'platform_admin:ticket_detail' t.pk %}">#{{ t.id }}</a></td>
+          <td>{{ t.gym.name }}</td>
+          <td>{{ t.get_request_type_display }}</td>
+          <td>{{ t.requested_by|default:"—" }}</td>
+          <td><span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span></td>
+          <td class="small" style="color:var(--fp-muted)">{{ t.created_at|date:"Y/m/d H:i" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center py-5" style="color:var(--fp-muted)">تیکتی نیست</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mobile-cards">
+  {% for t in page_obj %}
+  <a class="m-card d-block text-decoration-none" href="{% url 'platform_admin:ticket_detail' t.pk %}" style="color:inherit">
+    <div class="d-flex justify-content-between mb-2">
+      <strong>#{{ t.id }} — {{ t.gym.name }}</strong>
+      <span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span>
+    </div>
+    <div class="m-card-row"><span class="m-card-label">نوع</span><span>{{ t.get_request_type_display }}</span></div>
+    <div class="m-card-row"><span class="m-card-label">تاریخ</span><span>{{ t.created_at|date:"Y/m/d" }}</span></div>
+  </a>
+  {% empty %}
+  <p class="text-center py-4" style="color:var(--fp-muted)">تیکتی نیست</p>
+  {% endfor %}
 </div>
 {% endblock %}

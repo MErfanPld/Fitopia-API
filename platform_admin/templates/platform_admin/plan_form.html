@@ -1,11 +1,12 @@
 {% extends "platform_admin/base.html" %}
 {% block title %}{{ title }}{% endblock %}
+{% block header_title %}پلن{% endblock %}
 {% block content %}
 <div class="topbar">
   <h2><i class="bi bi-box-seam"></i> {{ title }}</h2>
   <a href="{% url 'platform_admin:plans_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
 </div>
-<div class="card-fp col-lg-8">
+<div class="card-fp col-12 col-lg-8">
   <form method="post">{% csrf_token %}
     {% for field in form %}
     <div class="mb-3 {% if field.field.widget.input_type == 'checkbox' %}form-check{% endif %}">
