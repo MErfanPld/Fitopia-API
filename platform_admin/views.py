@@ -1,0 +1,299 @@
+from django.contrib import messages
+from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.core.paginator import Paginator
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods, require_POST
+
+from gym.models import Gym, Sport
+from gym_panel.models import GymChangeRequest, GymTicketMessage
+from subscriptions.models import Plan, UserSubscription
+from tokens.models import GymToken
+
+from .decorators import platform_staff_required
+from .forms import GymForm, LoginForm, PlanForm, TicketReviewForm, UserEditForm
+
+User = get_user_model()
+
+
+def _paginate(request, qs, per_page=20):
+    paginator = Paginator(qs, per_page)
+    return paginator.get_page(request.GET.get("page"))
+
+
+@require_http_methods(["GET", "POST"])
+def login_view(request):
+    if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
+        return redirect("platform_admin:dashboard")
+
+    form = LoginForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        identifier = form.cleaned_data["username"].strip()
+        password = form.cleaned_data["password"]
+        user = User.objects.filter(
+            Q(phone_number=identifier) | Q(username=identifier)
+        ).first()
+        if user and user.check_password(password):
+            if not (user.is_staff or user.is_superuser):
+                messages.error(request, "این حساب دسترسی ادمین پلتفرم ندارد.")
+            elif not user.is_active:
+                messages.error(request, "حساب کاربری غیرفعال است.")
+            else:
+                login(request, user)
+                messages.success(request, f"خوش آمدید، {user.full_name or user}")
+                next_url = request.GET.get("next") or "platform_admin:dashboard"
+                return redirect(next_url)
+        else:
+            messages.error(request, "نام کاربری یا رمز اشتباه است.")
+
+    return render(request, "platform_admin/login.html", {"form": form})
+
+
+def logout_view(request):
+    logout(request)
+    messages.info(request, "با موفقیت خارج شدید.")
+    return redirect("platform_admin:login")
+
+
+@platform_staff_required
+def dashboard(request):
+    ctx = {
+        "stats": {
+            "users": User.objects.count(),
+            "users_active": User.objects.filter(is_active=True).count(),
+            "gyms": Gym.objects.count(),
+            "gyms_open": Gym.objects.filter(is_open=True).count(),
+            "plans": Plan.objects.count(),
+            "subs_active": UserSubscription.objects.filter(status="active").count(),
+            "tickets_pending": GymChangeRequest.objects.filter(status="pending").count(),
+            "tokens_today": GymToken.objects.filter(
+                issued_at__date=timezone.localdate()
+            ).count(),
+        },
+        "recent_tickets": GymChangeRequest.objects.select_related("gym", "requested_by")[:8],
+        "recent_users": User.objects.order_by("-created_at")[:8],
+        "recent_subs": UserSubscription.objects.select_related("user", "plan")[:8],
+    }
+    return render(request, "platform_admin/dashboard.html", ctx)
+
+
+@platform_staff_required
+def users_list(request):
+    q = request.GET.get("q", "").strip()
+    qs = User.objects.all().order_by("-created_at")
+    if q:
+        qs = qs.filter(
+            Q(full_name__icontains=q)
+            | Q(phone_number__icontains=q)
+            | Q(username__icontains=q)
+        )
+    return render(
+        request,
+        "platform_admin/users_list.html",
+        {"page_obj": _paginate(request, qs), "q": q},
+    )
+
+
+@platform_staff_required
+@require_http_methods(["GET", "POST"])
+def user_detail(request, pk):
+    user_obj = get_object_or_404(User, pk=pk)
+    form = UserEditForm(request.POST or None, instance=user_obj)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "کاربر به‌روزرسانی شد.")
+        return redirect("platform_admin:user_detail", pk=pk)
+    subs = user_obj.subscriptions.select_related("plan").order_by("-created_at")[:20]
+    return render(
+        request,
+        "platform_admin/user_detail.html",
+        {"obj": user_obj, "form": form, "subs": subs},
+    )
+
+
+@platform_staff_required
+def gyms_list(request):
+    q = request.GET.get("q", "").strip()
+    qs = Gym.objects.annotate(staff_count=Count("staff_accesses")).order_by("name")
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(address__icontains=q) | Q(phone__icontains=q))
+    return render(
+        request,
+        "platform_admin/gyms_list.html",
+        {"page_obj": _paginate(request, qs), "q": q},
+    )
+
+
+@platform_staff_required
+@require_http_methods(["GET", "POST"])
+def gym_create(request):
+    form = GymForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        gym = form.save()
+        messages.success(request, f"باشگاه «{gym.name}» ایجاد شد.")
+        return redirect("platform_admin:gym_detail", pk=gym.pk)
+    return render(request, "platform_admin/gym_form.html", {"form": form, "title": "افزودن باشگاه"})
+
+
+@platform_staff_required
+@require_http_methods(["GET", "POST"])
+def gym_detail(request, pk):
+    gym = get_object_or_404(Gym, pk=pk)
+    form = GymForm(request.POST or None, request.FILES or None, instance=gym)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "باشگاه ذخیره شد.")
+        return redirect("platform_admin:gym_detail", pk=pk)
+    staff = gym.staff_accesses.select_related("user").order_by("-created_at")[:30]
+    tickets = gym.change_requests.select_related("requested_by").order_by("-created_at")[:15]
+    return render(
+        request,
+        "platform_admin/gym_detail.html",
+        {"gym": gym, "form": form, "staff": staff, "tickets": tickets},
+    )
+
+
+@platform_staff_required
+@require_POST
+def gym_toggle_open(request, pk):
+    gym = get_object_or_404(Gym, pk=pk)
+    gym.is_open = not gym.is_open
+    gym.save(update_fields=["is_open"])
+    messages.success(request, f"وضعیت باز/بسته «{gym.name}» تغییر کرد.")
+    return redirect("platform_admin:gyms_list")
+
+
+@platform_staff_required
+def plans_list(request):
+    qs = Plan.objects.annotate(sub_count=Count("subscriptions")).order_by("order", "price")
+    return render(request, "platform_admin/plans_list.html", {"plans": qs})
+
+
+@platform_staff_required
+@require_http_methods(["GET", "POST"])
+def plan_create(request):
+    form = PlanForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        plan = form.save()
+        messages.success(request, f"پلن «{plan.name}» ایجاد شد.")
+        return redirect("platform_admin:plans_list")
+    return render(request, "platform_admin/plan_form.html", {"form": form, "title": "افزودن پلن"})
+
+
+@platform_staff_required
+@require_http_methods(["GET", "POST"])
+def plan_edit(request, pk):
+    plan = get_object_or_404(Plan, pk=pk)
+    form = PlanForm(request.POST or None, instance=plan)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "پلن ذخیره شد.")
+        return redirect("platform_admin:plans_list")
+    return render(
+        request,
+        "platform_admin/plan_form.html",
+        {"form": form, "title": f"ویرایش پلن: {plan.name}", "plan": plan},
+    )
+
+
+@platform_staff_required
+def subscriptions_list(request):
+    status = request.GET.get("status", "")
+    q = request.GET.get("q", "").strip()
+    qs = UserSubscription.objects.select_related("user", "plan").order_by("-created_at")
+    if status in {"active", "expired", "cancelled"}:
+        qs = qs.filter(status=status)
+    if q:
+        qs = qs.filter(
+            Q(user__full_name__icontains=q)
+            | Q(user__phone_number__icontains=q)
+            | Q(plan__name__icontains=q)
+        )
+    return render(
+        request,
+        "platform_admin/subscriptions_list.html",
+        {"page_obj": _paginate(request, qs), "status": status, "q": q},
+    )
+
+
+@platform_staff_required
+def tickets_list(request):
+    status = request.GET.get("status", "pending")
+    qs = GymChangeRequest.objects.select_related("gym", "requested_by").order_by("-created_at")
+    if status in {"pending", "approved", "rejected"}:
+        qs = qs.filter(status=status)
+    return render(
+        request,
+        "platform_admin/tickets_list.html",
+        {"page_obj": _paginate(request, qs), "status": status},
+    )
+
+
+def _apply_ticket(cr):
+    if cr.request_type == "field_edit":
+        for field, value in (cr.payload or {}).items():
+            if hasattr(cr.gym, field):
+                setattr(cr.gym, field, value)
+        cr.gym.save()
+    elif cr.request_type == "new_sport":
+        payload = cr.payload or {}
+        name = payload.get("name")
+        category_id = payload.get("category_id")
+        if name and category_id:
+            sport = Sport.objects.create(name=name, category_id=category_id)
+            cr.gym.sports.add(sport)
+
+
+@platform_staff_required
+@require_http_methods(["GET", "POST"])
+def ticket_detail(request, pk):
+    ticket = get_object_or_404(
+        GymChangeRequest.objects.select_related("gym", "requested_by"), pk=pk
+    )
+    form = TicketReviewForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        action = request.POST.get("action")
+        note = form.cleaned_data.get("admin_note") or ""
+        msg = form.cleaned_data.get("message") or ""
+        if action == "approve" and ticket.status == "pending":
+            _apply_ticket(ticket)
+            ticket.status = "approved"
+            ticket.admin_note = note
+            ticket.reviewed_at = timezone.now()
+            ticket.save()
+            GymTicketMessage.objects.create(
+                ticket=ticket,
+                sender_role="admin",
+                sender=request.user,
+                message=msg or "تیکت تایید و اعمال شد.",
+            )
+            messages.success(request, "تیکت تایید شد.")
+        elif action == "reject" and ticket.status == "pending":
+            ticket.status = "rejected"
+            ticket.admin_note = note
+            ticket.reviewed_at = timezone.now()
+            ticket.save()
+            GymTicketMessage.objects.create(
+                ticket=ticket,
+                sender_role="admin",
+                sender=request.user,
+                message=msg or f"تیکت رد شد. {note}".strip(),
+            )
+            messages.warning(request, "تیکت رد شد.")
+        elif action == "reply" and msg:
+            GymTicketMessage.objects.create(
+                ticket=ticket,
+                sender_role="admin",
+                sender=request.user,
+                message=msg,
+            )
+            messages.success(request, "پیام ارسال شد.")
+        return redirect("platform_admin:ticket_detail", pk=pk)
+
+    msgs = ticket.messages.select_related("sender").order_by("created_at")
+    return render(
+        request,
+        "platform_admin/ticket_detail.html",
+        {"ticket": ticket, "form": form, "msgs": msgs},
+    )
