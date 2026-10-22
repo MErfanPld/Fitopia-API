@@ -2,8 +2,8 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="topbar">
-  <h2 class="h4 mb-0">{{ title }}</h2>
-  <a href="{% url 'platform_admin:plans_list' %}" class="btn btn-sm btn-outline-secondary">بازگشت</a>
+  <h2><i class="bi bi-box-seam"></i> {{ title }}</h2>
+  <a href="{% url 'platform_admin:plans_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
 </div>
 <div class="card-fp col-lg-8">
   <form method="post">{% csrf_token %}
@@ -12,13 +12,13 @@
       {% if field.field.widget.input_type == 'checkbox' %}
         {{ field }} <label class="form-check-label">{{ field.label }}</label>
       {% else %}
-        <label class="form-label">{{ field.label }}</label>
+        <label class="form-label fw-semibold">{{ field.label }}</label>
         {{ field }}
       {% endif %}
       {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
     </div>
     {% endfor %}
-    <button class="btn btn-fp">ذخیره</button>
+    <button class="btn btn-fp"><i class="bi bi-check2"></i> ذخیره</button>
   </form>
 </div>
 {% endblock %}

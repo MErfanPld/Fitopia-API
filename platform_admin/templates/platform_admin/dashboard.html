@@ -2,53 +2,88 @@
 {% block title %}داشبورد — فیتوپیا{% endblock %}
 {% block content %}
 <div class="topbar">
-  <h2 class="h4 mb-0" style="color:#134e4a">داشبورد مدیریت</h2>
+  <h2><i class="bi bi-speedometer2"></i> داشبورد مدیریت</h2>
+  <span class="text-muted small"><i class="bi bi-calendar3"></i> امروز</span>
 </div>
+
 <div class="row g-3 mb-4">
-  <div class="col-6 col-md-3"><div class="stat-card"><div class="n">{{ stats.users }}</div><div class="l">کاربران ({{ stats.users_active }} فعال)</div></div></div>
-  <div class="col-6 col-md-3"><div class="stat-card"><div class="n">{{ stats.gyms }}</div><div class="l">باشگاه ({{ stats.gyms_open }} باز)</div></div></div>
-  <div class="col-6 col-md-3"><div class="stat-card"><div class="n">{{ stats.subs_active }}</div><div class="l">اشتراک فعال / {{ stats.plans }} پلن</div></div></div>
-  <div class="col-6 col-md-3"><div class="stat-card"><div class="n">{{ stats.tickets_pending }}</div><div class="l">تیکت در انتظار · توکن امروز {{ stats.tokens_today }}</div></div></div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon users"><i class="bi bi-people-fill"></i></div>
+      <div class="n">{{ stats.users }}</div>
+      <div class="l">کاربران · {{ stats.users_active }} فعال</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon gyms"><i class="bi bi-building"></i></div>
+      <div class="n">{{ stats.gyms }}</div>
+      <div class="l">باشگاه · {{ stats.gyms_open }} باز</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon subs"><i class="bi bi-credit-card-2-front-fill"></i></div>
+      <div class="n">{{ stats.subs_active }}</div>
+      <div class="l">اشتراک فعال · {{ stats.plans }} پلن</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="stat-icon tickets"><i class="bi bi-ticket-perforated-fill"></i></div>
+      <div class="n">{{ stats.tickets_pending }}</div>
+      <div class="l">تیکت در انتظار · توکن امروز {{ stats.tokens_today }}</div>
+    </div>
+  </div>
 </div>
 
 <div class="row g-3">
   <div class="col-lg-4">
-    <div class="card-fp">
-      <h3 class="h6 mb-3">آخرین تیکت‌ها</h3>
-      <ul class="list-group list-group-flush">
-        {% for t in recent_tickets %}
-        <li class="list-group-item px-0 d-flex justify-content-between">
-          <a href="{% url 'platform_admin:ticket_detail' t.pk %}">{{ t.gym.name }} — {{ t.get_request_type_display }}</a>
-          <span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span>
-        </li>
-        {% empty %}<li class="list-group-item px-0 text-muted">موردی نیست</li>{% endfor %}
-      </ul>
+    <div class="card-fp h-100">
+      <div class="card-title-fp"><i class="bi bi-ticket-detailed"></i> آخرین تیکت‌ها</div>
+      {% for t in recent_tickets %}
+      <a class="fp-list-item" href="{% url 'platform_admin:ticket_detail' t.pk %}">
+        <span>
+          <strong>{{ t.gym.name }}</strong>
+          <small class="d-block text-muted">{{ t.get_request_type_display }}</small>
+        </span>
+        <span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span>
+      </a>
+      {% empty %}
+      <p class="text-muted small mb-0"><i class="bi bi-inbox"></i> موردی نیست</p>
+      {% endfor %}
     </div>
   </div>
   <div class="col-lg-4">
-    <div class="card-fp">
-      <h3 class="h6 mb-3">کاربران جدید</h3>
-      <ul class="list-group list-group-flush">
-        {% for u in recent_users %}
-        <li class="list-group-item px-0">
-          <a href="{% url 'platform_admin:user_detail' u.pk %}">{{ u.full_name|default:u }}</a>
-          <small class="text-muted d-block" dir="ltr">{{ u.phone_number|default:u.username }}</small>
-        </li>
-        {% empty %}<li class="list-group-item px-0 text-muted">موردی نیست</li>{% endfor %}
-      </ul>
+    <div class="card-fp h-100">
+      <div class="card-title-fp"><i class="bi bi-person-plus"></i> کاربران جدید</div>
+      {% for u in recent_users %}
+      <a class="fp-list-item" href="{% url 'platform_admin:user_detail' u.pk %}">
+        <span>
+          <strong>{{ u.full_name|default:u }}</strong>
+          <small class="d-block text-muted" dir="ltr">{{ u.phone_number|default:u.username }}</small>
+        </span>
+        <i class="bi bi-chevron-left text-muted"></i>
+      </a>
+      {% empty %}
+      <p class="text-muted small mb-0"><i class="bi bi-inbox"></i> موردی نیست</p>
+      {% endfor %}
     </div>
   </div>
   <div class="col-lg-4">
-    <div class="card-fp">
-      <h3 class="h6 mb-3">اشتراک‌های اخیر</h3>
-      <ul class="list-group list-group-flush">
-        {% for s in recent_subs %}
-        <li class="list-group-item px-0">
-          {{ s.user }} · {{ s.plan.name }}
-          <small class="text-muted d-block">{{ s.get_status_display }}</small>
-        </li>
-        {% empty %}<li class="list-group-item px-0 text-muted">موردی نیست</li>{% endfor %}
-      </ul>
+    <div class="card-fp h-100">
+      <div class="card-title-fp"><i class="bi bi-receipt"></i> اشتراک‌های اخیر</div>
+      {% for s in recent_subs %}
+      <div class="fp-list-item">
+        <span>
+          <strong>{{ s.user }}</strong>
+          <small class="d-block text-muted">{{ s.plan.name }}</small>
+        </span>
+        <span class="badge bg-teal" style="background:#0d9488">{{ s.get_status_display }}</span>
+      </div>
+      {% empty %}
+      <p class="text-muted small mb-0"><i class="bi bi-inbox"></i> موردی نیست</p>
+      {% endfor %}
     </div>
   </div>
 </div>

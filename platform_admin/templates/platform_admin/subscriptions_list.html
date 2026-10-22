@@ -2,33 +2,37 @@
 {% block title %}اشتراک‌ها{% endblock %}
 {% block content %}
 <div class="topbar">
-  <h2 class="h4 mb-0">اشتراک‌ها</h2>
-  <div class="d-flex gap-2">
-    <a class="btn btn-sm {% if status == '' %}btn-fp{% else %}btn-outline-secondary{% endif %}" href="?status=">همه</a>
-    <a class="btn btn-sm {% if status == 'active' %}btn-fp{% else %}btn-outline-secondary{% endif %}" href="?status=active">فعال</a>
-    <a class="btn btn-sm {% if status == 'expired' %}btn-fp{% else %}btn-outline-secondary{% endif %}" href="?status=expired">منقضی</a>
+  <h2><i class="bi bi-credit-card"></i> اشتراک‌ها</h2>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    <div class="btn-group btn-group-sm">
+      <a class="btn {% if status == '' %}btn-fp{% else %}btn-outline-fp{% endif %}" href="?status=">همه</a>
+      <a class="btn {% if status == 'active' %}btn-fp{% else %}btn-outline-fp{% endif %}" href="?status=active">فعال</a>
+      <a class="btn {% if status == 'expired' %}btn-fp{% else %}btn-outline-fp{% endif %}" href="?status=expired">منقضی</a>
+    </div>
     <form method="get" class="d-flex gap-1">
       <input type="hidden" name="status" value="{{ status }}">
-      <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="جستجو...">
-      <button class="btn btn-sm btn-outline-secondary">جستجو</button>
+      <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="جستجو..." style="max-width:180px">
+      <button class="btn btn-sm btn-outline-fp"><i class="bi bi-search"></i></button>
     </form>
   </div>
 </div>
-<div class="card-fp table-responsive">
-  <table class="table table-hover mb-0">
-    <thead><tr><th>#</th><th>کاربر</th><th>پلن</th><th>وضعیت</th><th>توکن</th><th>پرداخت</th><th>پایان</th></tr></thead>
+<div class="card-fp table-responsive p-0 overflow-hidden">
+  <table class="table table-hover mb-0 align-middle">
+    <thead><tr>
+      <th>#</th><th>کاربر</th><th>پلن</th><th>وضعیت</th><th><i class="bi bi-coin"></i> توکن</th><th>پرداخت</th><th>پایان</th>
+    </tr></thead>
     <tbody>
     {% for s in page_obj %}
       <tr>
-        <td>{{ s.id }}</td>
-        <td><a href="{% url 'platform_admin:user_detail' s.user_id %}">{{ s.user }}</a></td>
+        <td class="text-muted">{{ s.id }}</td>
+        <td><a href="{% url 'platform_admin:user_detail' s.user_id %}" class="text-decoration-none fw-semibold" style="color:#0f766e">{{ s.user }}</a></td>
         <td>{{ s.plan.name }}</td>
-        <td>{{ s.get_status_display }}</td>
+        <td><span class="badge bg-secondary">{{ s.get_status_display }}</span></td>
         <td>{{ s.tokens_used }}/{{ s.tokens_total }}</td>
         <td>{{ s.paid_amount|floatformat:0 }}</td>
-        <td>{{ s.end_date|date:"Y/m/d H:i" }}</td>
+        <td class="small">{{ s.end_date|date:"Y/m/d H:i" }}</td>
       </tr>
-    {% empty %}<tr><td colspan="7" class="text-muted">موردی نیست</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="7" class="text-muted text-center py-4"><i class="bi bi-inbox fs-4 d-block"></i> موردی نیست</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

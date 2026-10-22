@@ -6,45 +6,250 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}پنل مدیریت فیتوپیا{% endblock %}</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/vazirmatn@33.003/Vazirmatn-font-face.css" rel="stylesheet">
   <style>
     :root {
-      --fp-bg: #0f172a;
-      --fp-side: #134e4a;
-      --fp-accent: #14b8a6;
-      --fp-card: #ffffff;
+      --fp-primary: #0d9488;
+      --fp-primary-dark: #0f766e;
+      --fp-primary-deep: #115e59;
+      --fp-accent: #2dd4bf;
+      --fp-bg: #f0fdfa;
+      --fp-surface: #ffffff;
+      --fp-muted: #64748b;
+      --fp-border: rgba(13, 148, 136, 0.12);
+      --fp-shadow: 0 4px 24px rgba(15, 118, 110, 0.08);
+      --fp-radius: 16px;
+      --side-w: 272px;
     }
-    body { font-family: Vazirmatn, Tahoma, sans-serif; background: #f0fdfa; min-height: 100vh; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Vazirmatn, Tahoma, sans-serif;
+      background:
+        radial-gradient(ellipse 80% 50% at 100% -20%, rgba(45, 212, 191, 0.18), transparent),
+        radial-gradient(ellipse 60% 40% at 0% 100%, rgba(13, 148, 136, 0.1), transparent),
+        var(--fp-bg);
+      min-height: 100vh;
+      color: #0f172a;
+    }
+
+    /* ── Sidebar ── */
     .sidebar {
-      width: 260px; min-height: 100vh; background: linear-gradient(180deg, #134e4a, #0f766e);
-      color: #fff; position: fixed; top: 0; right: 0; padding: 1.25rem 0; z-index: 100;
+      width: var(--side-w);
+      min-height: 100vh;
+      background: linear-gradient(165deg, #134e4a 0%, #0f766e 45%, #115e59 100%);
+      color: #fff;
+      position: fixed;
+      top: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -8px 0 32px rgba(15, 118, 110, 0.25);
     }
-    .sidebar .brand { padding: 0 1.25rem 1.25rem; border-bottom: 1px solid rgba(255,255,255,.15); margin-bottom: 1rem; }
-    .sidebar .brand h1 { font-size: 1.15rem; margin: 0; font-weight: 700; }
-    .sidebar .brand small { opacity: .75; font-size: .75rem; }
-    .sidebar a {
-      display: block; color: #ccfbf1; text-decoration: none; padding: .65rem 1.25rem;
-      font-weight: 500; transition: background .15s;
+    .sidebar .brand {
+      padding: 1.5rem 1.35rem 1.25rem;
+      border-bottom: 1px solid rgba(255,255,255,.1);
     }
-    .sidebar a:hover, .sidebar a.active { background: rgba(255,255,255,.12); color: #fff; }
-    .main { margin-right: 260px; padding: 1.5rem; }
+    .brand-logo {
+      width: 42px; height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #5eead4, #14b8a6);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.35rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,.2);
+      flex-shrink: 0;
+    }
+    .sidebar .brand h1 {
+      font-size: 1.05rem; margin: 0; font-weight: 700; letter-spacing: -0.02em;
+    }
+    .sidebar .brand small {
+      opacity: .7; font-size: .72rem; display: block; margin-top: 2px;
+    }
+    .sidebar nav {
+      flex: 1; padding: .85rem .65rem;
+      overflow-y: auto;
+    }
+    .nav-section {
+      font-size: .65rem; text-transform: uppercase; letter-spacing: .08em;
+      color: rgba(204, 251, 241, .45); padding: .75rem .75rem .35rem; font-weight: 600;
+    }
+    .sidebar a.nav-link-fp {
+      display: flex; align-items: center; gap: .7rem;
+      color: #ccfbf1; text-decoration: none;
+      padding: .7rem .85rem; margin-bottom: 2px;
+      border-radius: 12px; font-weight: 500; font-size: .9rem;
+      transition: all .18s ease;
+    }
+    .sidebar a.nav-link-fp i {
+      font-size: 1.15rem; width: 1.4rem; text-align: center; opacity: .9;
+    }
+    .sidebar a.nav-link-fp:hover {
+      background: rgba(255,255,255,.1); color: #fff; transform: translateX(-2px);
+    }
+    .sidebar a.nav-link-fp.active {
+      background: rgba(255,255,255,.18);
+      color: #fff;
+      box-shadow: inset 3px 0 0 #5eead4;
+      font-weight: 600;
+    }
+    .sidebar-footer {
+      padding: 1rem 1.1rem 1.35rem;
+      border-top: 1px solid rgba(255,255,255,.1);
+    }
+    .user-chip {
+      display: flex; align-items: center; gap: .65rem;
+      background: rgba(0,0,0,.15);
+      border-radius: 12px; padding: .55rem .7rem;
+    }
+    .user-avatar {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #99f6e4, #2dd4bf);
+      color: #134e4a; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: .85rem; flex-shrink: 0;
+    }
+
+    /* ── Main ── */
+    .main {
+      margin-right: var(--side-w);
+      padding: 1.75rem 1.75rem 2.5rem;
+      min-height: 100vh;
+    }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: .75rem; margin-bottom: 1.5rem;
+    }
+    .topbar h2 {
+      font-size: 1.35rem; font-weight: 700; color: #134e4a; margin: 0;
+      display: flex; align-items: center; gap: .5rem;
+    }
+    .topbar h2 i { color: var(--fp-primary); font-size: 1.25rem; }
+
+    /* ── Cards ── */
     .stat-card {
-      background: var(--fp-card); border-radius: 14px; padding: 1.1rem 1.25rem;
-      border: 1px solid #99f6e4; box-shadow: 0 1px 6px rgba(13,148,136,.08);
+      background: var(--fp-surface);
+      border-radius: var(--fp-radius);
+      padding: 1.2rem 1.3rem;
+      border: 1px solid var(--fp-border);
+      box-shadow: var(--fp-shadow);
+      position: relative; overflow: hidden;
+      transition: transform .2s, box-shadow .2s;
     }
-    .stat-card .n { font-size: 1.75rem; font-weight: 700; color: #0f766e; }
-    .stat-card .l { color: #64748b; font-size: .85rem; }
-    .card-fp { background: #fff; border-radius: 14px; border: 1px solid #99f6e4; padding: 1.25rem; }
-    .table thead th { background: #ccfbf1; color: #134e4a; font-weight: 600; white-space: nowrap; }
-    .badge-pending { background: #f59e0b; }
-    .badge-approved { background: #10b981; }
-    .badge-rejected { background: #ef4444; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; }
-    .btn-fp { background: #0d9488; border-color: #0d9488; color: #fff; }
-    .btn-fp:hover { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .stat-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 28px rgba(15, 118, 110, 0.14);
+    }
+    .stat-card .stat-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.25rem; margin-bottom: .75rem;
+    }
+    .stat-icon.users { background: #e0e7ff; color: #4338ca; }
+    .stat-icon.gyms { background: #ccfbf1; color: #0f766e; }
+    .stat-icon.subs { background: #fef3c7; color: #b45309; }
+    .stat-icon.tickets { background: #fce7f3; color: #be185d; }
+    .stat-card .n { font-size: 1.85rem; font-weight: 800; color: #0f172a; line-height: 1.1; }
+    .stat-card .l { color: var(--fp-muted); font-size: .82rem; margin-top: .25rem; }
+
+    .card-fp {
+      background: var(--fp-surface);
+      border-radius: var(--fp-radius);
+      border: 1px solid var(--fp-border);
+      padding: 1.35rem;
+      box-shadow: var(--fp-shadow);
+    }
+    .card-fp .card-title-fp {
+      font-size: .95rem; font-weight: 700; color: #134e4a;
+      display: flex; align-items: center; gap: .45rem; margin-bottom: 1rem;
+    }
+    .card-fp .card-title-fp i { color: var(--fp-primary); }
+
+    /* ── Table ── */
+    .table { margin-bottom: 0; }
+    .table thead th {
+      background: linear-gradient(180deg, #f0fdfa, #ccfbf1);
+      color: #134e4a; font-weight: 600; font-size: .8rem;
+      white-space: nowrap; border-bottom: 2px solid #99f6e4;
+      padding: .75rem 1rem;
+    }
+    .table tbody td { padding: .75rem 1rem; vertical-align: middle; font-size: .9rem; }
+    .table-hover tbody tr:hover { background: #f0fdfa; }
+
+    /* ── Badges ── */
+    .badge-pending { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .badge-approved { background: linear-gradient(135deg, #10b981, #059669); }
+    .badge-rejected { background: linear-gradient(135deg, #ef4444, #dc2626); }
+    .badge { font-weight: 600; padding: .35em .65em; border-radius: 8px; }
+
+    /* ── Buttons ── */
+    .btn-fp {
+      background: linear-gradient(135deg, #14b8a6, #0d9488);
+      border: none; color: #fff; font-weight: 600;
+      border-radius: 10px; padding: .45rem 1.1rem;
+      box-shadow: 0 2px 8px rgba(13, 148, 136, .3);
+      transition: all .18s;
+    }
+    .btn-fp:hover {
+      background: linear-gradient(135deg, #0d9488, #0f766e);
+      color: #fff; transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(13, 148, 136, .4);
+    }
+    .btn-outline-fp {
+      border: 1.5px solid var(--fp-primary); color: var(--fp-primary);
+      background: transparent; border-radius: 10px; font-weight: 600;
+    }
+    .btn-outline-fp:hover { background: var(--fp-primary); color: #fff; }
+
+    /* ── Forms ── */
+    .form-control, .form-select {
+      border-radius: 10px; border-color: #99f6e4;
+      padding: .55rem .85rem;
+    }
+    .form-control:focus, .form-select:focus {
+      border-color: #2dd4bf;
+      box-shadow: 0 0 0 3px rgba(45, 212, 191, .25);
+    }
+
+    /* ── Login ── */
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 1.5rem;
+    }
+    .login-card {
+      width: 100%; max-width: 420px;
+      background: #fff; border-radius: 20px;
+      padding: 2.25rem 2rem;
+      box-shadow: 0 20px 60px rgba(15, 118, 110, .15);
+      border: 1px solid var(--fp-border);
+    }
+    .login-logo {
+      width: 64px; height: 64px; border-radius: 18px;
+      background: linear-gradient(135deg, #5eead4, #0d9488);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.75rem; color: #fff; margin: 0 auto 1.25rem;
+      box-shadow: 0 8px 24px rgba(13, 148, 136, .35);
+    }
+
+    /* ── Alerts ── */
+    .alert { border-radius: 12px; border: none; font-size: .9rem; }
+
+    /* ── List items ── */
+    .fp-list-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: .65rem 0; border-bottom: 1px solid #f1f5f9;
+      text-decoration: none; color: inherit;
+    }
+    .fp-list-item:last-child { border-bottom: none; }
+    .fp-list-item:hover { color: var(--fp-primary); }
+
     @media (max-width: 991px) {
-      .sidebar { position: relative; width: 100%; min-height: auto; }
-      .main { margin-right: 0; }
+      .sidebar {
+        position: relative; width: 100%; min-height: auto;
+        box-shadow: none;
+      }
+      .main { margin-right: 0; padding: 1rem; }
+      .sidebar nav { display: flex; flex-wrap: wrap; gap: 4px; }
+      .sidebar a.nav-link-fp { flex: 1 1 auto; min-width: 120px; }
+      .nav-section, .sidebar-footer { display: none; }
     }
   </style>
   {% block extra_css %}{% endblock %}
@@ -52,31 +257,63 @@
 <body>
 {% if request.user.is_authenticated and request.user.is_staff %}
 <aside class="sidebar">
-  <div class="brand">
-    <h1>پنل مدیریت فیتوپیا</h1>
-    <small>{{ request.user.full_name|default:request.user }}</small>
+  <div class="brand d-flex align-items-center gap-3">
+    <div class="brand-logo"><i class="bi bi-activity"></i></div>
+    <div>
+      <h1>فیتوپیا</h1>
+      <small>پنل مدیریت پلتفرم</small>
+    </div>
   </div>
   <nav>
-    <a href="{% url 'platform_admin:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">داشبورد</a>
-    <a href="{% url 'platform_admin:users_list' %}" class="{% if 'user' in request.resolver_match.url_name %}active{% endif %}">کاربران</a>
-    <a href="{% url 'platform_admin:gyms_list' %}" class="{% if 'gym' in request.resolver_match.url_name %}active{% endif %}">باشگاه‌ها</a>
-    <a href="{% url 'platform_admin:plans_list' %}" class="{% if 'plan' in request.resolver_match.url_name %}active{% endif %}">پلن‌ها</a>
-    <a href="{% url 'platform_admin:subscriptions_list' %}" class="{% if 'subscription' in request.resolver_match.url_name %}active{% endif %}">اشتراک‌ها</a>
-    <a href="{% url 'platform_admin:tickets_list' %}" class="{% if 'ticket' in request.resolver_match.url_name %}active{% endif %}">تیکت‌ها</a>
-    <a href="/admin/" target="_blank">ادمین کلاسیک Django</a>
-    <a href="{% url 'platform_admin:logout' %}">خروج</a>
+    <div class="nav-section">اصلی</div>
+    <a href="{% url 'platform_admin:dashboard' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+      <i class="bi bi-speedometer2"></i> داشبورد
+    </a>
+    <div class="nav-section">مدیریت</div>
+    <a href="{% url 'platform_admin:users_list' %}" class="nav-link-fp {% if 'user' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-people"></i> کاربران
+    </a>
+    <a href="{% url 'platform_admin:gyms_list' %}" class="nav-link-fp {% if 'gym' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-building"></i> باشگاه‌ها
+    </a>
+    <a href="{% url 'platform_admin:plans_list' %}" class="nav-link-fp {% if 'plan' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-box-seam"></i> پلن‌ها
+    </a>
+    <a href="{% url 'platform_admin:subscriptions_list' %}" class="nav-link-fp {% if 'subscription' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-credit-card"></i> اشتراک‌ها
+    </a>
+    <a href="{% url 'platform_admin:tickets_list' %}" class="nav-link-fp {% if 'ticket' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-ticket-detailed"></i> تیکت‌ها
+    </a>
+    <div class="nav-section">سایر</div>
+    <a href="/admin/" target="_blank" class="nav-link-fp">
+      <i class="bi bi-gear"></i> ادمین Django
+    </a>
+    <a href="{% url 'platform_admin:logout' %}" class="nav-link-fp">
+      <i class="bi bi-box-arrow-left"></i> خروج
+    </a>
   </nav>
+  <div class="sidebar-footer">
+    <div class="user-chip">
+      <div class="user-avatar">{{ request.user.full_name|default:request.user|truncatechars:1 }}</div>
+      <div class="overflow-hidden">
+        <div class="small fw-semibold text-truncate">{{ request.user.full_name|default:request.user }}</div>
+        <div class="small opacity-75" style="font-size:.7rem">ادمین پلتفرم</div>
+      </div>
+    </div>
+  </div>
 </aside>
 <div class="main">
 {% else %}
-<div class="container py-5">
+<div class="login-wrap">
 {% endif %}
 
   {% if messages %}
   <div class="mb-3">
     {% for message in messages %}
-    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
-      {{ message }}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+      <i class="bi bi-info-circle-fill"></i>
+      <span>{{ message }}</span>
       <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
     {% endfor %}

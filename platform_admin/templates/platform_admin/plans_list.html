@@ -2,24 +2,26 @@
 {% block title %}پلن‌ها{% endblock %}
 {% block content %}
 <div class="topbar">
-  <h2 class="h4 mb-0">پلن‌های اشتراک</h2>
-  <a href="{% url 'platform_admin:plan_create' %}" class="btn btn-sm btn-fp">+ پلن جدید</a>
+  <h2><i class="bi bi-box-seam"></i> پلن‌های اشتراک</h2>
+  <a href="{% url 'platform_admin:plan_create' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> پلن جدید</a>
 </div>
-<div class="card-fp table-responsive">
-  <table class="table table-hover mb-0">
-    <thead><tr><th>نام</th><th>قیمت</th><th>روز</th><th>توکن</th><th>اشتراک‌ها</th><th>فعال</th><th></th></tr></thead>
+<div class="card-fp table-responsive p-0 overflow-hidden">
+  <table class="table table-hover mb-0 align-middle">
+    <thead><tr>
+      <th>نام</th><th><i class="bi bi-cash"></i> قیمت</th><th><i class="bi bi-calendar"></i> روز</th><th><i class="bi bi-coin"></i> توکن</th><th>اشتراک‌ها</th><th>فعال</th><th></th>
+    </tr></thead>
     <tbody>
     {% for p in plans %}
       <tr>
-        <td>{{ p.name }}</td>
+        <td class="fw-semibold">{{ p.name }}</td>
         <td>{{ p.price|floatformat:0 }} تومان</td>
         <td>{{ p.duration_days }}</td>
         <td>{{ p.token_count }}</td>
-        <td>{{ p.sub_count }}</td>
-        <td>{% if p.is_active %}<span class="badge bg-success">بله</span>{% else %}<span class="badge bg-secondary">خیر</span>{% endif %}</td>
-        <td><a href="{% url 'platform_admin:plan_edit' p.pk %}" class="btn btn-sm btn-outline-primary">ویرایش</a></td>
+        <td><span class="badge bg-light text-dark border">{{ p.sub_count }}</span></td>
+        <td>{% if p.is_active %}<span class="badge bg-success"><i class="bi bi-check"></i></span>{% else %}<span class="badge bg-secondary">—</span>{% endif %}</td>
+        <td><a href="{% url 'platform_admin:plan_edit' p.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i> ویرایش</a></td>
       </tr>
-    {% empty %}<tr><td colspan="7" class="text-muted">پلنی تعریف نشده</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="7" class="text-muted text-center py-4"><i class="bi bi-box fs-4 d-block"></i> پلنی تعریف نشده</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

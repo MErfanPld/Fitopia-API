@@ -2,35 +2,39 @@
 {% block title %}باشگاه‌ها{% endblock %}
 {% block content %}
 <div class="topbar">
-  <h2 class="h4 mb-0">باشگاه‌ها</h2>
-  <div class="d-flex gap-2">
+  <h2><i class="bi bi-building"></i> باشگاه‌ها</h2>
+  <div class="d-flex gap-2 flex-wrap">
     <form method="get" class="d-flex gap-2">
-      <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="جستجو...">
-      <button class="btn btn-sm btn-outline-secondary">جستجو</button>
+      <div class="input-group input-group-sm" style="max-width:240px">
+        <span class="input-group-text bg-white" style="border-color:#99f6e4;border-radius:10px 0 0 10px"><i class="bi bi-search"></i></span>
+        <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="جستجو..." style="border-radius:0 10px 10px 0;border-color:#99f6e4">
+      </div>
     </form>
-    <a href="{% url 'platform_admin:gym_create' %}" class="btn btn-sm btn-fp">+ باشگاه جدید</a>
+    <a href="{% url 'platform_admin:gym_create' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> باشگاه جدید</a>
   </div>
 </div>
-<div class="card-fp table-responsive">
+<div class="card-fp table-responsive p-0 overflow-hidden">
   <table class="table table-hover align-middle mb-0">
-    <thead><tr><th>#</th><th>نام</th><th>تلفن</th><th>جنسیت</th><th>وضعیت</th><th>محبوب</th><th>کارکنان</th><th></th></tr></thead>
+    <thead><tr>
+      <th>#</th><th>نام</th><th><i class="bi bi-telephone"></i></th><th>جنسیت</th><th>وضعیت</th><th>محبوب</th><th><i class="bi bi-people"></i></th><th></th>
+    </tr></thead>
     <tbody>
     {% for g in page_obj %}
       <tr>
-        <td>{{ g.id }}</td>
-        <td><a href="{% url 'platform_admin:gym_detail' g.pk %}">{{ g.name }}</a></td>
+        <td class="text-muted">{{ g.id }}</td>
+        <td><a href="{% url 'platform_admin:gym_detail' g.pk %}" class="fw-semibold text-decoration-none" style="color:#0f766e"><i class="bi bi-geo-alt text-muted"></i> {{ g.name }}</a></td>
         <td dir="ltr">{{ g.phone }}</td>
         <td>{{ g.get_gender_display }}</td>
-        <td>{% if g.is_open %}<span class="badge bg-success">باز</span>{% else %}<span class="badge bg-secondary">بسته</span>{% endif %}</td>
-        <td>{% if g.is_popular %}★{% else %}—{% endif %}</td>
+        <td>{% if g.is_open %}<span class="badge bg-success"><i class="bi bi-door-open"></i> باز</span>{% else %}<span class="badge bg-secondary"><i class="bi bi-door-closed"></i> بسته</span>{% endif %}</td>
+        <td>{% if g.is_popular %}<i class="bi bi-star-fill text-warning"></i>{% else %}—{% endif %}</td>
         <td>{{ g.staff_count }}</td>
         <td>
           <form method="post" action="{% url 'platform_admin:gym_toggle_open' g.pk %}" class="d-inline">{% csrf_token %}
-            <button class="btn btn-sm btn-outline-secondary">{% if g.is_open %}بستن{% else %}باز کردن{% endif %}</button>
+            <button class="btn btn-sm btn-outline-fp">{% if g.is_open %}<i class="bi bi-toggle-on"></i> بستن{% else %}<i class="bi bi-toggle-off"></i> باز{% endif %}</button>
           </form>
         </td>
       </tr>
-    {% empty %}<tr><td colspan="8" class="text-muted">باشگاهی نیست</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="8" class="text-muted text-center py-4"><i class="bi bi-building fs-4 d-block"></i> باشگاهی نیست</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

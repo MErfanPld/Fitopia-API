@@ -2,13 +2,13 @@
 {% block title %}{{ gym.name }}{% endblock %}
 {% block content %}
 <div class="topbar">
-  <h2 class="h4 mb-0">{{ gym.name }}</h2>
-  <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-sm btn-outline-secondary">لیست باشگاه‌ها</a>
+  <h2><i class="bi bi-building"></i> {{ gym.name }}</h2>
+  <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> لیست باشگاه‌ها</a>
 </div>
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="card-fp">
-      <h3 class="h6 mb-3">ویرایش اطلاعات</h3>
+      <div class="card-title-fp"><i class="bi bi-pencil-square"></i> ویرایش اطلاعات</div>
       <form method="post" enctype="multipart/form-data">{% csrf_token %}
         <div class="row g-3">
         {% for field in form %}
@@ -16,32 +16,34 @@
             {% if field.field.widget.input_type == 'checkbox' %}
               <div class="form-check mt-4">{{ field }} <label class="form-check-label">{{ field.label }}</label></div>
             {% else %}
-              <label class="form-label">{{ field.label }}</label>
+              <label class="form-label fw-semibold">{{ field.label }}</label>
               {{ field }}
             {% endif %}
           </div>
         {% endfor %}
         </div>
-        <button class="btn btn-fp mt-3">ذخیره</button>
+        <button class="btn btn-fp mt-3"><i class="bi bi-check2"></i> ذخیره</button>
       </form>
     </div>
   </div>
   <div class="col-lg-5">
     <div class="card-fp mb-3">
-      <h3 class="h6">کارکنان</h3>
-      <ul class="list-group list-group-flush">
-        {% for s in staff %}
-        <li class="list-group-item px-0">{{ s.user }} · {{ s.get_role_display }} {% if not s.is_active %}(غیرفعال){% endif %}</li>
-        {% empty %}<li class="list-group-item px-0 text-muted">ندارد</li>{% endfor %}
-      </ul>
+      <div class="card-title-fp"><i class="bi bi-people"></i> کارکنان</div>
+      {% for s in staff %}
+      <div class="fp-list-item">
+        <span>{{ s.user }} · {{ s.get_role_display }}</span>
+        {% if not s.is_active %}<span class="badge bg-secondary">غیرفعال</span>{% endif %}
+      </div>
+      {% empty %}<p class="text-muted small"><i class="bi bi-inbox"></i> ندارد</p>{% endfor %}
     </div>
     <div class="card-fp">
-      <h3 class="h6">تیکت‌های اخیر</h3>
-      <ul class="list-group list-group-flush">
-        {% for t in tickets %}
-        <li class="list-group-item px-0"><a href="{% url 'platform_admin:ticket_detail' t.pk %}">#{{ t.id }} {{ t.get_request_type_display }}</a> — {{ t.get_status_display }}</li>
-        {% empty %}<li class="list-group-item px-0 text-muted">ندارد</li>{% endfor %}
-      </ul>
+      <div class="card-title-fp"><i class="bi bi-ticket-detailed"></i> تیکت‌های اخیر</div>
+      {% for t in tickets %}
+      <a class="fp-list-item" href="{% url 'platform_admin:ticket_detail' t.pk %}">
+        <span>#{{ t.id }} {{ t.get_request_type_display }}</span>
+        <span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span>
+      </a>
+      {% empty %}<p class="text-muted small"><i class="bi bi-inbox"></i> ندارد</p>{% endfor %}
     </div>
   </div>
 </div>
