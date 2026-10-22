@@ -16,6 +16,8 @@ def health_check(request):
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # پنل ادمین فارسی پلتفرم (is_staff / superuser)
+    path("panel/", include("platform_admin.urls")),
     path("api/health/", health_check, name="health"),
     path("api/accounts/", include("accounts.urls")),
     path("api/gym/", include("gym.urls")),
