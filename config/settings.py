@@ -48,7 +48,6 @@ CSRF_TRUSTED_ORIGINS = [
     if o.strip()
 ]
 
-# فرانت‌اندها که به API درخواست می‌زنند (CORS)
 CORS_ALLOWED_ORIGINS = [
     o.strip()
     for o in os.environ.get(
@@ -95,6 +94,7 @@ INSTALLED_APPS = [
     "subscriptions.apps.SubscriptionsConfig",
     "gym_panel.apps.GymPanelConfig",
     "coach_panel.apps.CoachPanelConfig",
+    "platform_admin.apps.PlatformAdminConfig",
 ]
 
 MIDDLEWARE = [
@@ -186,6 +186,11 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 15 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 15 * 1024 * 1024
 
 AUTH_USER_MODEL = "users.User"
+
+# پنل ادمین فارسی پلتفرم
+LOGIN_URL = "/panel/login/"
+LOGIN_REDIRECT_URL = "/panel/"
+LOGOUT_REDIRECT_URL = "/panel/login/"
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(days=1),
