@@ -29,12 +29,14 @@ class GymForm(forms.ModelForm):
     """
     فیلدهای اجباری هنگام افزودن باشگاه:
     نام، آدرس، عرض/طول جغرافیایی، ساعت کاری، جنسیت، تصویر اصلی، رشته ورزشی
+    تماس: شماره ۱ اجباری؛ شماره ۲ اختیاری؛ یکی به‌عنوان پیش‌فرض تماس
     """
 
     class Meta:
         model = Gym
         fields = [
-            "name", "description", "address", "phone",
+            "name", "description", "address",
+            "phone", "phone_secondary", "primary_contact",
             "latitude", "longitude", "working_hours", "gender",
             "is_open", "is_popular", "popularity_score",
             "instagram", "telegram", "website", "whatsapp",
@@ -44,7 +46,13 @@ class GymForm(forms.ModelForm):
             "name": forms.TextInput(attrs={**_CTRL, "required": True}),
             "description": forms.Textarea(attrs={**_CTRL, "rows": 3}),
             "address": forms.Textarea(attrs={**_CTRL, "rows": 2, "required": True}),
-            "phone": forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
+            "phone": forms.TextInput(
+                attrs={**_CTRL, "dir": "ltr", "required": True, "placeholder": "۰۹۱۲..."}
+            ),
+            "phone_secondary": forms.TextInput(
+                attrs={**_CTRL, "dir": "ltr", "placeholder": "اختیاری"}
+            ),
+            "primary_contact": forms.Select(attrs=_SEL),
             "latitude": forms.NumberInput(attrs={**_CTRL, "step": "any", "required": True}),
             "longitude": forms.NumberInput(attrs={**_CTRL, "step": "any", "required": True}),
             "working_hours": forms.TextInput(
@@ -71,6 +79,7 @@ class GymForm(forms.ModelForm):
         required_fields = [
             "name",
             "address",
+            "phone",
             "latitude",
             "longitude",
             "working_hours",
@@ -80,14 +89,18 @@ class GymForm(forms.ModelForm):
         for name in required_fields:
             self.fields[name].required = True
 
-        # تصویر روی ایجاد اجباری؛ روی ویرایش اگر قبلاً دارد اختیاری است
+        self.fields["phone_secondary"].required = False
+        self.fields["primary_contact"].required = True
+
         self.fields["cover_image"].required = is_create or not bool(
             getattr(self.instance, "cover_image", None)
         )
 
-        # لیبل‌های واضح با ستاره
         self.fields["name"].label = "نام باشگاه *"
         self.fields["address"].label = "آدرس *"
+        self.fields["phone"].label = "شماره تماس ۱ *"
+        self.fields["phone_secondary"].label = "شماره تماس ۲"
+        self.fields["primary_contact"].label = "شماره پیش‌فرض برای تماس *"
         self.fields["latitude"].label = "عرض جغرافیایی *"
         self.fields["longitude"].label = "طول جغرافیایی *"
         self.fields["working_hours"].label = "ساعات کاری *"
@@ -97,8 +110,8 @@ class GymForm(forms.ModelForm):
         )
         self.fields["sports"].label = "رشته‌های ورزشی *"
 
-        # بدون گزینه خالی برای جنسیت
         self.fields["gender"].empty_label = None
+        self.fields["primary_contact"].empty_label = None
 
     def clean_name(self):
         name = (self.cleaned_data.get("name") or "").strip()
@@ -111,6 +124,15 @@ class GymForm(forms.ModelForm):
         if not address:
             raise forms.ValidationError("آدرس اجباری است.")
         return address
+
+    def clean_phone(self):
+        phone = (self.cleaned_data.get("phone") or "").strip()
+        if not phone:
+            raise forms.ValidationError("شماره تماس ۱ اجباری است.")
+        return phone
+
+    def clean_phone_secondary(self):
+        return (self.cleaned_data.get("phone_secondary") or "").strip()
 
     def clean_working_hours(self):
         hours = (self.cleaned_data.get("working_hours") or "").strip()
@@ -157,6 +179,13 @@ class GymForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        primary = cleaned.get("primary_contact") or Gym.PRIMARY_CONTACT_PHONE
+        secondary = cleaned.get("phone_secondary") or ""
+        if primary == Gym.PRIMARY_CONTACT_SECONDARY and not secondary:
+            self.add_error(
+                "primary_contact",
+                "برای انتخاب شماره ۲ به‌عنوان پیش‌فرض، ابتدا شماره تماس ۲ را وارد کنید.",
+            )
         return cleaned
 
 
