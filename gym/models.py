@@ -51,10 +51,31 @@ class GymFacility(models.Model):
 
 
 class Gym(models.Model):
+    PRIMARY_CONTACT_PHONE = "phone"
+    PRIMARY_CONTACT_SECONDARY = "phone_secondary"
+    PRIMARY_CONTACT_CHOICES = [
+        (PRIMARY_CONTACT_PHONE, "شماره تماس ۱ (اصلی)"),
+        (PRIMARY_CONTACT_SECONDARY, "شماره تماس ۲"),
+    ]
+
     name = models.CharField(max_length=150, verbose_name="نام باشگاه")
     description = models.TextField(blank=True, verbose_name="توضیحات")
     address = models.TextField(verbose_name="آدرس")
-    phone = models.CharField(max_length=20, verbose_name="شماره تماس")
+    phone = models.CharField(max_length=20, verbose_name="شماره تماس ۱")
+    phone_secondary = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name="شماره تماس ۲",
+        help_text="اختیاری — شماره دوم باشگاه",
+    )
+    primary_contact = models.CharField(
+        max_length=20,
+        choices=PRIMARY_CONTACT_CHOICES,
+        default=PRIMARY_CONTACT_PHONE,
+        verbose_name="شماره پیش‌فرض تماس",
+        help_text="کدام شماره هنگام تماس/فراخوانی استفاده شود",
+    )
     sports = models.ManyToManyField(Sport, related_name="gyms", verbose_name="رشته‌های ورزشی")
     facilities = models.ManyToManyField(GymFacility, blank=True, related_name="gyms", verbose_name="امکانات")
     latitude = models.FloatField(verbose_name="عرض جغرافیایی")
@@ -86,6 +107,16 @@ class Gym(models.Model):
     @property
     def google_map_url(self):
         return f"https://maps.google.com/?q={self.latitude},{self.longitude}"
+
+    @property
+    def contact_phone(self):
+        """شماره‌ای که باید برای تماس فراخوانی شود."""
+        if (
+            self.primary_contact == self.PRIMARY_CONTACT_SECONDARY
+            and self.phone_secondary
+        ):
+            return self.phone_secondary
+        return self.phone
 
     def __str__(self):
         return self.name

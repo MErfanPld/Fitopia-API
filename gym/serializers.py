@@ -61,6 +61,8 @@ class GymReviewSerializer(serializers.ModelSerializer):
 class GymSerializer(serializers.ModelSerializer):
     sports = SportSerializer(many=True, read_only=True)
     facilities = GymFacilitySerializer(many=True, read_only=True)
+    contact_phone = serializers.ReadOnlyField()
+
     class Meta:
         model = Gym
         fields = "__all__"
@@ -88,6 +90,8 @@ class GymDetailSerializer(serializers.ModelSerializer):
 
     google_map_url = serializers.ReadOnlyField()
 
+    contact_phone = serializers.ReadOnlyField()
+
     class Meta:
         model = Gym
 
@@ -97,6 +101,9 @@ class GymDetailSerializer(serializers.ModelSerializer):
             "description",
             "address",
             "phone",
+            "phone_secondary",
+            "primary_contact",
+            "contact_phone",
             "latitude",
             "longitude",
             "cover_image",
