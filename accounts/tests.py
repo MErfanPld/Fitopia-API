@@ -14,6 +14,7 @@ class AuthenticationTests(TestCase):
             {
                 "phone_number": "09121111111",
                 "full_name": "Test User",
+                "gender": "male",
                 "password": "StrongPass123",
             },
             format="json",
@@ -21,21 +22,54 @@ class AuthenticationTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertIn("tokens", response.data)
         self.assertIn("access", response.data["tokens"])
-        self.assertTrue(User.objects.filter(phone_number="09121111111").exists())
+        user = User.objects.get(phone_number="09121111111")
+        self.assertEqual(user.gender, "male")
+
+    def test_register_requires_gender(self):
+        response = self.client.post(
+            "/api/accounts/register/",
+            {
+                "phone_number": "09121111110",
+                "password": "StrongPass123",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("gender", response.data)
+
+    def test_register_invalid_gender(self):
+        response = self.client.post(
+            "/api/accounts/register/",
+            {
+                "phone_number": "09121111109",
+                "gender": "other",
+                "password": "StrongPass123",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_register_requires_identifier(self):
         response = self.client.post(
             "/api/accounts/register/",
-            {"password": "StrongPass123"},
+            {"password": "StrongPass123", "gender": "female"},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_register_duplicate_phone(self):
-        User.objects.create_user(phone_number="09121111112", password="StrongPass123")
+        User.objects.create_user(
+            phone_number="09121111112",
+            password="StrongPass123",
+            gender="male",
+        )
         response = self.client.post(
             "/api/accounts/register/",
-            {"phone_number": "09121111112", "password": "StrongPass123"},
+            {
+                "phone_number": "09121111112",
+                "gender": "male",
+                "password": "StrongPass123",
+            },
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -45,6 +79,7 @@ class AuthenticationTests(TestCase):
             phone_number="09121111113",
             username="user13",
             password="StrongPass123",
+            gender="female",
         )
         response = self.client.post(
             "/api/accounts/login/",
@@ -59,6 +94,7 @@ class AuthenticationTests(TestCase):
             phone_number="09121111114",
             username="loginuser",
             password="StrongPass123",
+            gender="male",
         )
         response = self.client.post(
             "/api/accounts/login/",
@@ -68,7 +104,11 @@ class AuthenticationTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_login_invalid_credentials(self):
-        User.objects.create_user(phone_number="09121111115", password="StrongPass123")
+        User.objects.create_user(
+            phone_number="09121111115",
+            password="StrongPass123",
+            gender="male",
+        )
         response = self.client.post(
             "/api/accounts/login/",
             {"username": "09121111115", "password": "wrong"},
@@ -84,11 +124,13 @@ class AuthenticationTests(TestCase):
         user = User.objects.create_user(
             phone_number="09121111116",
             password="StrongPass123",
+            gender="female",
         )
         self.client.force_authenticate(user=user)
         response = self.client.get("/api/accounts/profile/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["phone_number"], "09121111116")
+        self.assertEqual(response.data["gender"], "female")
 
         response = self.client.post(
             "/api/accounts/change-password/",
@@ -107,6 +149,7 @@ class AuthenticationTests(TestCase):
         user = User.objects.create_user(
             phone_number="09121111117",
             password="StrongPass123",
+            gender="male",
         )
         login = self.client.post(
             "/api/accounts/login/",

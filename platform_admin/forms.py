@@ -88,7 +88,7 @@ class UserEditForm(forms.ModelForm):
             "full_name": forms.TextInput(attrs=_CTRL),
             "phone_number": forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
             "username": forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
-            "gender": forms.TextInput(attrs=_CTRL),
+            "gender": forms.Select(attrs=_SEL),
             "is_active": forms.CheckboxInput(attrs=_CHK),
             "is_staff": forms.CheckboxInput(attrs=_CHK),
             "is_staff_user": forms.CheckboxInput(attrs=_CHK),
@@ -112,7 +112,7 @@ class UserCreateForm(forms.ModelForm):
             "full_name": forms.TextInput(attrs=_CTRL),
             "phone_number": forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
             "username": forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
-            "gender": forms.TextInput(attrs=_CTRL),
+            "gender": forms.Select(attrs=_SEL),
             "is_active": forms.CheckboxInput(attrs=_CHK),
             "is_staff": forms.CheckboxInput(attrs=_CHK),
             "is_staff_user": forms.CheckboxInput(attrs=_CHK),
@@ -122,6 +122,8 @@ class UserCreateForm(forms.ModelForm):
         cleaned = super().clean()
         if not cleaned.get("phone_number") and not cleaned.get("username"):
             raise forms.ValidationError("حداقل یکی از موبایل یا نام کاربری لازم است.")
+        if not cleaned.get("gender"):
+            raise forms.ValidationError({"gender": "جنسیت اجباری است."})
         return cleaned
 
     def save(self, commit=True):

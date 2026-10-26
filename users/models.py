@@ -2,11 +2,16 @@ from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseU
 from django.db import models
 from users.utils import upload_user_avatar
 
+
 class UserManager(BaseUserManager):
 
     def create_user(self, phone_number=None, username=None, password=None, **extra_fields):
         if not phone_number and not username:
             raise ValueError("Phone or username required")
+
+        gender = extra_fields.get("gender")
+        if not gender:
+            raise ValueError("gender is required (male or female)")
 
         user = self.model(
             phone_number=phone_number,
@@ -22,6 +27,8 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
         extra_fields.setdefault("is_active", True)
+        # اگر هنگام createsuperuser جنسیت داده نشد، پیش‌فرض موقت male
+        extra_fields.setdefault("gender", "male")
 
         return self.create_user(
             phone_number=phone_number,
@@ -32,6 +39,13 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractBaseUser, PermissionsMixin):
+    GENDER_MALE = "male"
+    GENDER_FEMALE = "female"
+    GENDER_CHOICES = [
+        (GENDER_MALE, "مرد"),
+        (GENDER_FEMALE, "زن"),
+    ]
+
     phone_number = models.CharField(
         max_length=15,
         unique=True,
@@ -53,8 +67,14 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         verbose_name="نام کامل"
     )
-    
-    gender = models.CharField(max_length=10, blank=True,verbose_name="جنسیت")
+
+    gender = models.CharField(
+        max_length=10,
+        choices=GENDER_CHOICES,
+        verbose_name="جنسیت",
+        help_text="male | female — اجباری",
+    )
+
     birth_date = models.DateField(null=True, blank=True, verbose_name="تاریخ تولد")
     avatar = models.ImageField(
         upload_to=upload_user_avatar,

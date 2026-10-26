@@ -7,6 +7,11 @@ from users.models import User
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
+    gender = serializers.ChoiceField(
+        choices=User.GENDER_CHOICES,
+        required=True,
+        help_text="male | female",
+    )
 
     class Meta:
         model = User
@@ -14,6 +19,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             "phone_number",
             "username",
             "full_name",
+            "gender",
             "password",
         ]
 
@@ -47,6 +53,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             phone_number=validated_data.get("phone_number"),
             username=validated_data.get("username"),
             full_name=validated_data.get("full_name", ""),
+            gender=validated_data["gender"],
             password=validated_data["password"],
         )
 
@@ -92,6 +99,12 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 
 class UserProfileUpdateSerializer(serializers.ModelSerializer):
+    gender = serializers.ChoiceField(
+        choices=User.GENDER_CHOICES,
+        required=True,
+        help_text="male | female",
+    )
+
     class Meta:
         model = User
         fields = (
