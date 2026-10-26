@@ -26,6 +26,11 @@ class LoginForm(forms.Form):
 
 
 class GymForm(forms.ModelForm):
+    """
+    فیلدهای اجباری هنگام افزودن باشگاه:
+    نام، آدرس، عرض/طول جغرافیایی، ساعت کاری، جنسیت، تصویر اصلی، رشته ورزشی
+    """
+
     class Meta:
         model = Gym
         fields = [
@@ -36,14 +41,16 @@ class GymForm(forms.ModelForm):
             "rules", "cover_image", "sports", "facilities",
         ]
         widgets = {
-            "name": forms.TextInput(attrs=_CTRL),
+            "name": forms.TextInput(attrs={**_CTRL, "required": True}),
             "description": forms.Textarea(attrs={**_CTRL, "rows": 3}),
-            "address": forms.Textarea(attrs={**_CTRL, "rows": 2}),
+            "address": forms.Textarea(attrs={**_CTRL, "rows": 2, "required": True}),
             "phone": forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
-            "latitude": forms.NumberInput(attrs={**_CTRL, "step": "any"}),
-            "longitude": forms.NumberInput(attrs={**_CTRL, "step": "any"}),
-            "working_hours": forms.TextInput(attrs=_CTRL),
-            "gender": forms.Select(attrs=_SEL),
+            "latitude": forms.NumberInput(attrs={**_CTRL, "step": "any", "required": True}),
+            "longitude": forms.NumberInput(attrs={**_CTRL, "step": "any", "required": True}),
+            "working_hours": forms.TextInput(
+                attrs={**_CTRL, "required": True, "placeholder": "مثلاً ۰۸:۰۰–۲۲:۰۰"}
+            ),
+            "gender": forms.Select(attrs={**_SEL, "required": True}),
             "is_open": forms.CheckboxInput(attrs=_CHK),
             "is_popular": forms.CheckboxInput(attrs=_CHK),
             "popularity_score": forms.NumberInput(attrs=_CTRL),
@@ -53,9 +60,104 @@ class GymForm(forms.ModelForm):
             "whatsapp": forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
             "rules": forms.Textarea(attrs={**_CTRL, "rows": 3}),
             "cover_image": forms.ClearableFileInput(attrs=_CTRL),
-            "sports": forms.SelectMultiple(attrs={**_SEL, "size": 6}),
+            "sports": forms.SelectMultiple(attrs={**_SEL, "size": 6, "required": True}),
             "facilities": forms.SelectMultiple(attrs={**_SEL, "size": 6}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        is_create = self.instance.pk is None
+
+        required_fields = [
+            "name",
+            "address",
+            "latitude",
+            "longitude",
+            "working_hours",
+            "gender",
+            "sports",
+        ]
+        for name in required_fields:
+            self.fields[name].required = True
+
+        # تصویر روی ایجاد اجباری؛ روی ویرایش اگر قبلاً دارد اختیاری است
+        self.fields["cover_image"].required = is_create or not bool(
+            getattr(self.instance, "cover_image", None)
+        )
+
+        # لیبل‌های واضح با ستاره
+        self.fields["name"].label = "نام باشگاه *"
+        self.fields["address"].label = "آدرس *"
+        self.fields["latitude"].label = "عرض جغرافیایی *"
+        self.fields["longitude"].label = "طول جغرافیایی *"
+        self.fields["working_hours"].label = "ساعات کاری *"
+        self.fields["gender"].label = "جنسیت باشگاه *"
+        self.fields["cover_image"].label = (
+            "تصویر اصلی باشگاه *" if self.fields["cover_image"].required else "تصویر اصلی باشگاه"
+        )
+        self.fields["sports"].label = "رشته‌های ورزشی *"
+
+        # بدون گزینه خالی برای جنسیت
+        self.fields["gender"].empty_label = None
+
+    def clean_name(self):
+        name = (self.cleaned_data.get("name") or "").strip()
+        if not name:
+            raise forms.ValidationError("نام باشگاه اجباری است.")
+        return name
+
+    def clean_address(self):
+        address = (self.cleaned_data.get("address") or "").strip()
+        if not address:
+            raise forms.ValidationError("آدرس اجباری است.")
+        return address
+
+    def clean_working_hours(self):
+        hours = (self.cleaned_data.get("working_hours") or "").strip()
+        if not hours:
+            raise forms.ValidationError("ساعات کاری اجباری است.")
+        return hours
+
+    def clean_latitude(self):
+        lat = self.cleaned_data.get("latitude")
+        if lat is None:
+            raise forms.ValidationError("عرض جغرافیایی اجباری است.")
+        if not (-90 <= float(lat) <= 90):
+            raise forms.ValidationError("عرض جغرافیایی باید بین -۹۰ و ۹۰ باشد.")
+        return lat
+
+    def clean_longitude(self):
+        lng = self.cleaned_data.get("longitude")
+        if lng is None:
+            raise forms.ValidationError("طول جغرافیایی اجباری است.")
+        if not (-180 <= float(lng) <= 180):
+            raise forms.ValidationError("طول جغرافیایی باید بین -۱۸۰ و ۱۸۰ باشد.")
+        return lng
+
+    def clean_gender(self):
+        gender = self.cleaned_data.get("gender")
+        if not gender:
+            raise forms.ValidationError("جنسیت باشگاه اجباری است.")
+        valid = {c[0] for c in Gym.GENDER_CHOICES}
+        if gender not in valid:
+            raise forms.ValidationError("مقدار جنسیت نامعتبر است (women | men | both).")
+        return gender
+
+    def clean_cover_image(self):
+        image = self.cleaned_data.get("cover_image")
+        if self.fields["cover_image"].required and not image:
+            raise forms.ValidationError("تصویر اصلی باشگاه اجباری است.")
+        return image
+
+    def clean_sports(self):
+        sports = self.cleaned_data.get("sports")
+        if not sports or len(sports) == 0:
+            raise forms.ValidationError("حداقل یک رشته ورزشی باید انتخاب شود.")
+        return sports
+
+    def clean(self):
+        cleaned = super().clean()
+        return cleaned
 
 
 class PlanForm(forms.ModelForm):
