@@ -1,7 +1,9 @@
+from datetime import timedelta
+
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import GymToken
+from .models import TOKEN_COOLDOWN_HOURS, GymToken
 
 
 class GymTokenSerializer(serializers.ModelSerializer):
@@ -9,6 +11,7 @@ class GymTokenSerializer(serializers.ModelSerializer):
     gym_name = serializers.SerializerMethodField()
     gym_address = serializers.SerializerMethodField()
     is_universal = serializers.SerializerMethodField()
+    seconds_remaining = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = GymToken
@@ -23,12 +26,13 @@ class GymTokenSerializer(serializers.ModelSerializer):
             "issued_at",
             "valid_until",
             "used_at",
+            "seconds_remaining",
             "qr_code",
         ]
         read_only_fields = fields
 
     def get_qr_code(self, obj):
-        if obj.status == "active":
+        if obj.status == "active" and obj.is_valid:
             return obj.generate_qr_base64()
         return None
 
@@ -73,35 +77,28 @@ class RequestGymTokenSerializer(serializers.Serializer):
         if not subscription:
             raise serializers.ValidationError("اشتراک فعالی ندارید.")
 
+        # اعتبار فقط بعد از تایید باشگاه کم می‌شود؛ اینجا فقط موجودی چک می‌شود
         if subscription.tokens_remaining <= 0:
             raise serializers.ValidationError("توکن‌های اشتراک شما تمام شده است.")
+
+        # کول‌داون ۴ ساعته بعد از آخرین تایید (used)
+        cooldown_since = timezone.now() - timedelta(hours=TOKEN_COOLDOWN_HOURS)
+        recent_used = GymToken.objects.filter(
+            subscription__user=user,
+            status="used",
+            used_at__gte=cooldown_since,
+        ).exists()
+        if recent_used:
+            raise serializers.ValidationError(
+                f"پس از تایید توکن توسط باشگاه، تا {TOKEN_COOLDOWN_HOURS} ساعت امکان صدور توکن جدید ندارید."
+            )
 
         if gym_id is not None:
             if not subscription.plan.gyms.filter(id=gym_id).exists():
                 raise serializers.ValidationError("این باشگاه در پلن شما وجود ندارد.")
-            existing = GymToken.objects.filter(
-                subscription=subscription,
-                gym_id=gym_id,
-                status="active",
-                valid_until__gt=timezone.now(),
-            ).exists()
-            if existing:
-                raise serializers.ValidationError(
-                    "شما یک توکن فعال برای این باشگاه دارید. ابتدا آن را استفاده کنید."
-                )
         else:
             if not subscription.plan.gyms.exists():
                 raise serializers.ValidationError("پلن شما هیچ باشگاهی ندارد.")
-            existing = GymToken.objects.filter(
-                subscription=subscription,
-                gym__isnull=True,
-                status="active",
-                valid_until__gt=timezone.now(),
-            ).exists()
-            if existing:
-                raise serializers.ValidationError(
-                    "شما یک بلیت سراسری فعال دارید. ابتدا آن را استفاده کنید."
-                )
 
         attrs["subscription"] = subscription
         return attrs

@@ -9,7 +9,7 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 
 from gym_panel.permissions import has_gym_access
 
-from .models import GymToken
+from .models import TOKEN_TTL_MINUTES, GymToken, default_valid_until
 from .serializers import (
     GymTokenSerializer,
     RequestGymTokenSerializer,
@@ -31,8 +31,8 @@ class RequestGymTokenView(views.APIView):
                 ),
             },
         ),
-        responses={201: GymTokenSerializer},
-        summary="دریافت توکن ۵رقمی باشگاه یا بلیت سراسری (تا نیمه‌شب)",
+        responses={200: GymTokenSerializer, 201: GymTokenSerializer},
+        summary=f"دریافت/نمایش توکن ۵رقمی (اعتبار {TOKEN_TTL_MINUTES} دقیقه؛ کسر اعتبار فقط بعد از تایید باشگاه)",
     )
     def post(self, request):
         serializer = RequestGymTokenSerializer(
@@ -62,47 +62,29 @@ class RequestGymTokenView(views.APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            # توکن فعال موجود را برگردان (قابل مشاهده بعد از ریلود تا ۱۵ دقیقه)
+            qs = GymToken.objects.filter(
+                subscription=locked_sub,
+                status="active",
+                valid_until__gt=timezone.now(),
+            )
             if gym_id is not None:
-                existing = GymToken.objects.filter(
-                    subscription=locked_sub,
-                    gym_id=gym_id,
-                    status="active",
-                    valid_until__gt=timezone.now(),
-                ).exists()
-                if existing:
-                    return Response(
-                        {
-                            "message": (
-                                "شما یک توکن فعال برای این باشگاه دارید. "
-                                "ابتدا آن را استفاده کنید."
-                            )
-                        },
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
+                qs = qs.filter(gym_id=gym_id)
             else:
-                existing = GymToken.objects.filter(
-                    subscription=locked_sub,
-                    gym__isnull=True,
-                    status="active",
-                    valid_until__gt=timezone.now(),
-                ).exists()
-                if existing:
-                    return Response(
-                        {
-                            "message": (
-                                "شما یک بلیت سراسری فعال دارید. "
-                                "ابتدا آن را استفاده کنید."
-                            )
-                        },
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
+                qs = qs.filter(gym__isnull=True)
+            existing = qs.order_by("-issued_at").first()
+            if existing:
+                return Response(
+                    GymTokenSerializer(existing).data,
+                    status=status.HTTP_200_OK,
+                )
 
+            # بدون کسر اعتبار — فقط بعد از تایید باشگاه در use()
             token = GymToken.objects.create(
                 subscription=locked_sub,
                 gym_id=gym_id,
+                valid_until=default_valid_until(),
             )
-            locked_sub.tokens_used = (locked_sub.tokens_used or 0) + 1
-            locked_sub.save(update_fields=["tokens_used"])
 
         return Response(
             GymTokenSerializer(token).data,
@@ -126,7 +108,7 @@ class ValidateGymTokenView(views.APIView):
             },
         ),
         responses={200: GymTokenSerializer},
-        summary="اعتبارسنجی و مصرف توکن ۵رقمی (توسط باشگاه)",
+        summary="اعتبارسنجی و مصرف توکن ۵رقمی (کسر اعتبار در همین مرحله)",
     )
     def post(self, request):
         serializer = ValidateGymTokenSerializer(data=request.data)
@@ -198,6 +180,7 @@ class ValidateGymTokenView(views.APIView):
         if token.gym_id is None:
             GymToken.objects.filter(pk=token.pk).update(gym_id=target_gym_id)
             token.gym_id = target_gym_id
+            token.gym = token.gym.__class__.objects.filter(pk=target_gym_id).first()
 
         consumed = token.use()
         if not consumed:
