@@ -1,15 +1,19 @@
 import random
+from datetime import timedelta
 
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .redis_store import delete_token, next_midnight, store_token
+from .redis_store import delete_token, store_token
+
+TOKEN_TTL_MINUTES = 15
+TOKEN_COOLDOWN_HOURS = 4
 
 
 def default_valid_until():
-    """توکن‌ها تا نیمه‌شب همان روز معتبرند."""
-    return next_midnight()
+    """توکن ۱۵ دقیقه اعتبار دارد."""
+    return timezone.now() + timedelta(minutes=TOKEN_TTL_MINUTES)
 
 
 def generate_five_digit_code() -> str:
@@ -48,7 +52,7 @@ class GymToken(models.Model):
         editable=False,
         db_index=True,
         verbose_name="کد توکن",
-        help_text="کد ۵رقمی روزانه؛ بعد از نیمه‌شب قابل استفاده مجدد است",
+        help_text="کد ۵رقمی؛ ۱۵ دقیقه اعتبار",
     )
     status = models.CharField(
         max_length=20,
@@ -63,7 +67,7 @@ class GymToken(models.Model):
     valid_until = models.DateTimeField(
         default=default_valid_until,
         verbose_name="اعتبار تا",
-        help_text="معمولاً نیمه‌شب همان روز",
+        help_text="پیش‌فرض ۱۵ دقیقه پس از صدور",
     )
     used_at = models.DateTimeField(
         null=True,
@@ -91,18 +95,23 @@ class GymToken(models.Model):
     def is_valid(self):
         return self.status == "active" and self.valid_until > timezone.now()
 
+    @property
+    def seconds_remaining(self):
+        if not self.is_valid:
+            return 0
+        return max(int((self.valid_until - timezone.now()).total_seconds()), 0)
+
     def save(self, *args, **kwargs):
         creating = self.pk is None
         if not self.token_code:
             self.token_code = generate_five_digit_code()
-        if not self.valid_until:
-            self.valid_until = next_midnight()
+        if creating and not self.valid_until:
+            self.valid_until = default_valid_until()
         super().save(*args, **kwargs)
         if creating and self.status == "active":
             self.sync_to_redis()
 
     def sync_to_redis(self):
-        """ثبت کد فعال در Redis با TTL تا نیمه‌شب."""
         if self.status != "active":
             return
         ttl = max(int((self.valid_until - timezone.now()).total_seconds()), 1)
@@ -119,12 +128,12 @@ class GymToken(models.Model):
         )
 
     def use(self):
-        """Consume token safely under a row lock to prevent double-spend."""
+        """مصرف توکن + کسر اعتبار اشتراک فقط پس از تایید باشگاه."""
         with transaction.atomic():
             try:
                 locked = (
                     GymToken.objects.select_for_update()
-                    .select_related("subscription__user", "gym")
+                    .select_related("subscription__user", "gym", "subscription")
                     .get(pk=self.pk)
                 )
             except GymToken.DoesNotExist:
@@ -143,6 +152,11 @@ class GymToken(models.Model):
             locked.used_at = timezone.now()
             locked.save(update_fields=["status", "used_at"])
 
+            # کسر اعتبار فقط بعد از تایید باشگاه‌دار
+            sub = locked.subscription
+            sub.tokens_used = (sub.tokens_used or 0) + 1
+            sub.save(update_fields=["tokens_used"])
+
             self.status = locked.status
             self.used_at = locked.used_at
 
@@ -150,10 +164,14 @@ class GymToken(models.Model):
 
             from gym_panel.models import GymVisit, GymCustomer
 
+            price = 0
+            if locked.gym_id:
+                price = locked.gym.settlement_price()
+
             GymVisit.objects.create(
                 gym=locked.gym,
                 sport=None,
-                price=0,
+                price=price,
                 source="token",
                 token=locked,
             )

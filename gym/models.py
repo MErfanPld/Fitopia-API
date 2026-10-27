@@ -3,6 +3,7 @@ from django.db import models
 import os
 import uuid
 import time
+from django.utils import timezone
 from django.utils.text import slugify
 
 
@@ -93,6 +94,18 @@ class Gym(models.Model):
     gender = models.CharField(max_length=10, choices=GENDER_CHOICES, default="both", verbose_name="جنسیت باشگاه", help_text="women | men | both")
     is_open = models.BooleanField(default=True, verbose_name="باز است", help_text="وضعیت فعلی باز/بسته بودن باشگاه")
 
+    # قیمت توافقی با پلتفرم (برای تسویه با باشگاه)
+    agreed_visit_price = models.PositiveIntegerField(
+        default=0,
+        verbose_name="قیمت توافقی هر ورود (تومان)",
+        help_text="مبلغ پایه توافق‌شده با باشگاه؛ در peak = ۱۰۰٪، در off-peak = درصد مشخص",
+    )
+    off_peak_percent = models.PositiveSmallIntegerField(
+        default=70,
+        verbose_name="درصد قیمت زمان خلوت (off-peak)",
+        help_text="مثلاً ۷۰ یعنی در ساعات غیرشلوغ ۷۰٪ قیمت توافقی پرداخت می‌شود",
+    )
+
     class Meta:
         verbose_name = "باشگاه"
         verbose_name_plural = "باشگاه‌ها"
@@ -110,7 +123,6 @@ class Gym(models.Model):
 
     @property
     def contact_phone(self):
-        """شماره‌ای که باید برای تماس فراخوانی شود."""
         if (
             self.primary_contact == self.PRIMARY_CONTACT_SECONDARY
             and self.phone_secondary
@@ -118,8 +130,74 @@ class Gym(models.Model):
             return self.phone_secondary
         return self.phone
 
+    def is_peak_now(self, at=None):
+        """آیا الان (یا زمان داده‌شده) در بازه شلوغی باشگاه است؟"""
+        at = at or timezone.localtime()
+        windows = self.peak_windows.all()
+        if not windows.exists():
+            return False
+        local = timezone.localtime(at)
+        t = local.time()
+        weekday = local.weekday()  # 0=دوشنبه ... 6=یکشنبه
+        for w in windows:
+            if w.weekday is not None and w.weekday != weekday:
+                continue
+            if w.start_time <= w.end_time:
+                if w.start_time <= t <= w.end_time:
+                    return True
+            else:
+                # بازه عبوری از نیمه‌شب
+                if t >= w.start_time or t <= w.end_time:
+                    return True
+        return False
+
+    def settlement_price(self, at=None):
+        """مبلغ تسویه با باشگاه برای یک ورود در زمان داده‌شده."""
+        base = self.agreed_visit_price or 0
+        if self.is_peak_now(at):
+            return base  # 100%
+        pct = max(0, min(100, int(self.off_peak_percent or 0)))
+        return int(base * pct / 100)
+
     def __str__(self):
         return self.name
+
+
+class GymPeakWindow(models.Model):
+    """بازه ساعت شلوغی (peak) برای هر باشگاه — قیمت توافقی ۱۰۰٪."""
+
+    WEEKDAY_CHOICES = [
+        (0, "دوشنبه"),
+        (1, "سه‌شنبه"),
+        (2, "چهارشنبه"),
+        (3, "پنجشنبه"),
+        (4, "جمعه"),
+        (5, "شنبه"),
+        (6, "یکشنبه"),
+    ]
+
+    gym = models.ForeignKey(
+        Gym, on_delete=models.CASCADE, related_name="peak_windows", verbose_name="باشگاه"
+    )
+    weekday = models.PositiveSmallIntegerField(
+        choices=WEEKDAY_CHOICES,
+        null=True,
+        blank=True,
+        verbose_name="روز هفته",
+        help_text="خالی = همه روزها",
+    )
+    start_time = models.TimeField(verbose_name="از ساعت")
+    end_time = models.TimeField(verbose_name="تا ساعت")
+    label = models.CharField(max_length=100, blank=True, default="", verbose_name="برچسب")
+
+    class Meta:
+        verbose_name = "بازه شلوغی"
+        verbose_name_plural = "بازه‌های شلوغی باشگاه"
+        ordering = ["weekday", "start_time"]
+
+    def __str__(self):
+        day = dict(self.WEEKDAY_CHOICES).get(self.weekday, "همه روزها")
+        return f"{self.gym.name} — {day} {self.start_time}-{self.end_time}"
 
 
 class GymPrice(models.Model):
