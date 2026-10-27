@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.text import slugify
 
-from gym.models import Gym, GymCoach, GymFacility, Sport, SportCategory
+from gym.models import Gym, GymCoach, GymFacility, GymPeakWindow, Sport, SportCategory
 from subscriptions.models import Plan
 
 User = get_user_model()
@@ -25,12 +25,60 @@ class LoginForm(forms.Form):
     )
 
 
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput(attrs={**_CTRL, "multiple": True}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single = forms.FileField.clean
+        if not data and initial:
+            return initial
+        if isinstance(data, (list, tuple)):
+            return [single(self, d, initial) for d in data]
+        return [single(self, data, initial)] if data else []
+
+
 class GymForm(forms.ModelForm):
-    """
-    فیلدهای اجباری هنگام افزودن باشگاه:
-    نام، آدرس، عرض/طول جغرافیایی، ساعت کاری، جنسیت، تصویر اصلی، رشته ورزشی
-    تماس: شماره ۱ اجباری؛ شماره ۲ اختیاری؛ یکی به‌عنوان پیش‌فرض تماس
-    """
+    new_sports = forms.CharField(
+        required=False,
+        label="رشته‌های جدید (با کاما جدا کنید)",
+        help_text="اگر در لیست نبود، اینجا بنویسید؛ با اولین دسته‌بندی ساخته می‌شود",
+        widget=forms.TextInput(attrs={**_CTRL, "placeholder": "مثلاً یوگا, پیلاتس"}),
+    )
+    new_facilities = forms.CharField(
+        required=False,
+        label="امکانات جدید (با کاما جدا کنید)",
+        help_text="اگر در لیست نبود، اینجا بنویسید",
+        widget=forms.TextInput(attrs={**_CTRL, "placeholder": "مثلاً سونا, پارکینگ"}),
+    )
+    gallery_images = MultipleFileField(
+        required=False,
+        label="آلبوم تصاویر باشگاه",
+        help_text="می‌توانید چند عکس انتخاب کنید",
+    )
+    peak_start = forms.TimeField(
+        required=False,
+        label="شروع ساعت شلوغی (peak)",
+        widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}),
+    )
+    peak_end = forms.TimeField(
+        required=False,
+        label="پایان ساعت شلوغی (peak)",
+        widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}),
+    )
+    peak_weekday = forms.TypedChoiceField(
+        required=False,
+        coerce=lambda v: int(v) if v != "" and v is not None else None,
+        empty_value=None,
+        choices=[("", "همه روزها")] + list(GymPeakWindow.WEEKDAY_CHOICES),
+        label="روز بازه شلوغی",
+        widget=forms.Select(attrs=_SEL),
+    )
 
     class Meta:
         model = Gym
@@ -38,6 +86,7 @@ class GymForm(forms.ModelForm):
             "name", "description", "address",
             "phone", "phone_secondary", "primary_contact",
             "latitude", "longitude", "working_hours", "gender",
+            "agreed_visit_price", "off_peak_percent",
             "is_open", "is_popular", "popularity_score",
             "instagram", "telegram", "website", "whatsapp",
             "rules", "cover_image", "sports", "facilities",
@@ -59,6 +108,8 @@ class GymForm(forms.ModelForm):
                 attrs={**_CTRL, "required": True, "placeholder": "مثلاً ۰۸:۰۰–۲۲:۰۰"}
             ),
             "gender": forms.Select(attrs={**_SEL, "required": True}),
+            "agreed_visit_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
+            "off_peak_percent": forms.NumberInput(attrs={**_CTRL, "min": 0, "max": 100}),
             "is_open": forms.CheckboxInput(attrs=_CHK),
             "is_popular": forms.CheckboxInput(attrs=_CHK),
             "popularity_score": forms.NumberInput(attrs=_CTRL),
@@ -68,7 +119,7 @@ class GymForm(forms.ModelForm):
             "whatsapp": forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
             "rules": forms.Textarea(attrs={**_CTRL, "rows": 3}),
             "cover_image": forms.ClearableFileInput(attrs=_CTRL),
-            "sports": forms.SelectMultiple(attrs={**_SEL, "size": 6, "required": True}),
+            "sports": forms.SelectMultiple(attrs={**_SEL, "size": 6}),
             "facilities": forms.SelectMultiple(attrs={**_SEL, "size": 6}),
         }
 
@@ -77,21 +128,16 @@ class GymForm(forms.ModelForm):
         is_create = self.instance.pk is None
 
         required_fields = [
-            "name",
-            "address",
-            "phone",
-            "latitude",
-            "longitude",
-            "working_hours",
-            "gender",
-            "sports",
+            "name", "address", "phone", "latitude", "longitude",
+            "working_hours", "gender",
         ]
         for name in required_fields:
             self.fields[name].required = True
 
+        # رشته: یا از لیست یا new_sports
+        self.fields["sports"].required = False
         self.fields["phone_secondary"].required = False
         self.fields["primary_contact"].required = True
-
         self.fields["cover_image"].required = is_create or not bool(
             getattr(self.instance, "cover_image", None)
         )
@@ -105,10 +151,12 @@ class GymForm(forms.ModelForm):
         self.fields["longitude"].label = "طول جغرافیایی *"
         self.fields["working_hours"].label = "ساعات کاری *"
         self.fields["gender"].label = "جنسیت باشگاه *"
+        self.fields["agreed_visit_price"].label = "قیمت توافقی هر ورود — peak ۱۰۰٪ (تومان)"
+        self.fields["off_peak_percent"].label = "درصد قیمت زمان خلوت (off-peak)"
         self.fields["cover_image"].label = (
             "تصویر اصلی باشگاه *" if self.fields["cover_image"].required else "تصویر اصلی باشگاه"
         )
-        self.fields["sports"].label = "رشته‌های ورزشی *"
+        self.fields["sports"].label = "رشته‌های ورزشی (انتخاب از لیست)"
 
         self.fields["gender"].empty_label = None
         self.fields["primary_contact"].empty_label = None
@@ -160,9 +208,6 @@ class GymForm(forms.ModelForm):
         gender = self.cleaned_data.get("gender")
         if not gender:
             raise forms.ValidationError("جنسیت باشگاه اجباری است.")
-        valid = {c[0] for c in Gym.GENDER_CHOICES}
-        if gender not in valid:
-            raise forms.ValidationError("مقدار جنسیت نامعتبر است (women | men | both).")
         return gender
 
     def clean_cover_image(self):
@@ -171,11 +216,13 @@ class GymForm(forms.ModelForm):
             raise forms.ValidationError("تصویر اصلی باشگاه اجباری است.")
         return image
 
-    def clean_sports(self):
-        sports = self.cleaned_data.get("sports")
-        if not sports or len(sports) == 0:
-            raise forms.ValidationError("حداقل یک رشته ورزشی باید انتخاب شود.")
-        return sports
+    def clean_off_peak_percent(self):
+        pct = self.cleaned_data.get("off_peak_percent")
+        if pct is None:
+            return 70
+        if pct < 0 or pct > 100:
+            raise forms.ValidationError("درصد باید بین ۰ تا ۱۰۰ باشد.")
+        return pct
 
     def clean(self):
         cleaned = super().clean()
@@ -186,7 +233,82 @@ class GymForm(forms.ModelForm):
                 "primary_contact",
                 "برای انتخاب شماره ۲ به‌عنوان پیش‌فرض، ابتدا شماره تماس ۲ را وارد کنید.",
             )
+
+        sports = cleaned.get("sports")
+        new_sports = (cleaned.get("new_sports") or "").strip()
+        if (not sports or len(sports) == 0) and not new_sports:
+            self.add_error(
+                "sports",
+                "حداقل یک رشته از لیست انتخاب کنید یا در فیلد «رشته‌های جدید» بنویسید.",
+            )
+
+        ps, pe = cleaned.get("peak_start"), cleaned.get("peak_end")
+        if (ps and not pe) or (pe and not ps):
+            self.add_error("peak_end", "شروع و پایان peak هر دو لازم‌اند.")
         return cleaned
+
+    def _create_inline_sports(self):
+        raw = (self.cleaned_data.get("new_sports") or "").strip()
+        if not raw:
+            return []
+        category = SportCategory.objects.order_by("id").first()
+        if not category:
+            category = SportCategory.objects.create(
+                title="عمومی", slug="general"
+            )
+        created = []
+        for part in raw.split(","):
+            name = part.strip()
+            if not name:
+                continue
+            sport, _ = Sport.objects.get_or_create(
+                name=name, defaults={"category": category}
+            )
+            if sport.category_id is None:
+                sport.category = category
+                sport.save(update_fields=["category"])
+            created.append(sport)
+        return created
+
+    def _create_inline_facilities(self):
+        raw = (self.cleaned_data.get("new_facilities") or "").strip()
+        if not raw:
+            return []
+        created = []
+        for part in raw.split(","):
+            title = part.strip()
+            if not title:
+                continue
+            fac, _ = GymFacility.objects.get_or_create(title=title)
+            created.append(fac)
+        return created
+
+    def save(self, commit=True):
+        gym = super().save(commit=commit)
+        if not commit:
+            return gym
+
+        sports = list(self.cleaned_data.get("sports") or [])
+        sports.extend(self._create_inline_sports())
+        if sports:
+            gym.sports.set(sports)
+
+        facilities = list(self.cleaned_data.get("facilities") or [])
+        facilities.extend(self._create_inline_facilities())
+        if facilities:
+            gym.facilities.set(facilities)
+
+        peak_start = self.cleaned_data.get("peak_start")
+        peak_end = self.cleaned_data.get("peak_end")
+        if peak_start and peak_end:
+            GymPeakWindow.objects.create(
+                gym=gym,
+                start_time=peak_start,
+                end_time=peak_end,
+                weekday=self.cleaned_data.get("peak_weekday"),
+                label="peak",
+            )
+        return gym
 
 
 class PlanForm(forms.ModelForm):

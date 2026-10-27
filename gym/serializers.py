@@ -20,6 +20,12 @@ class GymFacilitySerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+class GymPeakWindowSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GymPeakWindow
+        fields = ("id", "weekday", "start_time", "end_time", "label")
+
+
 class GymPriceSerializer(serializers.ModelSerializer):
     sport = SportSerializer(read_only=True)
 
@@ -62,10 +68,18 @@ class GymSerializer(serializers.ModelSerializer):
     sports = SportSerializer(many=True, read_only=True)
     facilities = GymFacilitySerializer(many=True, read_only=True)
     contact_phone = serializers.ReadOnlyField()
+    is_peak_now = serializers.SerializerMethodField()
+    settlement_price_now = serializers.SerializerMethodField()
 
     class Meta:
         model = Gym
         fields = "__all__"
+
+    def get_is_peak_now(self, obj):
+        return obj.is_peak_now()
+
+    def get_settlement_price_now(self, obj):
+        return obj.settlement_price()
 
 
 class GymDetailSerializer(serializers.ModelSerializer):
@@ -86,11 +100,17 @@ class GymDetailSerializer(serializers.ModelSerializer):
 
     reviews = GymReviewSerializer(many=True)
 
+    peak_windows = GymPeakWindowSerializer(many=True)
+
     average_rating = serializers.ReadOnlyField()
 
     google_map_url = serializers.ReadOnlyField()
 
     contact_phone = serializers.ReadOnlyField()
+
+    is_peak_now = serializers.SerializerMethodField()
+
+    settlement_price_now = serializers.SerializerMethodField()
 
     class Meta:
         model = Gym
@@ -117,6 +137,11 @@ class GymDetailSerializer(serializers.ModelSerializer):
             "popularity_score",
             "gender",
             "is_open",
+            "agreed_visit_price",
+            "off_peak_percent",
+            "peak_windows",
+            "is_peak_now",
+            "settlement_price_now",
             "average_rating",
             "google_map_url",
             "sports",
@@ -128,6 +153,12 @@ class GymDetailSerializer(serializers.ModelSerializer):
             "coaches",
             "reviews",
         )
+
+    def get_is_peak_now(self, obj):
+        return obj.is_peak_now()
+
+    def get_settlement_price_now(self, obj):
+        return obj.settlement_price()
 
 
 class SportAccessSerializer(serializers.Serializer):

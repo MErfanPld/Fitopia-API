@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from gym.models import Gym, Sport
+from gym.models import Gym, GymImage, Sport
 from gym_panel.models import GymChangeRequest, GymTicketMessage
 from subscriptions.models import Plan, UserSubscription
 from tokens.models import GymToken
@@ -20,6 +20,13 @@ User = get_user_model()
 def _paginate(request, qs, per_page=20):
     paginator = Paginator(qs, per_page)
     return paginator.get_page(request.GET.get("page"))
+
+
+def _save_gallery(request, gym):
+    files = request.FILES.getlist("gallery_images")
+    for f in files:
+        if f:
+            GymImage.objects.create(gym=gym, image=f)
 
 
 @require_http_methods(["GET", "POST"])
@@ -135,6 +142,7 @@ def gym_create(request):
     form = GymForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         gym = form.save()
+        _save_gallery(request, gym)
         messages.success(request, f"باشگاه «{gym.name}» ایجاد شد.")
         return redirect("platform_admin:gym_detail", pk=gym.pk)
     return render(request, "platform_admin/gym_form.html", {"form": form, "title": "افزودن باشگاه"})
@@ -147,14 +155,24 @@ def gym_detail(request, pk):
     form = GymForm(request.POST or None, request.FILES or None, instance=gym)
     if request.method == "POST" and form.is_valid():
         form.save()
+        _save_gallery(request, gym)
         messages.success(request, "باشگاه ذخیره شد.")
         return redirect("platform_admin:gym_detail", pk=pk)
     staff = gym.staff_accesses.select_related("user").order_by("-created_at")[:30]
     tickets = gym.change_requests.select_related("requested_by").order_by("-created_at")[:15]
+    images = gym.images.all()[:40]
+    peaks = gym.peak_windows.all()
     return render(
         request,
         "platform_admin/gym_detail.html",
-        {"gym": gym, "form": form, "staff": staff, "tickets": tickets},
+        {
+            "gym": gym,
+            "form": form,
+            "staff": staff,
+            "tickets": tickets,
+            "images": images,
+            "peaks": peaks,
+        },
     )
 
 
