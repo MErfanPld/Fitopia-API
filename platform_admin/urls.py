@@ -20,7 +20,10 @@ urlpatterns = [
     path("gyms/", views.gyms_list, name="gyms_list"),
     path("gyms/new/", views.gym_create, name="gym_create"),
     path("gyms/<int:pk>/", views.gym_detail, name="gym_detail"),
+    path("gyms/<int:pk>/delete/", views.gym_delete, name="gym_delete"),
     path("gyms/<int:pk>/toggle-open/", views.gym_toggle_open, name="gym_toggle_open"),
+    path("gym-images/<int:pk>/delete/", views.gym_image_delete, name="gym_image_delete"),
+    path("gym-peaks/<int:pk>/delete/", views.gym_peak_delete, name="gym_peak_delete"),
 
     # Facilities
     path("facilities/", crud_views.facilities_list, name="facilities_list"),
@@ -54,7 +57,9 @@ urlpatterns = [
     path("plans/", views.plans_list, name="plans_list"),
     path("plans/new/", views.plan_create, name="plan_create"),
     path("plans/<int:pk>/", views.plan_edit, name="plan_edit"),
+    path("plans/<int:pk>/delete/", views.plan_delete, name="plan_delete"),
     path("subscriptions/", views.subscriptions_list, name="subscriptions_list"),
+    path("subscriptions/<int:pk>/cancel/", views.subscription_cancel, name="subscription_cancel"),
     path("tickets/", views.tickets_list, name="tickets_list"),
     path("tickets/<int:pk>/", views.ticket_detail, name="ticket_detail"),
 ]

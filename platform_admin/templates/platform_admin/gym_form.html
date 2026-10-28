@@ -2,26 +2,256 @@
 {% block title %}{{ title }}{% endblock %}
 {% block header_title %}باشگاه{% endblock %}
 {% block content %}
+<style>
+  .fp-section{border:1px solid var(--fp-border);border-radius:14px;padding:1.1rem 1.25rem;margin-bottom:1rem;background:var(--fp-card)}
+  .fp-section-title{font-weight:700;font-size:.95rem;margin-bottom:.85rem;display:flex;align-items:center;gap:.5rem;color:var(--fp-text)}
+  .fp-section-title i{color:var(--fp-primary)}
+  .fp-hint{font-size:.78rem;color:var(--fp-muted);margin-top:.25rem}
+  .gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:.75rem}
+  .gallery-item{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:1;border:1px solid var(--fp-border);background:#111}
+  .gallery-item img{width:100%;height:100%;object-fit:cover}
+  .gallery-item form{position:absolute;top:6px;left:6px}
+  .gallery-item button{border:0;border-radius:8px;background:rgba(220,38,38,.9);color:#fff;width:28px;height:28px;font-size:.75rem}
+  .fp-sticky-actions{position:sticky;bottom:0;z-index:5;padding:.75rem 0;background:linear-gradient(transparent,var(--fp-bg) 30%);display:flex;gap:.5rem;flex-wrap:wrap}
+</style>
+
 <div class="topbar">
-  <h2><i class="bi bi-building-add"></i> {{ title }}</h2>
-  <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
+  <h2><i class="bi bi-building{% if not gym %}-add{% endif %}"></i> {{ title }}</h2>
+  <div class="d-flex gap-2">
+    {% if gym %}
+    <form method="post" action="{% url 'platform_admin:gym_delete' gym.pk %}" onsubmit="return confirm('باشگاه و وابستگی‌های مرتبط حذف شود؟');">
+      {% csrf_token %}
+      <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> حذف</button>
+    </form>
+    {% endif %}
+    <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
+  </div>
 </div>
-<div class="card-fp">
-  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+
+{% if form.non_field_errors %}
+<div class="alert alert-danger">{{ form.non_field_errors }}</div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" id="gym-form">{% csrf_token %}
+
+  {# ── اطلاعات پایه ── #}
+  <div class="fp-section">
+    <div class="fp-section-title"><i class="bi bi-info-circle"></i> اطلاعات پایه</div>
     <div class="row g-3">
-    {% for field in form %}
-      <div class="col-12 col-md-6 {% if field.name == 'description' or field.name == 'rules' or field.name == 'address' or field.name == 'sports' or field.name == 'facilities' %}col-md-12{% endif %}">
-        {% if field.field.widget.input_type == 'checkbox' %}
-          <div class="form-check mt-3">{{ field }} <label class="form-check-label">{{ field.label }}</label></div>
-        {% else %}
-          <label class="form-label fw-semibold">{{ field.label }}</label>
-          {{ field }}
-        {% endif %}
-        {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.name.label }}</label>
+        {{ form.name }}
+        {% if form.name.errors %}<div class="text-danger small">{{ form.name.errors }}</div>{% endif %}
       </div>
-    {% endfor %}
+      <div class="col-md-3">
+        <label class="form-label fw-semibold">{{ form.gender.label }}</label>
+        {{ form.gender }}
+        {% if form.gender.errors %}<div class="text-danger small">{{ form.gender.errors }}</div>{% endif %}
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-semibold">{{ form.working_hours.label }}</label>
+        {{ form.working_hours }}
+        {% if form.working_hours.errors %}<div class="text-danger small">{{ form.working_hours.errors }}</div>{% endif %}
+      </div>
+      <div class="col-12">
+        <label class="form-label fw-semibold">{{ form.address.label }}</label>
+        {{ form.address }}
+        {% if form.address.errors %}<div class="text-danger small">{{ form.address.errors }}</div>{% endif %}
+      </div>
+      <div class="col-12">
+        <label class="form-label fw-semibold">{{ form.description.label }}</label>
+        {{ form.description }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.latitude.label }}</label>
+        {{ form.latitude }}
+        {% if form.latitude.errors %}<div class="text-danger small">{{ form.latitude.errors }}</div>{% endif %}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.longitude.label }}</label>
+        {{ form.longitude }}
+        {% if form.longitude.errors %}<div class="text-danger small">{{ form.longitude.errors }}</div>{% endif %}
+      </div>
+      <div class="col-md-4">
+        <div class="form-check mt-2">{{ form.is_open }} <label class="form-check-label">{{ form.is_open.label }}</label></div>
+      </div>
+      <div class="col-md-4">
+        <div class="form-check mt-2">{{ form.is_popular }} <label class="form-check-label">{{ form.is_popular.label }}</label></div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.popularity_score.label }}</label>
+        {{ form.popularity_score }}
+      </div>
     </div>
-    <button class="btn btn-fp mt-3"><i class="bi bi-check2-circle"></i> ذخیره</button>
-  </form>
+  </div>
+
+  {# ── تماس ── #}
+  <div class="fp-section">
+    <div class="fp-section-title"><i class="bi bi-telephone"></i> تماس</div>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.phone.label }}</label>
+        {{ form.phone }}
+        {% if form.phone.errors %}<div class="text-danger small">{{ form.phone.errors }}</div>{% endif %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.phone_secondary.label }}</label>
+        {{ form.phone_secondary }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.primary_contact.label }}</label>
+        {{ form.primary_contact }}
+        {% if form.primary_contact.errors %}<div class="text-danger small">{{ form.primary_contact.errors }}</div>{% endif %}
+        <div class="fp-hint">شماره‌ای که برای تماس فراخوانی می‌شود</div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-semibold">{{ form.whatsapp.label }}</label>
+        {{ form.whatsapp }}
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-semibold">{{ form.instagram.label }}</label>
+        {{ form.instagram }}
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-semibold">{{ form.telegram.label }}</label>
+        {{ form.telegram }}
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-semibold">{{ form.website.label }}</label>
+        {{ form.website }}
+      </div>
+    </div>
+  </div>
+
+  {# ── قیمت توافقی ── #}
+  <div class="fp-section">
+    <div class="fp-section-title"><i class="bi bi-cash-coin"></i> قیمت توافقی (تسویه با باشگاه)</div>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.agreed_visit_price.label }}</label>
+        {{ form.agreed_visit_price }}
+        <div class="fp-hint">در ساعات peak = ۱۰۰٪</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.off_peak_percent.label }}</label>
+        {{ form.off_peak_percent }}
+        <div class="fp-hint">مثلاً ۷۰ یعنی در خلوتی ۷۰٪</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.peak_weekday.label }}</label>
+        {{ form.peak_weekday }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.peak_start.label }}</label>
+        {{ form.peak_start }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.peak_end.label }}</label>
+        {{ form.peak_end }}
+        {% if form.peak_end.errors %}<div class="text-danger small">{{ form.peak_end.errors }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# ── رشته و امکانات ── #}
+  <div class="fp-section">
+    <div class="fp-section-title"><i class="bi bi-trophy"></i> رشته‌ها و امکانات</div>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.sports.label }}</label>
+        {{ form.sports }}
+        {% if form.sports.errors %}<div class="text-danger small">{{ form.sports.errors }}</div>{% endif %}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.facilities.label }}</label>
+        {{ form.facilities }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.new_sports.label }}</label>
+        {{ form.new_sports }}
+        <div class="fp-hint">{{ form.new_sports.help_text }}</div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.new_facilities.label }}</label>
+        {{ form.new_facilities }}
+        <div class="fp-hint">{{ form.new_facilities.help_text }}</div>
+      </div>
+    </div>
+  </div>
+
+  {# ── تصاویر ── #}
+  <div class="fp-section">
+    <div class="fp-section-title"><i class="bi bi-images"></i> تصاویر</div>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.cover_image.label }}</label>
+        {{ form.cover_image }}
+        {% if form.cover_image.errors %}<div class="text-danger small">{{ form.cover_image.errors }}</div>{% endif %}
+        {% if gym and gym.cover_image %}
+        <div class="mt-2"><img src="{{ gym.cover_image.url }}" alt="cover" style="max-height:120px;border-radius:10px"></div>
+        {% endif %}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">{{ form.gallery_images.label }}</label>
+        {{ form.gallery_images }}
+        <div class="fp-hint">چند فایل را با هم انتخاب کنید (Ctrl/Cmd + کلیک) — بدون محدودیت تعداد</div>
+      </div>
+    </div>
+
+    {% if images %}
+    <div class="mt-3">
+      <div class="fw-semibold mb-2">آلبوم فعلی ({{ images|length }})</div>
+      <div class="gallery-grid">
+        {% for img in images %}
+        <div class="gallery-item">
+          <img src="{{ img.image.url }}" alt="{{ img.title|default:img.id }}">
+          <form method="post" action="{% url 'platform_admin:gym_image_delete' img.pk %}" onsubmit="return confirm('حذف این عکس؟');">
+            {% csrf_token %}
+            <button type="submit" title="حذف"><i class="bi bi-x"></i></button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  {# ── قوانین ── #}
+  <div class="fp-section">
+    <div class="fp-section-title"><i class="bi bi-journal-text"></i> قوانین</div>
+    {{ form.rules }}
+  </div>
+
+  <div class="fp-sticky-actions">
+    <button type="submit" class="btn btn-fp"><i class="bi bi-check2-circle"></i> ذخیره باشگاه</button>
+    <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-outline-fp">انصراف</a>
+  </div>
+</form>
+
+{% if gym %}
+<div class="row g-3 mt-1">
+  <div class="col-md-6">
+    <div class="fp-section">
+      <div class="fp-section-title"><i class="bi bi-clock-history"></i> بازه‌های peak ثبت‌شده</div>
+      {% for p in peaks %}
+      <div class="fp-list-item">
+        <span>{% if p.weekday is not None %}{{ p.get_weekday_display }}{% else %}همه روزها{% endif %} · {{ p.start_time }}–{{ p.end_time }}</span>
+        <form method="post" action="{% url 'platform_admin:gym_peak_delete' p.pk %}" onsubmit="return confirm('حذف این بازه؟');">
+          {% csrf_token %}
+          <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+        </form>
+      </div>
+      {% empty %}<p class="small" style="color:var(--fp-muted)">هنوز بازه‌ای ثبت نشده</p>{% endfor %}
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="fp-section">
+      <div class="fp-section-title"><i class="bi bi-people"></i> کارکنان</div>
+      {% for s in staff %}
+      <div class="fp-list-item"><span>{{ s.user }} · {{ s.get_role_display }}</span></div>
+      {% empty %}<p class="small" style="color:var(--fp-muted)">ندارد</p>{% endfor %}
+    </div>
+  </div>
 </div>
+{% endif %}
 {% endblock %}
