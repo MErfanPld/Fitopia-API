@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from gym.models import Gym, GymImage, Sport
+from gym.models import Gym, GymImage, GymPeakWindow, Sport
 from gym_panel.models import GymChangeRequest, GymTicketMessage
 from subscriptions.models import Plan, UserSubscription
 from tokens.models import GymToken
@@ -23,10 +23,14 @@ def _paginate(request, qs, per_page=20):
 
 
 def _save_gallery(request, gym):
+    """ذخیره چندتایی عکس آلبوم — بدون سقف تعداد."""
     files = request.FILES.getlist("gallery_images")
+    count = 0
     for f in files:
         if f:
             GymImage.objects.create(gym=gym, image=f)
+            count += 1
+    return count
 
 
 @require_http_methods(["GET", "POST"])
@@ -142,10 +146,17 @@ def gym_create(request):
     form = GymForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         gym = form.save()
-        _save_gallery(request, gym)
-        messages.success(request, f"باشگاه «{gym.name}» ایجاد شد.")
+        n = _save_gallery(request, gym)
+        msg = f"باشگاه «{gym.name}» ایجاد شد."
+        if n:
+            msg += f" ({n} عکس آلبوم)"
+        messages.success(request, msg)
         return redirect("platform_admin:gym_detail", pk=gym.pk)
-    return render(request, "platform_admin/gym_form.html", {"form": form, "title": "افزودن باشگاه"})
+    return render(
+        request,
+        "platform_admin/gym_form.html",
+        {"form": form, "title": "افزودن باشگاه", "gym": None, "images": [], "peaks": [], "staff": []},
+    )
 
 
 @platform_staff_required
@@ -155,25 +166,37 @@ def gym_detail(request, pk):
     form = GymForm(request.POST or None, request.FILES or None, instance=gym)
     if request.method == "POST" and form.is_valid():
         form.save()
-        _save_gallery(request, gym)
-        messages.success(request, "باشگاه ذخیره شد.")
+        n = _save_gallery(request, gym)
+        msg = "باشگاه ذخیره شد."
+        if n:
+            msg += f" ({n} عکس جدید به آلبوم اضافه شد)"
+        messages.success(request, msg)
         return redirect("platform_admin:gym_detail", pk=pk)
     staff = gym.staff_accesses.select_related("user").order_by("-created_at")[:30]
-    tickets = gym.change_requests.select_related("requested_by").order_by("-created_at")[:15]
-    images = gym.images.all()[:40]
+    images = list(gym.images.all())
     peaks = gym.peak_windows.all()
     return render(
         request,
-        "platform_admin/gym_detail.html",
+        "platform_admin/gym_form.html",
         {
-            "gym": gym,
             "form": form,
+            "title": f"ویرایش باشگاه: {gym.name}",
+            "gym": gym,
             "staff": staff,
-            "tickets": tickets,
             "images": images,
             "peaks": peaks,
         },
     )
+
+
+@platform_staff_required
+@require_POST
+def gym_delete(request, pk):
+    gym = get_object_or_404(Gym, pk=pk)
+    name = gym.name
+    gym.delete()
+    messages.warning(request, f"باشگاه «{name}» حذف شد.")
+    return redirect("platform_admin:gyms_list")
 
 
 @platform_staff_required
@@ -184,6 +207,26 @@ def gym_toggle_open(request, pk):
     gym.save(update_fields=["is_open"])
     messages.success(request, f"وضعیت باز/بسته «{gym.name}» تغییر کرد.")
     return redirect("platform_admin:gyms_list")
+
+
+@platform_staff_required
+@require_POST
+def gym_image_delete(request, pk):
+    img = get_object_or_404(GymImage, pk=pk)
+    gym_id = img.gym_id
+    img.delete()
+    messages.warning(request, "عکس از آلبوم حذف شد.")
+    return redirect("platform_admin:gym_detail", pk=gym_id)
+
+
+@platform_staff_required
+@require_POST
+def gym_peak_delete(request, pk):
+    win = get_object_or_404(GymPeakWindow, pk=pk)
+    gym_id = win.gym_id
+    win.delete()
+    messages.warning(request, "بازه peak حذف شد.")
+    return redirect("platform_admin:gym_detail", pk=gym_id)
 
 
 @platform_staff_required
@@ -220,6 +263,19 @@ def plan_edit(request, pk):
 
 
 @platform_staff_required
+@require_POST
+def plan_delete(request, pk):
+    plan = get_object_or_404(Plan, pk=pk)
+    if plan.subscriptions.exists():
+        messages.error(request, "این پلن اشتراک فعال/ثبت‌شده دارد و قابل حذف نیست. غیرفعالش کنید.")
+        return redirect("platform_admin:plan_edit", pk=pk)
+    name = plan.name
+    plan.delete()
+    messages.warning(request, f"پلن «{name}» حذف شد.")
+    return redirect("platform_admin:plans_list")
+
+
+@platform_staff_required
 def subscriptions_list(request):
     status = request.GET.get("status", "")
     q = request.GET.get("q", "").strip()
@@ -237,6 +293,19 @@ def subscriptions_list(request):
         "platform_admin/subscriptions_list.html",
         {"page_obj": _paginate(request, qs), "status": status, "q": q},
     )
+
+
+@platform_staff_required
+@require_POST
+def subscription_cancel(request, pk):
+    sub = get_object_or_404(UserSubscription, pk=pk)
+    if sub.status == "active":
+        sub.status = "cancelled"
+        sub.save(update_fields=["status"])
+        messages.warning(request, "اشتراک لغو شد.")
+    else:
+        messages.info(request, "این اشتراک فعال نیست.")
+    return redirect("platform_admin:subscriptions_list")
 
 
 @platform_staff_required
