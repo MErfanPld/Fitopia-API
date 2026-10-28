@@ -4,7 +4,15 @@
 {% block content %}
 <div class="topbar">
   <h2><i class="bi bi-box-seam"></i> {{ title }}</h2>
-  <a href="{% url 'platform_admin:plans_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
+  <div class="d-flex gap-2">
+    {% if plan %}
+    <form method="post" action="{% url 'platform_admin:plan_delete' plan.pk %}" onsubmit="return confirm('حذف پلن؟ فقط اگر اشتراک نداشته باشد.');">
+      {% csrf_token %}
+      <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> حذف</button>
+    </form>
+    {% endif %}
+    <a href="{% url 'platform_admin:plans_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
+  </div>
 </div>
 <div class="card-fp col-12 col-lg-8">
   <form method="post">{% csrf_token %}

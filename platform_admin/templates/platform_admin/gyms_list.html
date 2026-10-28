@@ -20,7 +20,7 @@
     <table class="table-modern">
       <thead>
         <tr>
-          <th>#</th><th>نام</th><th>تلفن</th><th>جنسیت</th><th>وضعیت</th><th>محبوب</th><th>کارکنان</th><th></th>
+          <th>#</th><th>نام</th><th>تلفن</th><th>جنسیت</th><th>وضعیت</th><th>محبوب</th><th>کارکنان</th><th>عملیات</th>
         </tr>
       </thead>
       <tbody>
@@ -33,9 +33,14 @@
           <td>{% if g.is_open %}<span class="badge" style="background:#16a34a;color:#fff"><i class="bi bi-door-open"></i> باز</span>{% else %}<span class="badge" style="background:#78716c;color:#fff">بسته</span>{% endif %}</td>
           <td>{% if g.is_popular %}<i class="bi bi-star-fill" style="color:#f59e0b"></i>{% else %}—{% endif %}</td>
           <td>{{ g.staff_count }}</td>
-          <td>
+          <td class="d-flex gap-1 flex-wrap">
+            <a href="{% url 'platform_admin:gym_detail' g.pk %}" class="btn btn-sm btn-outline-fp" title="ویرایش"><i class="bi bi-pencil"></i></a>
             <form method="post" action="{% url 'platform_admin:gym_toggle_open' g.pk %}" class="d-inline">{% csrf_token %}
               <button class="btn btn-sm btn-outline-fp">{% if g.is_open %}بستن{% else %}باز{% endif %}</button>
+            </form>
+            <form method="post" action="{% url 'platform_admin:gym_delete' g.pk %}" onsubmit="return confirm('حذف باشگاه {{ g.name }}؟');">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger" title="حذف"><i class="bi bi-trash"></i></button>
             </form>
           </td>
         </tr>
@@ -56,9 +61,11 @@
     </div>
     <div class="m-card-row"><span class="m-card-label">تلفن</span><span dir="ltr">{{ g.phone }}</span></div>
     <div class="m-card-row"><span class="m-card-label">جنسیت</span><span>{{ g.get_gender_display }}</span></div>
-    <div class="m-card-row mt-2">
-      <form method="post" action="{% url 'platform_admin:gym_toggle_open' g.pk %}">{% csrf_token %}
-        <button class="btn btn-sm btn-outline-fp w-100">{% if g.is_open %}بستن باشگاه{% else %}باز کردن{% endif %}</button>
+    <div class="d-flex gap-2 mt-2">
+      <a href="{% url 'platform_admin:gym_detail' g.pk %}" class="btn btn-sm btn-outline-fp flex-fill">ویرایش</a>
+      <form method="post" action="{% url 'platform_admin:gym_delete' g.pk %}" class="flex-fill" onsubmit="return confirm('حذف؟');">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-outline-danger w-100">حذف</button>
       </form>
     </div>
   </div>

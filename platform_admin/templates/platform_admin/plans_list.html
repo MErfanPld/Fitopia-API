@@ -12,7 +12,7 @@
     <table class="table-modern">
       <thead>
         <tr>
-          <th>نام</th><th>قیمت</th><th>روز</th><th>توکن</th><th>اشتراک‌ها</th><th>فعال</th><th></th>
+          <th>نام</th><th>قیمت</th><th>روز</th><th>توکن</th><th>اشتراک‌ها</th><th>فعال</th><th>عملیات</th>
         </tr>
       </thead>
       <tbody>
@@ -24,7 +24,15 @@
           <td>{{ p.token_count }}</td>
           <td><span class="badge" style="background:var(--fp-surface-2);color:var(--fp-text);border:1px solid var(--fp-border)">{{ p.sub_count }}</span></td>
           <td>{% if p.is_active %}<span class="badge" style="background:#16a34a;color:#fff"><i class="bi bi-check"></i></span>{% else %}<span class="badge" style="background:#78716c;color:#fff">—</span>{% endif %}</td>
-          <td><a href="{% url 'platform_admin:plan_edit' p.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i></a></td>
+          <td class="d-flex gap-1">
+            <a href="{% url 'platform_admin:plan_edit' p.pk %}" class="btn btn-sm btn-outline-fp" title="ویرایش"><i class="bi bi-pencil"></i></a>
+            {% if p.sub_count == 0 %}
+            <form method="post" action="{% url 'platform_admin:plan_delete' p.pk %}" onsubmit="return confirm('حذف پلن؟');">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger" title="حذف"><i class="bi bi-trash"></i></button>
+            </form>
+            {% endif %}
+          </td>
         </tr>
       {% empty %}
         <tr><td colspan="7" class="text-center py-5" style="color:var(--fp-muted)">پلنی نیست</td></tr>

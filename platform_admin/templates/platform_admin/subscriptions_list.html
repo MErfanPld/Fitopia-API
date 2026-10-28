@@ -9,6 +9,7 @@
       <a class="btn {% if status == '' %}btn-fp{% else %}btn-outline-fp{% endif %}" href="?status=">همه</a>
       <a class="btn {% if status == 'active' %}btn-fp{% else %}btn-outline-fp{% endif %}" href="?status=active">فعال</a>
       <a class="btn {% if status == 'expired' %}btn-fp{% else %}btn-outline-fp{% endif %}" href="?status=expired">منقضی</a>
+      <a class="btn {% if status == 'cancelled' %}btn-fp{% else %}btn-outline-fp{% endif %}" href="?status=cancelled">لغو شده</a>
     </div>
   </div>
 </div>
@@ -18,7 +19,7 @@
     <table class="table-modern">
       <thead>
         <tr>
-          <th>#</th><th>کاربر</th><th>پلن</th><th>وضعیت</th><th>توکن</th><th>پرداخت</th><th>پایان</th>
+          <th>#</th><th>کاربر</th><th>پلن</th><th>وضعیت</th><th>توکن</th><th>پرداخت</th><th>پایان</th><th>عملیات</th>
         </tr>
       </thead>
       <tbody>
@@ -31,9 +32,17 @@
           <td>{{ s.tokens_used }}/{{ s.tokens_total }}</td>
           <td>{{ s.paid_amount|floatformat:0 }}</td>
           <td class="small" style="color:var(--fp-muted)">{{ s.end_date|date:"Y/m/d H:i" }}</td>
+          <td>
+            {% if s.status == 'active' %}
+            <form method="post" action="{% url 'platform_admin:subscription_cancel' s.pk %}" onsubmit="return confirm('لغو این اشتراک؟');">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger" title="لغو"><i class="bi bi-x-circle"></i> لغو</button>
+            </form>
+            {% else %}—{% endif %}
+          </td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="text-center py-5" style="color:var(--fp-muted)">موردی نیست</td></tr>
+        <tr><td colspan="8" class="text-center py-5" style="color:var(--fp-muted)">موردی نیست</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -50,6 +59,12 @@
     <div class="m-card-row"><span class="m-card-label">پلن</span><span>{{ s.plan.name }}</span></div>
     <div class="m-card-row"><span class="m-card-label">توکن</span><span>{{ s.tokens_used }}/{{ s.tokens_total }}</span></div>
     <div class="m-card-row"><span class="m-card-label">پایان</span><span>{{ s.end_date|date:"Y/m/d" }}</span></div>
+    {% if s.status == 'active' %}
+    <form method="post" action="{% url 'platform_admin:subscription_cancel' s.pk %}" class="mt-2" onsubmit="return confirm('لغو؟');">
+      {% csrf_token %}
+      <button class="btn btn-sm btn-outline-danger w-100">لغو اشتراک</button>
+    </form>
+    {% endif %}
   </div>
   {% empty %}
   <p class="text-center py-4" style="color:var(--fp-muted)">موردی نیست</p>
