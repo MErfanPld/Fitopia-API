@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.utils.text import slugify
 
 from gym.models import Gym, GymCoach, GymFacility, GymPeakWindow, Sport, SportCategory
+from gym_panel.models import GymStaffAccess
 from subscriptions.models import Plan
 
 from .geo_utils import parse_lat_lng
@@ -13,6 +14,17 @@ User = get_user_model()
 _CTRL = {"class": "form-control"}
 _SEL = {"class": "form-select"}
 _CHK = {"class": "form-check-input"}
+
+# ترتیب نمایش رایج ایران: شنبه تا جمعه
+WEEKDAY_FA = [
+    ("6", "شنبه"),
+    ("0", "یکشنبه"),
+    ("1", "دوشنبه"),
+    ("2", "سه‌شنبه"),
+    ("3", "چهارشنبه"),
+    ("4", "پنجشنبه"),
+    ("5", "جمعه"),
+]
 
 
 class LoginForm(forms.Form):
@@ -60,6 +72,27 @@ class MultipleFileField(forms.FileField):
         return [f] if f else []
 
 
+def _format_working_hours(days, open_t, close_t):
+    """ساخت متن فارسی ساعات کاری از روزها + ساعت."""
+    if not open_t or not close_t:
+        return ""
+    day_map = dict(WEEKDAY_FA)
+    labels = [day_map.get(str(d), str(d)) for d in days]
+    if not labels:
+        day_part = "همه روزها"
+    elif len(labels) == 7:
+        day_part = "همه روزها"
+    elif labels == ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه"]:
+        day_part = "شنبه تا چهارشنبه"
+    elif labels == ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه"]:
+        day_part = "شنبه تا پنجشنبه"
+    else:
+        day_part = "، ".join(labels)
+    ot = open_t.strftime("%H:%M")
+    ct = close_t.strftime("%H:%M")
+    return f"{day_part} از {ot} تا {ct}"
+
+
 class GymForm(forms.ModelForm):
     location_input = forms.CharField(
         required=False,
@@ -73,6 +106,25 @@ class GymForm(forms.ModelForm):
                 "placeholder": "https://maps.google.com/... یا https://neshan.org/...",
             }
         ),
+    )
+    work_days = forms.MultipleChoiceField(
+        required=False,
+        label="روزهای کاری",
+        choices=WEEKDAY_FA,
+        widget=forms.CheckboxSelectMultiple,
+        help_text="روزهای باز بودن باشگاه (فارسی)",
+    )
+    work_open_time = forms.TimeField(
+        required=False,
+        label="ساعت شروع کار",
+        widget=forms.TimeInput(attrs={**_CTRL, "type": "time", "dir": "ltr"}),
+        help_text="مثلاً ۰۸:۰۰",
+    )
+    work_close_time = forms.TimeField(
+        required=False,
+        label="ساعت پایان کار",
+        widget=forms.TimeInput(attrs={**_CTRL, "type": "time", "dir": "ltr"}),
+        help_text="مثلاً ۲۲:۰۰",
     )
     new_sports = forms.CharField(
         required=False,
@@ -110,6 +162,43 @@ class GymForm(forms.ModelForm):
         widget=forms.Select(attrs=_SEL),
     )
 
+    # ── کارمند جدید در همان فرم ──
+    staff_full_name = forms.CharField(
+        required=False,
+        label="نام کارمند",
+        widget=forms.TextInput(attrs={**_CTRL, "placeholder": "نام و نام خانوادگی"}),
+    )
+    staff_phone = forms.CharField(
+        required=False,
+        label="موبایل کارمند",
+        widget=forms.TextInput(
+            attrs={**_CTRL, "dir": "ltr", "placeholder": "0912..."}
+        ),
+    )
+    staff_username = forms.CharField(
+        required=False,
+        label="نام کاربری (اختیاری)",
+        widget=forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
+    )
+    staff_password = forms.CharField(
+        required=False,
+        label="رمز عبور کارمند",
+        widget=forms.PasswordInput(attrs={**_CTRL, "placeholder": "حداقل ۶ کاراکتر"}),
+        min_length=6,
+    )
+    staff_role = forms.ChoiceField(
+        required=False,
+        label="نقش",
+        choices=[("", "— انتخاب نقش —")] + list(GymStaffAccess.ROLE_CHOICES),
+        widget=forms.Select(attrs=_SEL),
+    )
+    staff_gender = forms.ChoiceField(
+        required=False,
+        label="جنسیت کارمند",
+        choices=[("", "—"), ("male", "مرد"), ("female", "زن")],
+        widget=forms.Select(attrs=_SEL),
+    )
+
     class Meta:
         model = Gym
         fields = [
@@ -123,7 +212,13 @@ class GymForm(forms.ModelForm):
         ]
         widgets = {
             "name": forms.TextInput(attrs={**_CTRL, "required": True}),
-            "description": forms.Textarea(attrs={**_CTRL, "rows": 3}),
+            "description": forms.Textarea(
+                attrs={
+                    **_CTRL,
+                    "rows": 3,
+                    "placeholder": "توضیحات تکمیلی، استثنائات ساعات کاری و …",
+                }
+            ),
             "address": forms.Textarea(attrs={**_CTRL, "rows": 2, "required": True}),
             "phone": forms.TextInput(
                 attrs={**_CTRL, "dir": "ltr", "required": True, "placeholder": "۰۹۱۲..."}
@@ -133,13 +228,17 @@ class GymForm(forms.ModelForm):
             ),
             "primary_contact": forms.Select(attrs=_SEL),
             "latitude": forms.NumberInput(
-                attrs={**_CTRL, "step": "any", "id": "id_latitude", "readonly": False}
+                attrs={**_CTRL, "step": "any", "id": "id_latitude"}
             ),
             "longitude": forms.NumberInput(
-                attrs={**_CTRL, "step": "any", "id": "id_longitude", "readonly": False}
+                attrs={**_CTRL, "step": "any", "id": "id_longitude"}
             ),
             "working_hours": forms.TextInput(
-                attrs={**_CTRL, "required": True, "placeholder": "مثلاً ۰۸:۰۰–۲۲:۰۰"}
+                attrs={
+                    **_CTRL,
+                    "readonly": True,
+                    "placeholder": "خودکار از روزها و ساعت پر می‌شود",
+                }
             ),
             "gender": forms.Select(attrs={**_SEL, "required": True}),
             "agreed_visit_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
@@ -163,13 +262,10 @@ class GymForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         is_create = self.instance.pk is None
 
-        required_fields = [
-            "name", "address", "phone", "working_hours", "gender",
-        ]
-        for name in required_fields:
-            self.fields[name].required = True
+        for name in ["name", "address", "phone", "working_hours", "gender"]:
+            if name in self.fields:
+                self.fields[name].required = name != "working_hours"
 
-        # lat/lng از location_input یا دستی
         self.fields["latitude"].required = False
         self.fields["longitude"].required = False
         self.fields["sports"].required = False
@@ -179,6 +275,10 @@ class GymForm(forms.ModelForm):
             getattr(self.instance, "cover_image", None)
         )
         self.fields["cover_image"].help_text = IMAGE_HELP
+        self.fields["description"].label = "توضیحات (فارسی)"
+        self.fields["description"].help_text = (
+            "جزئیات بیشتر، استثنائات ساعات کاری، تعطیلات و نکات را اینجا بنویسید"
+        )
 
         self.fields["name"].label = "نام باشگاه *"
         self.fields["address"].label = "آدرس *"
@@ -187,7 +287,7 @@ class GymForm(forms.ModelForm):
         self.fields["primary_contact"].label = "شماره پیش‌فرض برای تماس *"
         self.fields["latitude"].label = "عرض جغرافیایی (lat)"
         self.fields["longitude"].label = "طول جغرافیایی (lng)"
-        self.fields["working_hours"].label = "ساعات کاری *"
+        self.fields["working_hours"].label = "ساعات کاری (متن نهایی)"
         self.fields["gender"].label = "جنسیت باشگاه *"
         self.fields["agreed_visit_price"].label = "قیمت توافقی هر ورود — peak ۱۰۰٪ (تومان)"
         self.fields["off_peak_percent"].label = "درصد قیمت زمان خلوت (off-peak)"
@@ -203,6 +303,10 @@ class GymForm(forms.ModelForm):
             self.fields["location_input"].initial = (
                 f"{self.instance.latitude}, {self.instance.longitude}"
             )
+
+        # پیش‌فرض روزهای کاری: شنبه تا پنجشنبه
+        if not self.is_bound:
+            self.fields["work_days"].initial = ["6", "0", "1", "2", "3", "4"]
 
     def clean_name(self):
         name = (self.cleaned_data.get("name") or "").strip()
@@ -224,12 +328,6 @@ class GymForm(forms.ModelForm):
 
     def clean_phone_secondary(self):
         return (self.cleaned_data.get("phone_secondary") or "").strip()
-
-    def clean_working_hours(self):
-        hours = (self.cleaned_data.get("working_hours") or "").strip()
-        if not hours:
-            raise forms.ValidationError("ساعات کاری اجباری است.")
-        return hours
 
     def clean_cover_image(self):
         image = self.cleaned_data.get("cover_image")
@@ -253,7 +351,6 @@ class GymForm(forms.ModelForm):
         loc = (cleaned.get("location_input") or "").strip()
         lat = cleaned.get("latitude")
         lng = cleaned.get("longitude")
-
         if loc:
             parsed = parse_lat_lng(loc)
             if not parsed:
@@ -264,17 +361,22 @@ class GymForm(forms.ModelForm):
             else:
                 cleaned["latitude"], cleaned["longitude"] = parsed
                 lat, lng = parsed
-
         if lat is None or lng is None:
             self.add_error(
                 "location_input",
                 "موقعیت اجباری است: لینک نقشه را paste کنید یا lat و lng را پر کنید.",
             )
-        else:
-            if not (-90 <= float(lat) <= 90):
-                self.add_error("latitude", "عرض جغرافیایی باید بین -۹۰ و ۹۰ باشد.")
-            if not (-180 <= float(lng) <= 180):
-                self.add_error("longitude", "طول جغرافیایی باید بین -۱۸۰ و ۱۸۰ باشد.")
+
+        open_t = cleaned.get("work_open_time")
+        close_t = cleaned.get("work_close_time")
+        days = cleaned.get("work_days") or []
+        if open_t and close_t:
+            cleaned["working_hours"] = _format_working_hours(days, open_t, close_t)
+        elif not (cleaned.get("working_hours") or "").strip():
+            self.add_error(
+                "work_open_time",
+                "ساعت شروع و پایان کار را مشخص کنید.",
+            )
 
         primary = cleaned.get("primary_contact") or Gym.PRIMARY_CONTACT_PHONE
         secondary = cleaned.get("phone_secondary") or ""
@@ -295,6 +397,29 @@ class GymForm(forms.ModelForm):
         ps, pe = cleaned.get("peak_start"), cleaned.get("peak_end")
         if (ps and not pe) or (pe and not ps):
             self.add_error("peak_end", "شروع و پایان peak هر دو لازم‌اند.")
+
+        # اعتبارسنجی کارمند (اگر هر فیلدی پر شده)
+        staff_phone = (cleaned.get("staff_phone") or "").strip()
+        staff_name = (cleaned.get("staff_full_name") or "").strip()
+        staff_pass = cleaned.get("staff_password") or ""
+        staff_role = cleaned.get("staff_role") or ""
+        any_staff = any([staff_phone, staff_name, staff_pass, staff_role])
+        if any_staff:
+            if not staff_phone:
+                self.add_error("staff_phone", "موبایل کارمند لازم است.")
+            if not staff_name:
+                self.add_error("staff_full_name", "نام کارمند لازم است.")
+            if not staff_role:
+                self.add_error("staff_role", "نقش کارمند را انتخاب کنید.")
+            if not staff_pass and not User.objects.filter(phone_number=staff_phone).exists():
+                self.add_error(
+                    "staff_password",
+                    "برای کاربر جدید رمز عبور لازم است (حداقل ۶ کاراکتر).",
+                )
+            gender = cleaned.get("staff_gender")
+            if not gender and not User.objects.filter(phone_number=staff_phone).exists():
+                self.add_error("staff_gender", "جنسیت کارمند جدید اجباری است.")
+
         return cleaned
 
     def _create_inline_sports(self):
@@ -303,9 +428,7 @@ class GymForm(forms.ModelForm):
             return []
         category = SportCategory.objects.order_by("id").first()
         if not category:
-            category = SportCategory.objects.create(
-                title="عمومی", slug="general"
-            )
+            category = SportCategory.objects.create(title="عمومی", slug="general")
         created = []
         for part in raw.split(","):
             name = part.strip()
@@ -333,6 +456,49 @@ class GymForm(forms.ModelForm):
             created.append(fac)
         return created
 
+    def _create_staff(self, gym):
+        phone = (self.cleaned_data.get("staff_phone") or "").strip()
+        if not phone:
+            return None
+        role = self.cleaned_data.get("staff_role") or "staff"
+        full_name = (self.cleaned_data.get("staff_full_name") or "").strip()
+        username = (self.cleaned_data.get("staff_username") or "").strip() or None
+        password = self.cleaned_data.get("staff_password") or ""
+        gender = self.cleaned_data.get("staff_gender") or "male"
+
+        user = User.objects.filter(phone_number=phone).first()
+        if user is None:
+            user = User(
+                phone_number=phone,
+                full_name=full_name,
+                username=username,
+                gender=gender,
+                is_active=True,
+            )
+            if password:
+                user.set_password(password)
+            else:
+                user.set_unusable_password()
+            user.save()
+        else:
+            if full_name and not user.full_name:
+                user.full_name = full_name
+                user.save(update_fields=["full_name"])
+            if password:
+                user.set_password(password)
+                user.save(update_fields=["password"])
+
+        access, created = GymStaffAccess.objects.get_or_create(
+            user=user,
+            gym=gym,
+            defaults={"role": role, "is_active": True},
+        )
+        if not created:
+            access.role = role
+            access.is_active = True
+            access.save(update_fields=["role", "is_active"])
+        return access
+
     def save(self, commit=True):
         gym = super().save(commit=False)
         lat = self.cleaned_data.get("latitude")
@@ -341,6 +507,10 @@ class GymForm(forms.ModelForm):
             gym.latitude = lat
         if lng is not None:
             gym.longitude = lng
+        wh = self.cleaned_data.get("working_hours")
+        if wh:
+            gym.working_hours = wh
+
         if commit:
             gym.save()
             self.save_m2m()
@@ -365,6 +535,8 @@ class GymForm(forms.ModelForm):
                     weekday=self.cleaned_data.get("peak_weekday"),
                     label="peak",
                 )
+
+            self._create_staff(gym)
         return gym
 
 
