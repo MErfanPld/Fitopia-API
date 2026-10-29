@@ -10,13 +10,11 @@ urlpatterns = [
     path("logout/", views.logout_view, name="logout"),
     path("", views.dashboard, name="dashboard"),
 
-    # Users
     path("users/", views.users_list, name="users_list"),
     path("users/new/", crud_views.user_create, name="user_create"),
     path("users/<int:pk>/", views.user_detail, name="user_detail"),
     path("users/<int:pk>/delete/", crud_views.user_delete, name="user_delete"),
 
-    # Gyms
     path("gyms/", views.gyms_list, name="gyms_list"),
     path("gyms/new/", views.gym_create, name="gym_create"),
     path("gyms/<int:pk>/", views.gym_detail, name="gym_detail"),
@@ -24,36 +22,31 @@ urlpatterns = [
     path("gyms/<int:pk>/toggle-open/", views.gym_toggle_open, name="gym_toggle_open"),
     path("gym-images/<int:pk>/delete/", views.gym_image_delete, name="gym_image_delete"),
     path("gym-peaks/<int:pk>/delete/", views.gym_peak_delete, name="gym_peak_delete"),
+    path("gym-staff/<int:pk>/delete/", views.gym_staff_delete, name="gym_staff_delete"),
 
-    # Facilities
     path("facilities/", crud_views.facilities_list, name="facilities_list"),
     path("facilities/new/", crud_views.facility_create, name="facility_create"),
     path("facilities/<int:pk>/", crud_views.facility_edit, name="facility_edit"),
     path("facilities/<int:pk>/delete/", crud_views.facility_delete, name="facility_delete"),
 
-    # Sport categories
     path("categories/", crud_views.categories_list, name="categories_list"),
     path("categories/new/", crud_views.category_create, name="category_create"),
     path("categories/<int:pk>/", crud_views.category_edit, name="category_edit"),
     path("categories/<int:pk>/delete/", crud_views.category_delete, name="category_delete"),
 
-    # Sports
     path("sports/", crud_views.sports_list, name="sports_list"),
     path("sports/new/", crud_views.sport_create, name="sport_create"),
     path("sports/<int:pk>/", crud_views.sport_edit, name="sport_edit"),
     path("sports/<int:pk>/delete/", crud_views.sport_delete, name="sport_delete"),
 
-    # Coaches
     path("coaches/", crud_views.coaches_list, name="coaches_list"),
     path("coaches/new/", crud_views.coach_create, name="coach_create"),
     path("coaches/<int:pk>/", crud_views.coach_edit, name="coach_edit"),
     path("coaches/<int:pk>/delete/", crud_views.coach_delete, name="coach_delete"),
 
-    # Tokens
     path("tokens/", crud_views.tokens_list, name="tokens_list"),
     path("tokens/<int:pk>/expire/", crud_views.token_expire, name="token_expire"),
 
-    # Plans & subscriptions & tickets
     path("plans/", views.plans_list, name="plans_list"),
     path("plans/new/", views.plan_create, name="plan_create"),
     path("plans/<int:pk>/", views.plan_edit, name="plan_edit"),

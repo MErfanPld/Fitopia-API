@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from gym.models import Gym, GymImage, GymPeakWindow, Sport
-from gym_panel.models import GymChangeRequest, GymTicketMessage
+from gym_panel.models import GymChangeRequest, GymStaffAccess, GymTicketMessage
 from subscriptions.models import Plan, UserSubscription
 from tokens.models import GymToken
 
@@ -23,7 +23,6 @@ def _paginate(request, qs, per_page=20):
 
 
 def _save_gallery(request, gym):
-    """ذخیره چندتایی عکس آلبوم — بدون سقف تعداد."""
     files = request.FILES.getlist("gallery_images")
     count = 0
     for f in files:
@@ -150,6 +149,8 @@ def gym_create(request):
         msg = f"باشگاه «{gym.name}» ایجاد شد."
         if n:
             msg += f" ({n} عکس آلبوم)"
+        if form.cleaned_data.get("staff_phone"):
+            msg += " کارمند نیز ثبت شد."
         messages.success(request, msg)
         return redirect("platform_admin:gym_detail", pk=gym.pk)
     return render(
@@ -170,9 +171,11 @@ def gym_detail(request, pk):
         msg = "باشگاه ذخیره شد."
         if n:
             msg += f" ({n} عکس جدید به آلبوم اضافه شد)"
+        if form.cleaned_data.get("staff_phone"):
+            msg += " کارمند ثبت/به‌روز شد."
         messages.success(request, msg)
         return redirect("platform_admin:gym_detail", pk=pk)
-    staff = gym.staff_accesses.select_related("user").order_by("-created_at")[:30]
+    staff = gym.staff_accesses.select_related("user").order_by("-created_at")[:50]
     images = list(gym.images.all())
     peaks = gym.peak_windows.all()
     return render(
@@ -230,6 +233,16 @@ def gym_peak_delete(request, pk):
 
 
 @platform_staff_required
+@require_POST
+def gym_staff_delete(request, pk):
+    access = get_object_or_404(GymStaffAccess, pk=pk)
+    gym_id = access.gym_id
+    access.delete()
+    messages.warning(request, "دسترسی کارمند از باشگاه حذف شد.")
+    return redirect("platform_admin:gym_detail", pk=gym_id)
+
+
+@platform_staff_required
 def plans_list(request):
     qs = Plan.objects.annotate(sub_count=Count("subscriptions")).order_by("order", "price")
     return render(request, "platform_admin/plans_list.html", {"plans": qs})
@@ -267,7 +280,7 @@ def plan_edit(request, pk):
 def plan_delete(request, pk):
     plan = get_object_or_404(Plan, pk=pk)
     if plan.subscriptions.exists():
-        messages.error(request, "این پلن اشتراک فعال/ثبت‌شده دارد و قابل حذف نیست. غیرفعالش کنید.")
+        messages.error(request, "این پلن اشتراک دارد و قابل حذف نیست.")
         return redirect("platform_admin:plan_edit", pk=pk)
     name = plan.name
     plan.delete()

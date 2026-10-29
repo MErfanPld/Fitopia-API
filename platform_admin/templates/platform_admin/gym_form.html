@@ -16,13 +16,15 @@
   #loc-status{font-size:.8rem;margin-top:.35rem}
   #loc-status.ok{color:#16a34a}
   #loc-status.err{color:#dc2626}
+  .day-checks{display:flex;flex-wrap:wrap;gap:.5rem 1rem}
+  .day-checks label{display:flex;align-items:center;gap:.35rem;font-size:.9rem}
 </style>
 
 <div class="topbar">
   <h2><i class="bi bi-building{% if not gym %}-add{% endif %}"></i> {{ title }}</h2>
   <div class="d-flex gap-2">
     {% if gym %}
-    <form method="post" action="{% url 'platform_admin:gym_delete' gym.pk %}" onsubmit="return confirm('باشگاه و وابستگی‌های مرتبط حذف شود؟');">
+    <form method="post" action="{% url 'platform_admin:gym_delete' gym.pk %}" onsubmit="return confirm('باشگاه حذف شود؟');">
       {% csrf_token %}
       <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> حذف</button>
     </form>
@@ -51,9 +53,9 @@
         {% if form.gender.errors %}<div class="text-danger small">{{ form.gender.errors }}</div>{% endif %}
       </div>
       <div class="col-md-3">
-        <label class="form-label fw-semibold">{{ form.working_hours.label }}</label>
-        {{ form.working_hours }}
-        {% if form.working_hours.errors %}<div class="text-danger small">{{ form.working_hours.errors }}</div>{% endif %}
+        <label class="form-label fw-semibold">وضعیت</label>
+        <div class="form-check mt-2">{{ form.is_open }} <label class="form-check-label">{{ form.is_open.label }}</label></div>
+        <div class="form-check">{{ form.is_popular }} <label class="form-check-label">{{ form.is_popular.label }}</label></div>
       </div>
       <div class="col-12">
         <label class="form-label fw-semibold">{{ form.address.label }}</label>
@@ -61,37 +63,51 @@
         {% if form.address.errors %}<div class="text-danger small">{{ form.address.errors }}</div>{% endif %}
       </div>
       <div class="col-12">
-        <label class="form-label fw-semibold">{{ form.description.label }}</label>
-        {{ form.description }}
-      </div>
-
-      <div class="col-12">
         <label class="form-label fw-semibold">{{ form.location_input.label }} *</label>
         {{ form.location_input }}
-        <div class="fp-hint">لینک اشتراک‌گذاری گوگل‌مپ یا نشان را اینجا paste کنید — مختصات خودکار پر می‌شود</div>
+        <div class="fp-hint">لینک گوگل‌مپ یا نشان را paste کنید</div>
         <div id="loc-status"></div>
         {% if form.location_input.errors %}<div class="text-danger small">{{ form.location_input.errors }}</div>{% endif %}
       </div>
       <div class="col-md-6">
         <label class="form-label fw-semibold">{{ form.latitude.label }}</label>
         {{ form.latitude }}
-        {% if form.latitude.errors %}<div class="text-danger small">{{ form.latitude.errors }}</div>{% endif %}
       </div>
       <div class="col-md-6">
         <label class="form-label fw-semibold">{{ form.longitude.label }}</label>
         {{ form.longitude }}
-        {% if form.longitude.errors %}<div class="text-danger small">{{ form.longitude.errors }}</div>{% endif %}
       </div>
+    </div>
+  </div>
 
-      <div class="col-md-4">
-        <div class="form-check mt-2">{{ form.is_open }} <label class="form-check-label">{{ form.is_open.label }}</label></div>
+  {# ── ساعات کاری ── #}
+  <div class="fp-section">
+    <div class="fp-section-title"><i class="bi bi-clock"></i> ساعات کاری (فارسی)</div>
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label fw-semibold">{{ form.work_days.label }}</label>
+        <div class="day-checks">{{ form.work_days }}</div>
+        <div class="fp-hint">روزهای باز بودن باشگاه را تیک بزنید</div>
       </div>
       <div class="col-md-4">
-        <div class="form-check mt-2">{{ form.is_popular }} <label class="form-check-label">{{ form.is_popular.label }}</label></div>
+        <label class="form-label fw-semibold">{{ form.work_open_time.label }} *</label>
+        {{ form.work_open_time }}
+        {% if form.work_open_time.errors %}<div class="text-danger small">{{ form.work_open_time.errors }}</div>{% endif %}
       </div>
       <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.popularity_score.label }}</label>
-        {{ form.popularity_score }}
+        <label class="form-label fw-semibold">{{ form.work_close_time.label }} *</label>
+        {{ form.work_close_time }}
+        {% if form.work_close_time.errors %}<div class="text-danger small">{{ form.work_close_time.errors }}</div>{% endif %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.working_hours.label }}</label>
+        {{ form.working_hours }}
+        <div class="fp-hint">به‌صورت خودکار ساخته می‌شود</div>
+      </div>
+      <div class="col-12">
+        <label class="form-label fw-semibold">{{ form.description.label }}</label>
+        {{ form.description }}
+        <div class="fp-hint">{{ form.description.help_text }} — مثلاً «پنجشنبه‌ها تا ۲۰» یا تعطیلات</div>
       </div>
     </div>
   </div>
@@ -142,7 +158,6 @@
       <div class="col-md-6">
         <label class="form-label fw-semibold">{{ form.peak_end.label }}</label>
         {{ form.peak_end }}
-        {% if form.peak_end.errors %}<div class="text-danger small">{{ form.peak_end.errors }}</div>{% endif %}
       </div>
     </div>
   </div>
@@ -162,12 +177,10 @@
       <div class="col-md-6">
         <label class="form-label fw-semibold">{{ form.new_sports.label }}</label>
         {{ form.new_sports }}
-        <div class="fp-hint">{{ form.new_sports.help_text }}</div>
       </div>
       <div class="col-md-6">
         <label class="form-label fw-semibold">{{ form.new_facilities.label }}</label>
         {{ form.new_facilities }}
-        <div class="fp-hint">{{ form.new_facilities.help_text }}</div>
       </div>
     </div>
   </div>
@@ -187,25 +200,79 @@
       <div class="col-md-6">
         <label class="form-label fw-semibold">{{ form.gallery_images.label }}</label>
         {{ form.gallery_images }}
-        <div class="fp-hint text-warning">حداکثر ۶۰۰ کیلوبایت برای هر فایل — فقط PNG یا WebP — چند فایل مجاز</div>
-        {% if form.gallery_images.errors %}<div class="text-danger small">{{ form.gallery_images.errors }}</div>{% endif %}
+        <div class="fp-hint text-warning">حداکثر ۶۰۰KB — PNG/WebP — چند فایل</div>
       </div>
     </div>
-
     {% if images %}
     <div class="mt-3">
-      <div class="fw-semibold mb-2">آلبوم فعلی ({{ images|length }})</div>
+      <div class="fw-semibold mb-2">آلبوم ({{ images|length }})</div>
       <div class="gallery-grid">
         {% for img in images %}
         <div class="gallery-item">
-          <img src="{{ img.image.url }}" alt="{{ img.title|default:img.id }}">
-          <form method="post" action="{% url 'platform_admin:gym_image_delete' img.pk %}" onsubmit="return confirm('حذف این عکس؟');">
+          <img src="{{ img.image.url }}" alt="">
+          <form method="post" action="{% url 'platform_admin:gym_image_delete' img.pk %}" onsubmit="return confirm('حذف؟');">
             {% csrf_token %}
-            <button type="submit" title="حذف"><i class="bi bi-x"></i></button>
+            <button type="submit"><i class="bi bi-x"></i></button>
           </form>
         </div>
         {% endfor %}
       </div>
+    </div>
+    {% endif %}
+  </div>
+
+  {# ── کارکنان ── #}
+  <div class="fp-section">
+    <div class="fp-section-title"><i class="bi bi-person-badge"></i> افزودن کارمند به همین باشگاه</div>
+    <p class="fp-hint mb-3">با ذخیره باشگاه، اگر فیلدها پر باشند یک کارمند ساخته یا به باشگاه وصل می‌شود.</p>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.staff_full_name.label }}</label>
+        {{ form.staff_full_name }}
+        {% if form.staff_full_name.errors %}<div class="text-danger small">{{ form.staff_full_name.errors }}</div>{% endif %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.staff_phone.label }}</label>
+        {{ form.staff_phone }}
+        {% if form.staff_phone.errors %}<div class="text-danger small">{{ form.staff_phone.errors }}</div>{% endif %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.staff_role.label }}</label>
+        {{ form.staff_role }}
+        {% if form.staff_role.errors %}<div class="text-danger small">{{ form.staff_role.errors }}</div>{% endif %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.staff_username.label }}</label>
+        {{ form.staff_username }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.staff_password.label }}</label>
+        {{ form.staff_password }}
+        {% if form.staff_password.errors %}<div class="text-danger small">{{ form.staff_password.errors }}</div>{% endif %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold">{{ form.staff_gender.label }}</label>
+        {{ form.staff_gender }}
+        {% if form.staff_gender.errors %}<div class="text-danger small">{{ form.staff_gender.errors }}</div>{% endif %}
+      </div>
+    </div>
+
+    {% if staff %}
+    <div class="mt-3">
+      <div class="fw-semibold mb-2">کارکنان فعلی</div>
+      {% for s in staff %}
+      <div class="fp-list-item">
+        <span>
+          {{ s.user.full_name|default:s.user }} · {{ s.user.phone_number }} ·
+          <strong>{{ s.get_role_display }}</strong>
+          {% if not s.is_active %}<span class="badge bg-secondary">غیرفعال</span>{% endif %}
+        </span>
+        <form method="post" action="{% url 'platform_admin:gym_staff_delete' s.pk %}" onsubmit="return confirm('حذف دسترسی این کارمند؟');">
+          {% csrf_token %}
+          <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
+        </form>
+      </div>
+      {% endfor %}
     </div>
     {% endif %}
   </div>
@@ -223,9 +290,9 @@
 
 {% if gym %}
 <div class="row g-3 mt-1">
-  <div class="col-md-6">
+  <div class="col-md-12">
     <div class="fp-section">
-      <div class="fp-section-title"><i class="bi bi-clock-history"></i> بازه‌های peak</div>
+      <div class="fp-section-title"><i class="bi bi-clock-history"></i> بازه‌های peak ثبت‌شده</div>
       {% for p in peaks %}
       <div class="fp-list-item">
         <span>{% if p.weekday is not None %}{{ p.get_weekday_display }}{% else %}همه روزها{% endif %} · {{ p.start_time }}–{{ p.end_time }}</span>
@@ -234,14 +301,6 @@
           <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
         </form>
       </div>
-      {% empty %}<p class="small" style="color:var(--fp-muted)">ندارد</p>{% endfor %}
-    </div>
-  </div>
-  <div class="col-md-6">
-    <div class="fp-section">
-      <div class="fp-section-title"><i class="bi bi-people"></i> کارکنان</div>
-      {% for s in staff %}
-      <div class="fp-list-item"><span>{{ s.user }} · {{ s.get_role_display }}</span></div>
       {% empty %}<p class="small" style="color:var(--fp-muted)">ندارد</p>{% endfor %}
     </div>
   </div>
@@ -270,36 +329,42 @@
     if (m) return [parseFloat(m[1]), parseFloat(m[2])];
     return null;
   }
-
   var input = document.getElementById('id_location_input');
   var lat = document.getElementById('id_latitude');
   var lng = document.getElementById('id_longitude');
   var status = document.getElementById('loc-status');
-  if (!input || !lat || !lng) return;
-
-  function apply() {
-    var coords = parseLatLng(input.value);
-    if (coords) {
-      lat.value = coords[0];
-      lng.value = coords[1];
-      if (status) {
-        status.className = 'ok';
-        status.textContent = 'مختصات استخراج شد: ' + coords[0] + ', ' + coords[1];
+  if (input && lat && lng) {
+    function apply() {
+      var c = parseLatLng(input.value);
+      if (c) {
+        lat.value = c[0]; lng.value = c[1];
+        if (status) { status.className = 'ok'; status.textContent = 'مختصات: ' + c[0] + ', ' + c[1]; }
+      } else if (input.value.trim() && status) {
+        status.className = 'err'; status.textContent = 'مختصات پیدا نشد';
       }
-    } else if (input.value.trim()) {
-      if (status) {
-        status.className = 'err';
-        status.textContent = 'مختصات پیدا نشد — لینک کامل یا «lat, lng» وارد کنید';
-      }
-    } else if (status) {
-      status.textContent = '';
     }
+    input.addEventListener('paste', function () { setTimeout(apply, 0); });
+    input.addEventListener('change', apply);
+    input.addEventListener('blur', apply);
   }
 
-  input.addEventListener('paste', function () { setTimeout(apply, 0); });
-  input.addEventListener('change', apply);
-  input.addEventListener('blur', apply);
-  if (input.value) apply();
+  // پیش‌نمایش متن ساعات کاری
+  var openEl = document.getElementById('id_work_open_time');
+  var closeEl = document.getElementById('id_work_close_time');
+  var whEl = document.getElementById('id_working_hours');
+  var dayBoxes = document.querySelectorAll('input[name="work_days"]');
+  var dayNames = { '6': 'شنبه', '0': 'یکشنبه', '1': 'دوشنبه', '2': 'سه‌شنبه', '3': 'چهارشنبه', '4': 'پنجشنبه', '5': 'جمعه' };
+  function refreshHours() {
+    if (!whEl || !openEl || !closeEl) return;
+    if (!openEl.value || !closeEl.value) return;
+    var days = [];
+    dayBoxes.forEach(function (b) { if (b.checked) days.push(dayNames[b.value] || b.value); });
+    var dayPart = days.length === 0 || days.length === 7 ? 'همه روزها' : days.join('، ');
+    whEl.value = dayPart + ' از ' + openEl.value + ' تا ' + closeEl.value;
+  }
+  if (openEl) openEl.addEventListener('change', refreshHours);
+  if (closeEl) closeEl.addEventListener('change', refreshHours);
+  dayBoxes.forEach(function (b) { b.addEventListener('change', refreshHours); });
 })();
 </script>
 {% endblock %}
