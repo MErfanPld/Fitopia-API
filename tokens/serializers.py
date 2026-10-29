@@ -3,6 +3,11 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework import serializers
 
+from subscriptions.services import (
+    pick_subscription_for_token,
+    total_tokens_remaining,
+    union_gym_ids,
+)
 from .models import TOKEN_COOLDOWN_HOURS, GymToken
 
 
@@ -63,25 +68,17 @@ class RequestGymTokenSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
-        from subscriptions.models import UserSubscription
-
         user = self.context["request"].user
         gym_id = attrs.get("gym_id")
 
-        subscription = UserSubscription.objects.filter(
-            user=user,
-            status="active",
-            end_date__gt=timezone.now(),
-        ).first()
+        remaining = total_tokens_remaining(user)
+        if remaining <= 0:
+            raise serializers.ValidationError("توکن‌های اشتراک شما تمام شده است.")
 
+        subscription = pick_subscription_for_token(user)
         if not subscription:
             raise serializers.ValidationError("اشتراک فعالی ندارید.")
 
-        # اعتبار فقط بعد از تایید باشگاه کم می‌شود؛ اینجا فقط موجودی چک می‌شود
-        if subscription.tokens_remaining <= 0:
-            raise serializers.ValidationError("توکن‌های اشتراک شما تمام شده است.")
-
-        # کول‌داون ۴ ساعته بعد از آخرین تایید (used)
         cooldown_since = timezone.now() - timedelta(hours=TOKEN_COOLDOWN_HOURS)
         recent_used = GymToken.objects.filter(
             subscription__user=user,
@@ -93,12 +90,13 @@ class RequestGymTokenSerializer(serializers.Serializer):
                 f"پس از تایید توکن توسط باشگاه، تا {TOKEN_COOLDOWN_HOURS} ساعت امکان صدور توکن جدید ندارید."
             )
 
+        allowed_gyms = union_gym_ids(user)
         if gym_id is not None:
-            if not subscription.plan.gyms.filter(id=gym_id).exists():
-                raise serializers.ValidationError("این باشگاه در پلن شما وجود ندارد.")
+            if gym_id not in allowed_gyms:
+                raise serializers.ValidationError("این باشگاه در پلن‌های فعال شما وجود ندارد.")
         else:
-            if not subscription.plan.gyms.exists():
-                raise serializers.ValidationError("پلن شما هیچ باشگاهی ندارد.")
+            if not allowed_gyms:
+                raise serializers.ValidationError("پلن‌های شما هیچ باشگاهی ندارند.")
 
         attrs["subscription"] = subscription
         return attrs

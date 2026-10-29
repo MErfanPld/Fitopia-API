@@ -15,6 +15,7 @@ class SubscriptionTests(TestCase):
         self.user = User.objects.create_user(
             phone_number="09123330001",
             password="StrongPass123",
+            gender="male",
         )
         self.gym = Gym.objects.create(
             name="Sub Gym",
@@ -30,6 +31,13 @@ class SubscriptionTests(TestCase):
             token_count=10,
         )
         self.plan.gyms.add(self.gym)
+        self.plan2 = Plan.objects.create(
+            name="Plus",
+            price=300000,
+            duration_days=30,
+            token_count=5,
+        )
+        self.plan2.gyms.add(self.gym)
         self.client.force_authenticate(user=self.user)
 
     def test_list_plans(self):
@@ -51,7 +59,7 @@ class SubscriptionTests(TestCase):
             1,
         )
 
-    def test_purchase_cancels_previous_active(self):
+    def test_purchase_stacks_previous_active(self):
         old = UserSubscription.objects.create(
             user=self.user,
             plan=self.plan,
@@ -61,20 +69,22 @@ class SubscriptionTests(TestCase):
         )
         response = self.client.post(
             "/api/subscriptions/purchase/",
-            {"plan_id": self.plan.id},
+            {"plan_id": self.plan2.id},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         old.refresh_from_db()
-        self.assertEqual(old.status, "cancelled")
+        self.assertEqual(old.status, "active")
         self.assertEqual(
             UserSubscription.objects.filter(
                 user=self.user, status="active"
             ).count(),
-            1,
+            2,
         )
+        self.assertIn("stacked_with", response.data)
+        self.assertEqual(response.data["aggregated"]["tokens_remaining"], 15)
 
-    def test_my_subscription(self):
+    def test_my_subscription_aggregated(self):
         UserSubscription.objects.create(
             user=self.user,
             plan=self.plan,
@@ -82,9 +92,17 @@ class SubscriptionTests(TestCase):
             tokens_total=10,
             end_date=timezone.now() + timedelta(days=30),
         )
+        UserSubscription.objects.create(
+            user=self.user,
+            plan=self.plan2,
+            paid_amount=300000,
+            tokens_total=5,
+            end_date=timezone.now() + timedelta(days=20),
+        )
         response = self.client.get("/api/subscriptions/my/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["tokens_total"], 10)
+        self.assertEqual(response.data["tokens_remaining"], 15)
+        self.assertEqual(response.data["stacked_count"], 2)
 
     def test_my_subscription_none(self):
         response = self.client.get("/api/subscriptions/my/")

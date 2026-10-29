@@ -98,7 +98,7 @@ class PurchaseSubscriptionSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
-        # Active subscription (if any) is cancelled in PurchaseSubscriptionView
+        # اشتراک فعال قبلی cancel نمی‌شود؛ با خرید جدید stack/تلفیق می‌شود
         return attrs
 
 

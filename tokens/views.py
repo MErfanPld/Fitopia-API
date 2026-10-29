@@ -8,6 +8,7 @@ from rest_framework import serializers as drf_serializers
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from gym_panel.permissions import has_gym_access
+from subscriptions.services import union_gym_ids
 
 from .models import TOKEN_TTL_MINUTES, GymToken, default_valid_until
 from .serializers import (
@@ -62,9 +63,8 @@ class RequestGymTokenView(views.APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # توکن فعال موجود را برگردان (قابل مشاهده بعد از ریلود تا ۱۵ دقیقه)
             qs = GymToken.objects.filter(
-                subscription=locked_sub,
+                subscription__user=request.user,
                 status="active",
                 valid_until__gt=timezone.now(),
             )
@@ -79,7 +79,6 @@ class RequestGymTokenView(views.APIView):
                     status=status.HTTP_200_OK,
                 )
 
-            # بدون کسر اعتبار — فقط بعد از تایید باشگاه در use()
             token = GymToken.objects.create(
                 subscription=locked_sub,
                 gym_id=gym_id,
@@ -151,11 +150,11 @@ class ValidateGymTokenView(views.APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             target_gym_id = int(scan_gym_id)
-            plan = token.subscription.plan if token.subscription_id else None
-            if not plan or not plan.gyms.filter(id=target_gym_id).exists():
+            owner = token.subscription.user
+            if target_gym_id not in union_gym_ids(owner):
                 return Response(
                     {
-                        "message": "این باشگاه در پلن اشتراک کاربر نیست.",
+                        "message": "این باشگاه در پلن‌های اشتراک کاربر نیست.",
                         "valid": False,
                     },
                     status=status.HTTP_403_FORBIDDEN,
@@ -180,7 +179,9 @@ class ValidateGymTokenView(views.APIView):
         if token.gym_id is None:
             GymToken.objects.filter(pk=token.pk).update(gym_id=target_gym_id)
             token.gym_id = target_gym_id
-            token.gym = token.gym.__class__.objects.filter(pk=target_gym_id).first()
+            from gym.models import Gym
+
+            token.gym = Gym.objects.filter(pk=target_gym_id).first()
 
         consumed = token.use()
         if not consumed:

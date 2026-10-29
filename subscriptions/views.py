@@ -10,6 +10,8 @@ from rest_framework import serializers as drf_serializers
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
+from gym.models import Gym
+
 from .models import Plan, UserSubscription, UserDiscountProfile
 from .serializers import (
     PlanSerializer,
@@ -18,6 +20,13 @@ from .serializers import (
     PurchaseSubscriptionSerializer,
     UserDiscountProfileSerializer,
     SubscriptionGymsSerializer,
+    GymSerializer,
+)
+from .services import (
+    active_subscriptions_qs,
+    aggregate_subscription_payload,
+    merge_purchase_into_active,
+    union_gym_ids,
 )
 
 
@@ -51,7 +60,7 @@ class PurchaseSubscriptionView(views.APIView):
             },
         ),
         responses={201: UserSubscriptionSerializer},
-        summary="خرید اشتراک",
+        summary="خرید اشتراک (تلفیق با اشتراک فعال قبلی؛ قبلی cancel نمی‌شود)",
     )
     def post(self, request):
         serializer = PurchaseSubscriptionSerializer(
@@ -68,12 +77,7 @@ class PurchaseSubscriptionView(views.APIView):
         use_discount = serializer.validated_data.get("use_discount", False)
 
         with transaction.atomic():
-            UserSubscription.objects.filter(
-                user=request.user,
-                status="active",
-                end_date__gt=timezone.now(),
-            ).update(status="cancelled")
-
+            # دیگر اشتراک فعال قبلی cancel نمی‌شود — با هم stack می‌شوند
             discount_amount = 0
             discount_profile = None
             if use_discount:
@@ -94,7 +98,7 @@ class PurchaseSubscriptionView(views.APIView):
 
             final_price = plan.price - discount_amount
 
-            subscription = UserSubscription.objects.create(
+            subscription, stacked_from = merge_purchase_into_active(
                 user=request.user,
                 plan=plan,
                 paid_amount=final_price,
@@ -104,10 +108,18 @@ class PurchaseSubscriptionView(views.APIView):
             if discount_amount > 0 and discount_profile is not None:
                 discount_profile.use_discount()
 
+        aggregated = aggregate_subscription_payload(request.user)
+
         return Response(
             {
-                "message": "اشتراک با موفقیت خریداری شد.",
+                "message": (
+                    "اشتراک خریداری شد و با اشتراک‌های فعال قبلی تلفیق شد."
+                    if stacked_from
+                    else "اشتراک با موفقیت خریداری شد."
+                ),
                 "subscription": UserSubscriptionSerializer(subscription).data,
+                "aggregated": aggregated,
+                "stacked_with": stacked_from,
                 "discount_applied": discount_amount,
                 "final_price": final_price,
             },
@@ -119,23 +131,13 @@ class MySubscriptionView(views.APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        subscription = (
-            UserSubscription.objects.filter(
-                user=request.user,
-                status="active",
-                end_date__gt=timezone.now(),
-            )
-            .select_related("plan")
-            .first()
-        )
-
-        if not subscription:
+        aggregated = aggregate_subscription_payload(request.user)
+        if not aggregated:
             return Response(
                 {"message": "اشتراک فعالی ندارید."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-
-        return Response(UserSubscriptionSerializer(subscription).data)
+        return Response(aggregated)
 
 
 class MySubscriptionHistoryView(generics.ListAPIView):
@@ -197,20 +199,26 @@ class MyActiveSubscriptionGymsAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        subscription = (
-            UserSubscription.objects.filter(
-                user=request.user,
-                status="active",
-                end_date__gt=timezone.now(),
-            )
-            .select_related("plan")
-            .prefetch_related("plan__gyms")
-            .order_by("-created_at")
-            .first()
-        )
-        if not subscription:
+        actives = list(active_subscriptions_qs(request.user))
+        if not actives:
             return Response(
                 {"detail": "اشتراک فعالی یافت نشد."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        return Response(SubscriptionGymsSerializer(subscription).data)
+        gym_ids = union_gym_ids(request.user)
+        gyms = Gym.objects.filter(id__in=gym_ids)
+        primary = actives[0]
+        return Response(
+            {
+                "subscription_id": primary.id,
+                "active_subscription_ids": [s.id for s in actives],
+                "plan_name": (
+                    primary.plan.name
+                    if len(actives) == 1
+                    else "چند پلن (تجمیع‌شده)"
+                ),
+                "status": "active",
+                "is_active": True,
+                "gyms": GymSerializer(gyms, many=True).data,
+            }
+        )
