@@ -58,13 +58,29 @@ class RequestGymTokenSerializer(serializers.Serializer):
         help_text="آیدی باشگاه؛ اگر ارسال نشود بلیت سراسری صادر می‌شود.",
     )
 
+    def to_internal_value(self, data):
+        # body خالی / gym_id خالی / رشته خالی را تحمل کن
+        if data is None:
+            data = {}
+        if hasattr(data, "copy"):
+            data = data.copy()
+        else:
+            data = dict(data)
+        raw = data.get("gym_id", serializers.empty)
+        if raw is serializers.empty or raw is None or raw == "" or raw == "null":
+            data.pop("gym_id", None)
+            data["gym_id"] = None
+        return super().to_internal_value(data)
+
     def validate_gym_id(self, value):
         if value is None:
             return value
         from gym.models import Gym
 
         if not Gym.objects.filter(id=value).exists():
-            raise serializers.ValidationError("باشگاه مورد نظر یافت نشد.")
+            raise serializers.ValidationError(
+                {"message": "باشگاه مورد نظر یافت نشد.", "code": "gym_not_found"}
+            )
         return value
 
     def validate(self, attrs):
@@ -73,30 +89,70 @@ class RequestGymTokenSerializer(serializers.Serializer):
 
         remaining = total_tokens_remaining(user)
         if remaining <= 0:
-            raise serializers.ValidationError("توکن‌های اشتراک شما تمام شده است.")
+            raise serializers.ValidationError(
+                {
+                    "message": "توکن‌های اشتراک شما تمام شده است یا اشتراک فعالی ندارید.",
+                    "code": "no_tokens",
+                }
+            )
 
         subscription = pick_subscription_for_token(user)
         if not subscription:
-            raise serializers.ValidationError("اشتراک فعالی ندارید.")
+            raise serializers.ValidationError(
+                {
+                    "message": "اشتراک فعالی ندارید.",
+                    "code": "no_subscription",
+                }
+            )
 
         cooldown_since = timezone.now() - timedelta(hours=TOKEN_COOLDOWN_HOURS)
-        recent_used = GymToken.objects.filter(
-            subscription__user=user,
-            status="used",
-            used_at__gte=cooldown_since,
-        ).exists()
-        if recent_used:
+        last_used = (
+            GymToken.objects.filter(
+                subscription__user=user,
+                status="used",
+                used_at__gte=cooldown_since,
+            )
+            .order_by("-used_at")
+            .first()
+        )
+        if last_used and last_used.used_at:
+            unlock_at = last_used.used_at + timedelta(hours=TOKEN_COOLDOWN_HOURS)
+            seconds_left = max(int((unlock_at - timezone.now()).total_seconds()), 0)
             raise serializers.ValidationError(
-                f"پس از تایید توکن توسط باشگاه، تا {TOKEN_COOLDOWN_HOURS} ساعت امکان صدور توکن جدید ندارید."
+                {
+                    "message": (
+                        f"پس از تایید توکن توسط باشگاه، تا {TOKEN_COOLDOWN_HOURS} ساعت "
+                        f"امکان صدور توکن جدید ندارید."
+                    ),
+                    "code": "cooldown",
+                    "cooldown_hours": TOKEN_COOLDOWN_HOURS,
+                    "unlock_at": unlock_at.isoformat(),
+                    "seconds_remaining": seconds_left,
+                }
             )
 
         allowed_gyms = union_gym_ids(user)
         if gym_id is not None:
             if gym_id not in allowed_gyms:
-                raise serializers.ValidationError("این باشگاه در پلن‌های فعال شما وجود ندارد.")
+                raise serializers.ValidationError(
+                    {
+                        "message": "این باشگاه در پلن‌های فعال شما وجود ندارد.",
+                        "code": "gym_not_in_plan",
+                        "gym_id": gym_id,
+                        "allowed_gym_ids": sorted(allowed_gyms),
+                    }
+                )
         else:
             if not allowed_gyms:
-                raise serializers.ValidationError("پلن‌های شما هیچ باشگاهی ندارند.")
+                raise serializers.ValidationError(
+                    {
+                        "message": (
+                            "پلن‌های فعال شما هیچ باشگاهی ندارند. "
+                            "از پنل ادمین به پلن، باشگاه اضافه کنید."
+                        ),
+                        "code": "plan_has_no_gyms",
+                    }
+                )
 
         attrs["subscription"] = subscription
         return attrs

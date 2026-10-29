@@ -18,6 +18,25 @@ from .serializers import (
 )
 
 
+def _flatten_errors(detail):
+    """استخراج message/code از خطای DRF برای فرانت."""
+    if isinstance(detail, list) and detail:
+        return _flatten_errors(detail[0])
+    if isinstance(detail, dict):
+        if "message" in detail:
+            return detail
+        # non_field_errors یا فیلدها
+        for key in ("non_field_errors", "gym_id", "detail"):
+            if key in detail:
+                return _flatten_errors(detail[key])
+        # اولین مقدار
+        for v in detail.values():
+            return _flatten_errors(v)
+    if isinstance(detail, str):
+        return {"message": detail, "code": "validation_error"}
+    return {"message": str(detail), "code": "validation_error"}
+
+
 class RequestGymTokenView(views.APIView):
     permission_classes = [IsAuthenticated]
 
@@ -33,14 +52,24 @@ class RequestGymTokenView(views.APIView):
             },
         ),
         responses={200: GymTokenSerializer, 201: GymTokenSerializer},
-        summary=f"دریافت/نمایش توکن ۵رقمی (اعتبار {TOKEN_TTL_MINUTES} دقیقه؛ کسر اعتبار فقط بعد از تایید باشگاه)",
+        summary=f"دریافت/نمایش توکن ۵رقمی (اعتبار {TOKEN_TTL_MINUTES} دقیقه)",
     )
     def post(self, request):
         serializer = RequestGymTokenSerializer(
-            data=request.data,
+            data=request.data if request.data is not None else {},
             context={"request": request},
         )
-        serializer.is_valid(raise_exception=True)
+        if not serializer.is_valid():
+            flat = _flatten_errors(serializer.errors)
+            body = {
+                "message": flat.get("message", "درخواست نامعتبر است."),
+                "code": flat.get("code", "validation_error"),
+                "errors": serializer.errors,
+            }
+            for k in ("cooldown_hours", "unlock_at", "seconds_remaining", "allowed_gym_ids", "gym_id"):
+                if k in flat:
+                    body[k] = flat[k]
+            return Response(body, status=status.HTTP_400_BAD_REQUEST)
 
         subscription = serializer.validated_data["subscription"]
         gym_id = serializer.validated_data.get("gym_id")
@@ -54,12 +83,18 @@ class RequestGymTokenView(views.APIView):
             )
             if locked_sub.tokens_remaining <= 0:
                 return Response(
-                    {"message": "توکن‌های اشتراک شما تمام شده است."},
+                    {
+                        "message": "توکن‌های اشتراک شما تمام شده است.",
+                        "code": "no_tokens",
+                    },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             if locked_sub.status != "active" or locked_sub.end_date <= timezone.now():
                 return Response(
-                    {"message": "اشتراک فعالی ندارید."},
+                    {
+                        "message": "اشتراک فعالی ندارید.",
+                        "code": "no_subscription",
+                    },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -107,7 +142,7 @@ class ValidateGymTokenView(views.APIView):
             },
         ),
         responses={200: GymTokenSerializer},
-        summary="اعتبارسنجی و مصرف توکن ۵رقمی (کسر اعتبار در همین مرحله)",
+        summary="اعتبارسنجی و مصرف توکن ۵رقمی",
     )
     def post(self, request):
         serializer = ValidateGymTokenSerializer(data=request.data)
@@ -126,7 +161,7 @@ class ValidateGymTokenView(views.APIView):
         )
         if token is None:
             return Response(
-                {"message": "توکن یافت نشد.", "valid": False},
+                {"message": "توکن یافت نشد.", "valid": False, "code": "not_found"},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -137,6 +172,7 @@ class ValidateGymTokenView(views.APIView):
                     {
                         "message": "این توکن مخصوص باشگاه دیگری است.",
                         "valid": False,
+                        "code": "wrong_gym",
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
@@ -146,6 +182,7 @@ class ValidateGymTokenView(views.APIView):
                     {
                         "message": "برای بلیت سراسری، gym_id محل اسکن الزامی است.",
                         "valid": False,
+                        "code": "gym_id_required",
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
@@ -156,13 +193,18 @@ class ValidateGymTokenView(views.APIView):
                     {
                         "message": "این باشگاه در پلن‌های اشتراک کاربر نیست.",
                         "valid": False,
+                        "code": "gym_not_in_plan",
                     },
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
         if not has_gym_access(request.user, target_gym_id):
             return Response(
-                {"message": "شما به این باشگاه دسترسی ندارید.", "valid": False},
+                {
+                    "message": "شما به این باشگاه دسترسی ندارید.",
+                    "valid": False,
+                    "code": "forbidden",
+                },
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -172,6 +214,7 @@ class ValidateGymTokenView(views.APIView):
                     "message": "توکن منقضی یا قبلاً استفاده‌شده است.",
                     "valid": False,
                     "status": token.status,
+                    "code": "invalid_token",
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
@@ -190,6 +233,7 @@ class ValidateGymTokenView(views.APIView):
                     "message": "توکن منقضی یا قبلاً استفاده‌شده است.",
                     "valid": False,
                     "status": token.status,
+                    "code": "invalid_token",
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
