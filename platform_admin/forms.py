@@ -5,6 +5,9 @@ from django.utils.text import slugify
 from gym.models import Gym, GymCoach, GymFacility, GymPeakWindow, Sport, SportCategory
 from subscriptions.models import Plan
 
+from .geo_utils import parse_lat_lng
+from .image_validators import IMAGE_HELP, validate_upload_image
+
 User = get_user_model()
 
 _CTRL = {"class": "form-control"}
@@ -31,7 +34,12 @@ class MultipleFileInput(forms.ClearableFileInput):
 
 class MultipleFileField(forms.FileField):
     def __init__(self, *args, **kwargs):
-        kwargs.setdefault("widget", MultipleFileInput(attrs={**_CTRL, "multiple": True}))
+        kwargs.setdefault(
+            "widget",
+            MultipleFileInput(
+                attrs={**_CTRL, "multiple": True, "accept": "image/png,image/webp"}
+            ),
+        )
         super().__init__(*args, **kwargs)
 
     def clean(self, data, initial=None):
@@ -39,11 +47,33 @@ class MultipleFileField(forms.FileField):
         if not data and initial:
             return initial
         if isinstance(data, (list, tuple)):
-            return [single(self, d, initial) for d in data]
-        return [single(self, data, initial)] if data else []
+            result = []
+            for d in data:
+                f = single(self, d, initial)
+                if f:
+                    validate_upload_image(f)
+                    result.append(f)
+            return result
+        f = single(self, data, initial) if data else None
+        if f:
+            validate_upload_image(f)
+        return [f] if f else []
 
 
 class GymForm(forms.ModelForm):
+    location_input = forms.CharField(
+        required=False,
+        label="موقعیت روی نقشه (لینک یا مختصات)",
+        help_text="لینک گوگل‌مپ یا نشان را paste کنید؛ یا بنویسید: 35.6892, 51.3890",
+        widget=forms.TextInput(
+            attrs={
+                **_CTRL,
+                "dir": "ltr",
+                "id": "id_location_input",
+                "placeholder": "https://maps.google.com/... یا https://neshan.org/...",
+            }
+        ),
+    )
     new_sports = forms.CharField(
         required=False,
         label="رشته‌های جدید (با کاما جدا کنید)",
@@ -59,7 +89,7 @@ class GymForm(forms.ModelForm):
     gallery_images = MultipleFileField(
         required=False,
         label="آلبوم تصاویر باشگاه",
-        help_text="می‌توانید چند عکس انتخاب کنید",
+        help_text=IMAGE_HELP + " — چند فایل مجاز",
     )
     peak_start = forms.TimeField(
         required=False,
@@ -102,8 +132,12 @@ class GymForm(forms.ModelForm):
                 attrs={**_CTRL, "dir": "ltr", "placeholder": "اختیاری"}
             ),
             "primary_contact": forms.Select(attrs=_SEL),
-            "latitude": forms.NumberInput(attrs={**_CTRL, "step": "any", "required": True}),
-            "longitude": forms.NumberInput(attrs={**_CTRL, "step": "any", "required": True}),
+            "latitude": forms.NumberInput(
+                attrs={**_CTRL, "step": "any", "id": "id_latitude", "readonly": False}
+            ),
+            "longitude": forms.NumberInput(
+                attrs={**_CTRL, "step": "any", "id": "id_longitude", "readonly": False}
+            ),
             "working_hours": forms.TextInput(
                 attrs={**_CTRL, "required": True, "placeholder": "مثلاً ۰۸:۰۰–۲۲:۰۰"}
             ),
@@ -118,7 +152,9 @@ class GymForm(forms.ModelForm):
             "website": forms.URLInput(attrs={**_CTRL, "dir": "ltr"}),
             "whatsapp": forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
             "rules": forms.Textarea(attrs={**_CTRL, "rows": 3}),
-            "cover_image": forms.ClearableFileInput(attrs=_CTRL),
+            "cover_image": forms.ClearableFileInput(
+                attrs={**_CTRL, "accept": "image/png,image/webp"}
+            ),
             "sports": forms.SelectMultiple(attrs={**_SEL, "size": 6}),
             "facilities": forms.SelectMultiple(attrs={**_SEL, "size": 6}),
         }
@@ -128,27 +164,29 @@ class GymForm(forms.ModelForm):
         is_create = self.instance.pk is None
 
         required_fields = [
-            "name", "address", "phone", "latitude", "longitude",
-            "working_hours", "gender",
+            "name", "address", "phone", "working_hours", "gender",
         ]
         for name in required_fields:
             self.fields[name].required = True
 
-        # رشته: یا از لیست یا new_sports
+        # lat/lng از location_input یا دستی
+        self.fields["latitude"].required = False
+        self.fields["longitude"].required = False
         self.fields["sports"].required = False
         self.fields["phone_secondary"].required = False
         self.fields["primary_contact"].required = True
         self.fields["cover_image"].required = is_create or not bool(
             getattr(self.instance, "cover_image", None)
         )
+        self.fields["cover_image"].help_text = IMAGE_HELP
 
         self.fields["name"].label = "نام باشگاه *"
         self.fields["address"].label = "آدرس *"
         self.fields["phone"].label = "شماره تماس ۱ *"
         self.fields["phone_secondary"].label = "شماره تماس ۲"
         self.fields["primary_contact"].label = "شماره پیش‌فرض برای تماس *"
-        self.fields["latitude"].label = "عرض جغرافیایی *"
-        self.fields["longitude"].label = "طول جغرافیایی *"
+        self.fields["latitude"].label = "عرض جغرافیایی (lat)"
+        self.fields["longitude"].label = "طول جغرافیایی (lng)"
         self.fields["working_hours"].label = "ساعات کاری *"
         self.fields["gender"].label = "جنسیت باشگاه *"
         self.fields["agreed_visit_price"].label = "قیمت توافقی هر ورود — peak ۱۰۰٪ (تومان)"
@@ -160,6 +198,11 @@ class GymForm(forms.ModelForm):
 
         self.fields["gender"].empty_label = None
         self.fields["primary_contact"].empty_label = None
+
+        if self.instance.pk and self.instance.latitude and self.instance.longitude:
+            self.fields["location_input"].initial = (
+                f"{self.instance.latitude}, {self.instance.longitude}"
+            )
 
     def clean_name(self):
         name = (self.cleaned_data.get("name") or "").strip()
@@ -188,32 +231,12 @@ class GymForm(forms.ModelForm):
             raise forms.ValidationError("ساعات کاری اجباری است.")
         return hours
 
-    def clean_latitude(self):
-        lat = self.cleaned_data.get("latitude")
-        if lat is None:
-            raise forms.ValidationError("عرض جغرافیایی اجباری است.")
-        if not (-90 <= float(lat) <= 90):
-            raise forms.ValidationError("عرض جغرافیایی باید بین -۹۰ و ۹۰ باشد.")
-        return lat
-
-    def clean_longitude(self):
-        lng = self.cleaned_data.get("longitude")
-        if lng is None:
-            raise forms.ValidationError("طول جغرافیایی اجباری است.")
-        if not (-180 <= float(lng) <= 180):
-            raise forms.ValidationError("طول جغرافیایی باید بین -۱۸۰ و ۱۸۰ باشد.")
-        return lng
-
-    def clean_gender(self):
-        gender = self.cleaned_data.get("gender")
-        if not gender:
-            raise forms.ValidationError("جنسیت باشگاه اجباری است.")
-        return gender
-
     def clean_cover_image(self):
         image = self.cleaned_data.get("cover_image")
         if self.fields["cover_image"].required and not image:
             raise forms.ValidationError("تصویر اصلی باشگاه اجباری است.")
+        if image:
+            validate_upload_image(image)
         return image
 
     def clean_off_peak_percent(self):
@@ -226,6 +249,33 @@ class GymForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+
+        loc = (cleaned.get("location_input") or "").strip()
+        lat = cleaned.get("latitude")
+        lng = cleaned.get("longitude")
+
+        if loc:
+            parsed = parse_lat_lng(loc)
+            if not parsed:
+                self.add_error(
+                    "location_input",
+                    "مختصات از لینک استخراج نشد. لینک کامل گوگل‌مپ/نشان یا «lat, lng» وارد کنید.",
+                )
+            else:
+                cleaned["latitude"], cleaned["longitude"] = parsed
+                lat, lng = parsed
+
+        if lat is None or lng is None:
+            self.add_error(
+                "location_input",
+                "موقعیت اجباری است: لینک نقشه را paste کنید یا lat و lng را پر کنید.",
+            )
+        else:
+            if not (-90 <= float(lat) <= 90):
+                self.add_error("latitude", "عرض جغرافیایی باید بین -۹۰ و ۹۰ باشد.")
+            if not (-180 <= float(lng) <= 180):
+                self.add_error("longitude", "طول جغرافیایی باید بین -۱۸۰ و ۱۸۰ باشد.")
+
         primary = cleaned.get("primary_contact") or Gym.PRIMARY_CONTACT_PHONE
         secondary = cleaned.get("phone_secondary") or ""
         if primary == Gym.PRIMARY_CONTACT_SECONDARY and not secondary:
@@ -284,30 +334,37 @@ class GymForm(forms.ModelForm):
         return created
 
     def save(self, commit=True):
-        gym = super().save(commit=commit)
-        if not commit:
-            return gym
+        gym = super().save(commit=False)
+        lat = self.cleaned_data.get("latitude")
+        lng = self.cleaned_data.get("longitude")
+        if lat is not None:
+            gym.latitude = lat
+        if lng is not None:
+            gym.longitude = lng
+        if commit:
+            gym.save()
+            self.save_m2m()
 
-        sports = list(self.cleaned_data.get("sports") or [])
-        sports.extend(self._create_inline_sports())
-        if sports:
-            gym.sports.set(sports)
+            sports = list(self.cleaned_data.get("sports") or [])
+            sports.extend(self._create_inline_sports())
+            if sports:
+                gym.sports.set(sports)
 
-        facilities = list(self.cleaned_data.get("facilities") or [])
-        facilities.extend(self._create_inline_facilities())
-        if facilities:
-            gym.facilities.set(facilities)
+            facilities = list(self.cleaned_data.get("facilities") or [])
+            facilities.extend(self._create_inline_facilities())
+            if facilities:
+                gym.facilities.set(facilities)
 
-        peak_start = self.cleaned_data.get("peak_start")
-        peak_end = self.cleaned_data.get("peak_end")
-        if peak_start and peak_end:
-            GymPeakWindow.objects.create(
-                gym=gym,
-                start_time=peak_start,
-                end_time=peak_end,
-                weekday=self.cleaned_data.get("peak_weekday"),
-                label="peak",
-            )
+            peak_start = self.cleaned_data.get("peak_start")
+            peak_end = self.cleaned_data.get("peak_end")
+            if peak_start and peak_end:
+                GymPeakWindow.objects.create(
+                    gym=gym,
+                    start_time=peak_start,
+                    end_time=peak_end,
+                    weekday=self.cleaned_data.get("peak_weekday"),
+                    label="peak",
+                )
         return gym
 
 
@@ -447,7 +504,19 @@ class CoachForm(forms.ModelForm):
             "full_name": forms.TextInput(attrs=_CTRL),
             "specialty": forms.TextInput(attrs=_CTRL),
             "bio": forms.Textarea(attrs={**_CTRL, "rows": 3}),
-            "image": forms.ClearableFileInput(attrs=_CTRL),
+            "image": forms.ClearableFileInput(
+                attrs={**_CTRL, "accept": "image/png,image/webp"}
+            ),
             "sports": forms.SelectMultiple(attrs={**_SEL, "size": 6}),
             "is_active": forms.CheckboxInput(attrs=_CHK),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["image"].help_text = IMAGE_HELP
+
+    def clean_image(self):
+        image = self.cleaned_data.get("image")
+        if image:
+            validate_upload_image(image)
+        return image
