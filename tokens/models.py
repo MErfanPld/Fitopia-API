@@ -132,7 +132,8 @@ class GymToken(models.Model):
         with transaction.atomic():
             try:
                 locked = (
-                    GymToken.objects.select_for_update()
+                    # of=("self",): PostgreSQL نمی‌پذیرد FOR UPDATE روی سمت nullable join (gym)
+                    GymToken.objects.select_for_update(of=("self",))
                     .select_related("subscription__user", "gym", "subscription")
                     .get(pk=self.pk)
                 )
@@ -201,7 +202,7 @@ class GymToken(models.Model):
                     ),
                     "phone": fitopia_user.phone_number or "",
                     "sport": None,
-                    "join_date": timezone.now().date(),
+                    "join_date": timezone.localdate(),
                     "source": "token",
                 },
             )

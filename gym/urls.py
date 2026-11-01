@@ -11,7 +11,7 @@ from .views import (
     GymSportsAccessView,
     SportCoachesView,
 )
-from .customer_extra_views import SportScheduleView, GymReviewCreateView
+from .customer_extra_views import SportScheduleView, GymReviewCreateView, GymReviewDetailView
 
 
 urlpatterns = [
@@ -36,6 +36,11 @@ urlpatterns = [
         "<int:gym_id>/sport/<int:sport_id>/schedule/",
         SportScheduleView.as_view(),
         name="sport-schedule",
+    ),
+    path(
+        "<int:gym_id>/reviews/<int:pk>/",
+        GymReviewDetailView.as_view(),
+        name="gym-review-detail",
     ),
     path(
         "<int:gym_id>/reviews/",

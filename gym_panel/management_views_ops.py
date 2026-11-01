@@ -1,3 +1,4 @@
+from core.pagination import OptionalPageNumberPagination
 from django.db import transaction
 from django.db.models import Sum, Q, Count
 from django.shortcuts import get_object_or_404
@@ -210,6 +211,7 @@ class CheckOutView(views.APIView):
 
 @extend_schema(tags=["gym-mgmt-attendance"])
 class AttendanceListView(generics.ListAPIView):
+    pagination_class = OptionalPageNumberPagination
     serializer_class = GymVisitSerializer
     permission_classes = [IsGymStaff]
 
@@ -221,7 +223,7 @@ class AttendanceListView(generics.ListAPIView):
         if self.request.query_params.get("open") == "1":
             qs = qs.filter(is_open=True)
         if self.request.query_params.get("today") == "1":
-            today = timezone.now().date()
+            today = timezone.localdate()
             qs = qs.filter(created_at__date=today)
         customer_id = self.request.query_params.get("customer_id")
         if customer_id:
@@ -239,7 +241,7 @@ class AttendanceStatsView(views.APIView):
     def get(self, request, gym_id):
         _gym_or_403(request.user, gym_id)
         _require_perm(request.user, gym_id, "attendance.view")
-        today = timezone.now().date()
+        today = timezone.localdate()
         month_start = today.replace(day=1)
         base = GymVisit.objects.filter(gym_id=gym_id)
         return Response({
@@ -252,6 +254,7 @@ class AttendanceStatsView(views.APIView):
 
 @extend_schema(tags=["gym-mgmt-finance"])
 class FinanceTransactionListCreateView(generics.ListCreateAPIView):
+    pagination_class = OptionalPageNumberPagination
     serializer_class = FinanceTransactionSerializer
     permission_classes = [IsGymStaff]
 
@@ -274,6 +277,7 @@ class FinanceTransactionListCreateView(generics.ListCreateAPIView):
 
 @extend_schema(tags=["gym-mgmt-finance"])
 class CustomerPaymentListCreateView(generics.ListCreateAPIView):
+    pagination_class = OptionalPageNumberPagination
     serializer_class = CustomerPaymentSerializer
     permission_classes = [IsGymStaff]
 
@@ -297,7 +301,7 @@ class CustomerPaymentListCreateView(generics.ListCreateAPIView):
                     type="income",
                     category="membership",
                     amount=payment.amount_paid,
-                    date=timezone.now().date(),
+                    date=timezone.localdate(),
                     description=payment.description or f"پرداخت مشتری {customer.full_name}",
                     payment_method=payment.payment_method,
                     reference_number=payment.reference_number,
@@ -349,7 +353,7 @@ class FinanceReportView(views.APIView):
     def get(self, request, gym_id):
         _gym_or_403(request.user, gym_id)
         _require_perm(request.user, gym_id, "finance.report")
-        today = timezone.now().date()
+        today = timezone.localdate()
         month_start = today.replace(day=1)
         base = FinanceTransaction.objects.filter(
             gym_id=gym_id, status="completed"

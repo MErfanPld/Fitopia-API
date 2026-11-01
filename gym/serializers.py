@@ -53,15 +53,19 @@ class GymBannerSerializer(serializers.ModelSerializer):
 
 
 class GymCoachSerializer(serializers.ModelSerializer):
+    """نمایش عمومی مربی؛ شناسهٔ حساب کاربری (user) عمداً حذف شده است."""
+
     class Meta:
         model = GymCoach
-        fields = "__all__"
+        exclude = ("user",)
 
 
 class GymReviewSerializer(serializers.ModelSerializer):
+    """نظر عمومی؛ شناسهٔ کاربر عمداً منتشر نمی‌شود."""
+
     class Meta:
         model = GymReview
-        fields = "__all__"
+        exclude = ("user",)
 
 
 class GymSerializer(serializers.ModelSerializer):
@@ -69,17 +73,14 @@ class GymSerializer(serializers.ModelSerializer):
     facilities = GymFacilitySerializer(many=True, read_only=True)
     contact_phone = serializers.ReadOnlyField()
     is_peak_now = serializers.SerializerMethodField()
-    settlement_price_now = serializers.SerializerMethodField()
 
     class Meta:
         model = Gym
-        fields = "__all__"
+        # شرایط تسویهٔ پلتفرم با باشگاه محرمانه است و در API عمومی نمی‌آید
+        exclude = ("agreed_visit_price", "off_peak_percent")
 
     def get_is_peak_now(self, obj):
         return obj.is_peak_now()
-
-    def get_settlement_price_now(self, obj):
-        return obj.settlement_price()
 
 
 class GymDetailSerializer(serializers.ModelSerializer):
@@ -110,8 +111,6 @@ class GymDetailSerializer(serializers.ModelSerializer):
 
     is_peak_now = serializers.SerializerMethodField()
 
-    settlement_price_now = serializers.SerializerMethodField()
-
     class Meta:
         model = Gym
 
@@ -137,11 +136,8 @@ class GymDetailSerializer(serializers.ModelSerializer):
             "popularity_score",
             "gender",
             "is_open",
-            "agreed_visit_price",
-            "off_peak_percent",
             "peak_windows",
             "is_peak_now",
-            "settlement_price_now",
             "average_rating",
             "google_map_url",
             "sports",
@@ -156,9 +152,6 @@ class GymDetailSerializer(serializers.ModelSerializer):
 
     def get_is_peak_now(self, obj):
         return obj.is_peak_now()
-
-    def get_settlement_price_now(self, obj):
-        return obj.settlement_price()
 
 
 class SportAccessSerializer(serializers.Serializer):
@@ -178,6 +171,8 @@ class CoachSerializer(serializers.ModelSerializer):
 
 
 class GymReviewCreateSerializer(serializers.ModelSerializer):
+    comment = serializers.CharField(max_length=1000, trim_whitespace=True)
+
     class Meta:
         model = GymReview
         fields = ("rating", "comment")

@@ -9,10 +9,20 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
-from rest_framework.exceptions import Throttled, ValidationError
+import logging
+
+from rest_framework.exceptions import APIException, Throttled, ValidationError
 
 from .models import PhoneOTP
-from .sms import send_sms
+from .sms import SMSNotConfigured, send_sms
+
+logger = logging.getLogger(__name__)
+
+
+class ServiceUnavailable(APIException):
+    status_code = 503
+    default_detail = "سرویس موقتاً در دسترس نیست."
+    default_code = "service_unavailable"
 
 OTP_LENGTH = 5
 INVALID_MSG = "کد نامعتبر یا منقضی شده است."
@@ -55,10 +65,17 @@ def _hash(phone, purpose, code):
     return hmac.new(settings.SECRET_KEY.encode(), msg, hashlib.sha256).hexdigest()
 
 
+def _dev_fixed_code():
+    """کد ثابت فقط در DEBUG/تست؛ در production همیشه خالی."""
+    if not getattr(settings, "OTP_DEV_CODE_ALLOWED", False):
+        return ""
+    return str(getattr(settings, "OTP_DEV_FIXED_CODE", "") or "")
+
+
 def _new_code():
-    fixed = getattr(settings, "OTP_FIXED_CODE", "")
+    fixed = _dev_fixed_code()
     if fixed:
-        return str(fixed)
+        return fixed
     return "".join(secrets.choice("0123456789") for _ in range(OTP_LENGTH))
 
 
@@ -80,8 +97,16 @@ def issue_otp(phone, purpose):
             code_hash=_hash(phone, purpose, code),
             expires_at=now + timedelta(seconds=_ttl()),
         )
-    if not getattr(settings, "OTP_FIXED_CODE", ""):
-        send_sms(phone, f"کد تایید فیتوپیا: {code}")
+    if not _dev_fixed_code():
+        try:
+            send_sms(phone, f"کد تایید فیتوپیا: {code}")
+        except SMSNotConfigured:
+            PhoneOTP.objects.filter(phone_number=phone, purpose=purpose, consumed_at__isnull=True).update(consumed_at=timezone.now())
+            raise ServiceUnavailable("سرویس پیامک پیکربندی نشده است.")
+        except Exception:
+            logger.exception("SMS delivery failed")
+            PhoneOTP.objects.filter(phone_number=phone, purpose=purpose, consumed_at__isnull=True).update(consumed_at=timezone.now())
+            raise ServiceUnavailable("ارسال پیامک ناموفق بود؛ بعداً تلاش کنید.")
 
 
 def verify_otp(phone, purpose, code):

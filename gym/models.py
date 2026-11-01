@@ -289,6 +289,11 @@ class GymCoach(models.Model):
 
 class GymReview(models.Model):
     gym = models.ForeignKey(Gym, on_delete=models.CASCADE, related_name="reviews", verbose_name="باشگاه")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="gym_reviews", verbose_name="کاربر",
+        help_text="خالی = نظر قدیمی ناشناس (پیش از افزودن ارتباط کاربر)",
+    )
     name = models.CharField(max_length=100, verbose_name="نام کاربر")
     rating = models.PositiveSmallIntegerField(default=5, verbose_name="امتیاز")
     comment = models.TextField(verbose_name="نظر")
@@ -296,6 +301,13 @@ class GymReview(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["gym", "user"],
+                condition=models.Q(user__isnull=False),
+                name="unique_review_per_user_per_gym",
+            ),
+        ]
         verbose_name = "نظر کاربران"
         verbose_name_plural = "نظرات کاربران"
 

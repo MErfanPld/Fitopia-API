@@ -1,16 +1,30 @@
 from django.conf import settings
-from django.core.checks import Warning, register
+from django.core.checks import Error, Warning, register
 
 
 @register()
-def otp_fixed_code_check(app_configs, **kwargs):
-    if getattr(settings, "OTP_FIXED_CODE", "") and not settings.DEBUG:
-        return [
+def otp_checks(app_configs, **kwargs):
+    out = []
+    if getattr(settings, "OTP_DEV_FIXED_CODE", "") and not getattr(settings, "OTP_DEV_CODE_ALLOWED", False):
+        out.append(Error("OTP_DEV_FIXED_CODE must not be used outside DEBUG/tests.", id="accounts.E001"))
+    if (
+        not settings.DEBUG
+        and not getattr(settings, "TESTING", False)
+        and getattr(settings, "SMS_BACKEND", "") == "accounts.sms.console_backend"
+    ):
+        out.append(
             Warning(
-                "OTP_FIXED_CODE is set: every phone number can log in / reset "
-                "its password with the fixed SMS code.",
-                hint="Set OTP_FIXED_CODE='' and configure SMS_BACKEND before real use.",
-                id="accounts.W001",
+                "No real SMS backend configured: OTP registration/login/password "
+                "recovery will return 503 until SMS_BACKEND points to a real sender.",
+                id="accounts.W002",
             )
-        ]
-    return []
+        )
+    if settings.DEBUG and getattr(settings, "DEBUG_FROM_DEFAULT", False) and not getattr(settings, "TESTING", False):
+        out.append(
+            Warning(
+                "DJANGO_DEBUG is not set, so DEBUG defaults to true (insecure). "
+                "Set DJANGO_DEBUG=false and DJANGO_SECRET_KEY in production.",
+                id="accounts.W003",
+            )
+        )
+    return out

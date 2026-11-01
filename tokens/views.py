@@ -1,3 +1,4 @@
+from core.pagination import OptionalPageNumberPagination
 from django.db import transaction
 from django.utils import timezone
 
@@ -272,6 +273,7 @@ class ValidateGymTokenView(views.APIView):
 
 
 class MyGymTokensView(generics.ListAPIView):
+    pagination_class = OptionalPageNumberPagination
     serializer_class = GymTokenSerializer
     permission_classes = [IsAuthenticated]
 

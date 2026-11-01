@@ -249,11 +249,11 @@ class ProgressChartView(views.APIView):
         for s in sessions.prefetch_related("sets"):
             vol = sum(float(st.weight_kg or 0) * (st.reps or 0) for st in s.sets.all())
             volume_by_day.append({
-                "date": s.performed_at.date().isoformat(),
+                "date": timezone.localtime(s.performed_at).date().isoformat(),
                 "volume": round(vol, 2),
                 "session_id": s.id,
             })
-        prs = PersonalRecord.objects.filter(coach=coach, achieved_at__gte=since.date())
+        prs = PersonalRecord.objects.filter(coach=coach, achieved_at__gte=timezone.localtime(since).date())
         if student_id:
             prs = prs.filter(student_id=student_id)
         pr_series = [

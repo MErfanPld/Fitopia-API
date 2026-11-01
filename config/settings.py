@@ -2,11 +2,13 @@
 Django settings for Fitopia API — production Docker ready.
 """
 import os
+import sys
 from pathlib import Path
 from datetime import timedelta
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+DEBUG_FROM_DEFAULT = "DJANGO_DEBUG" not in os.environ
 DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() in ("1", "true", "yes")
 
 _secret = os.environ.get("DJANGO_SECRET_KEY", "").strip()
@@ -143,13 +145,27 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 _sqlite_name = os.environ.get("SQLITE_PATH") or str(BASE_DIR / "db.sqlite3")
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": _sqlite_name,
-        "OPTIONS": {"timeout": 30},
+if os.environ.get("DJANGO_DB_ENGINE", "sqlite").lower() in ("postgres", "postgresql"):
+    # اختیاری (برای تست/آینده): فقط وقتی صراحتاً با env فعال شود. پیش‌فرض SQLite است.
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("DB_NAME", "fitopia"),
+            "USER": os.environ.get("DB_USER", "fitopia"),
+            "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+            "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+            "PORT": os.environ.get("DB_PORT", "5432"),
+            "CONN_MAX_AGE": 60,
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": _sqlite_name,
+            "OPTIONS": {"timeout": 30},
+        }
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -180,6 +196,12 @@ if _HAS_WHITENOISE:
         },
     }
 
+# فایل‌های خصوصی با URL امضاشده تحویل می‌شوند (core/private_media.py).
+# با Nginx: PRIVATE_MEDIA_USE_ACCEL=true و location internal برای /protected-media/.
+PRIVATE_MEDIA_URL_TTL = int(os.environ.get("PRIVATE_MEDIA_URL_TTL", "3600"))
+PRIVATE_MEDIA_USE_ACCEL = os.environ.get("PRIVATE_MEDIA_USE_ACCEL", "false").lower() in ("1", "true", "yes")
+PRIVATE_MEDIA_ACCEL_PREFIX = os.environ.get("PRIVATE_MEDIA_ACCEL_PREFIX", "/protected-media/")
+
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -194,8 +216,10 @@ LOGIN_REDIRECT_URL = "/panel/"
 LOGOUT_REDIRECT_URL = "/panel/login/"
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(days=1),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    # قابل تنظیم با env (پیش‌فرض‌ها بدون تغییر). با وجود endpoint refresh می‌توان access را
+    # کوتاه کرد (مثلاً JWT_ACCESS_MINUTES=60) به‌شرط اینکه فرانت‌اند refresh را پیاده کرده باشد.
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("JWT_ACCESS_MINUTES", "1440"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.environ.get("JWT_REFRESH_DAYS", "7"))),
     "ROTATE_REFRESH_TOKENS": False,
     "BLACKLIST_AFTER_ROTATION": True,
 }
@@ -212,6 +236,9 @@ REST_FRAMEWORK = {
         "auth_login": os.environ.get("THROTTLE_AUTH_LOGIN", "10/min"),
         "auth_register": os.environ.get("THROTTLE_AUTH_REGISTER", "20/hour"),
         "auth_password": os.environ.get("THROTTLE_AUTH_PASSWORD", "10/hour"),
+        "auth_refresh": os.environ.get("THROTTLE_AUTH_REFRESH", "120/hour"),
+        "review_create": os.environ.get("THROTTLE_REVIEW_CREATE", "20/day"),
+        "payment_callback": os.environ.get("THROTTLE_PAYMENT_CALLBACK", "60/min"),
         "otp_send": os.environ.get("THROTTLE_OTP_SEND", "20/hour"),
         "token_scan": os.environ.get("THROTTLE_TOKEN_SCAN", "120/min"),
     },
@@ -225,14 +252,26 @@ SPECTACULAR_SETTINGS = {
 }
 
 # ── کد پیامکی (OTP) ──────────────────────────────────────
-# هشدار: تا اتصال به سرویس پیامک، کد ثابت ۵رقمی است (OTP_FIXED_CODE).
-# با کد ثابت هر کس شماره را بداند می‌تواند وارد شود/رمز را ریست کند؛
-# در production واقعی حتماً OTP_FIXED_CODE="" و SMS_BACKEND واقعی ست شود.
-OTP_FIXED_CODE = os.environ.get("OTP_FIXED_CODE", "11111").strip()
+# کد ثابت فقط برای توسعه/تست: با DEBUG=true یا اجرای تست و فقط وقتی
+# OTP_DEV_FIXED_CODE صراحتاً در env ست شده باشد. در production (DEBUG=false)
+# وجود این متغیر باعث خطای راه‌اندازی می‌شود؛ هیچ پیش‌فرض ثابتی در کد نیست.
+TESTING = "test" in sys.argv[:2]
+OTP_DEV_CODE_ALLOWED = DEBUG or TESTING
+OTP_DEV_FIXED_CODE = os.environ.get("OTP_DEV_FIXED_CODE", "").strip() or ("11111" if TESTING else "")
+if OTP_DEV_FIXED_CODE and not OTP_DEV_CODE_ALLOWED:
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured(
+        "OTP_DEV_FIXED_CODE must not be set when DJANGO_DEBUG is false."
+    )
 OTP_TTL_SECONDS = int(os.environ.get("OTP_TTL_SECONDS", "120"))
 OTP_RESEND_SECONDS = int(os.environ.get("OTP_RESEND_SECONDS", "60"))
 OTP_MAX_ATTEMPTS = int(os.environ.get("OTP_MAX_ATTEMPTS", "5"))
 SMS_BACKEND = os.environ.get("SMS_BACKEND", "accounts.sms.console_backend")
+
+# درگاه پرداخت: خالی = غیرفعال (خرید پولی ⇒ 503). فقط نام providerِ ثبت‌شده در
+# subscriptions/payments.py::PROVIDERS. هیچ درگاهی پیش‌فرض پیاده‌سازی نشده است.
+PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "").strip()
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 REDIS_OPTIONAL = os.environ.get("REDIS_OPTIONAL", "true").lower() in (

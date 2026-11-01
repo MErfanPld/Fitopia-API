@@ -1,7 +1,9 @@
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import Gym, Sport, GymReview
@@ -10,6 +12,7 @@ from .serializers import GymReviewCreateSerializer, GymReviewSerializer
 
 class SportScheduleView(APIView):
     """برنامه زمانی یک رشته در باشگاه (روز / ساعت / جنسیت)."""
+    authentication_classes = []
 
     permission_classes = [AllowAny]
 
@@ -70,9 +73,14 @@ class SportScheduleView(APIView):
 
 
 class GymReviewCreateView(APIView):
-    """ثبت نظر برای باشگاه."""
+    """
+    ثبت نظر برای باشگاه: هر کاربر برای هر باشگاه فقط یک نظر (۴۰۹ در تکرار).
+    (قانون «باید ورود/اشتراک داشته باشد» در کد وجود ندارد؛ تصمیم صاحب محصول.)
+    """
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "review_create"
 
     def post(self, request, gym_id):
         gym = get_object_or_404(Gym, pk=gym_id)
@@ -80,18 +88,44 @@ class GymReviewCreateView(APIView):
         serializer.is_valid(raise_exception=True)
 
         user = request.user
-        name = (
-            getattr(user, "full_name", None)
-            or getattr(user, "username", None)
-            or "کاربر"
-        )
-        review = GymReview.objects.create(
-            gym=gym,
-            name=str(name)[:100],
-            rating=serializer.validated_data["rating"],
-            comment=serializer.validated_data["comment"],
-        )
-        return Response(
-            GymReviewSerializer(review).data,
-            status=status.HTTP_201_CREATED,
-        )
+        existing = GymReview.objects.filter(gym=gym, user=user).first()
+        if existing:
+            return Response(
+                {"detail": "قبلاً برای این باشگاه نظر ثبت کرده‌اید.", "code": "review_exists",
+                 "review_id": existing.pk},
+                status=status.HTTP_409_CONFLICT,
+            )
+        name = user.full_name or user.username or "کاربر"
+        try:
+            with transaction.atomic():
+                review = GymReview.objects.create(
+                    gym=gym, user=user, name=str(name)[:100],
+                    rating=serializer.validated_data["rating"],
+                    comment=serializer.validated_data["comment"],
+                )
+        except IntegrityError:  # درخواست هم‌زمان دوم
+            return Response(
+                {"detail": "قبلاً برای این باشگاه نظر ثبت کرده‌اید.", "code": "review_exists"},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(GymReviewSerializer(review).data, status=status.HTTP_201_CREATED)
+
+
+class GymReviewDetailView(APIView):
+    """ویرایش/حذف نظر خود کاربر. نظر دیگران (و نظرهای قدیمی ناشناس) ⇒ ۴۰۴."""
+
+    permission_classes = [IsAuthenticated]
+
+    def _get(self, request, gym_id, pk):
+        return get_object_or_404(GymReview, pk=pk, gym_id=gym_id, user=request.user)
+
+    def patch(self, request, gym_id, pk):
+        review = self._get(request, gym_id, pk)
+        ser = GymReviewCreateSerializer(review, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        return Response(GymReviewSerializer(review).data)
+
+    def delete(self, request, gym_id, pk):
+        self._get(request, gym_id, pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

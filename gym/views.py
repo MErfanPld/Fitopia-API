@@ -1,3 +1,4 @@
+from core.pagination import OptionalPageNumberPagination
 from math import radians, sin, cos, sqrt, atan2, isfinite
 
 from django.shortcuts import get_object_or_404
@@ -22,6 +23,7 @@ from .serializers import (
     CoachSerializer,
 )
 
+from accounts.authentication import OptionalJWTAuthentication
 from subscriptions.models import UserSubscription
 
 
@@ -30,6 +32,7 @@ from subscriptions.models import UserSubscription
 # =========================================================
 
 class SportCategoryListView(generics.ListAPIView):
+    authentication_classes = []
     queryset = SportCategory.objects.all()
     serializer_class = SportCategorySerializer
 
@@ -39,6 +42,7 @@ class SportCategoryListView(generics.ListAPIView):
 # =========================================================
 
 class SportListView(generics.ListAPIView):
+    authentication_classes = []
     queryset = Sport.objects.all()
     serializer_class = SportSerializer
 
@@ -48,10 +52,12 @@ class SportListView(generics.ListAPIView):
 # =========================================================
 
 class GymListView(generics.ListAPIView):
+    pagination_class = OptionalPageNumberPagination
+    authentication_classes = [OptionalJWTAuthentication]
     serializer_class = GymSerializer
 
     def get_queryset(self):
-        qs = Gym.objects.all()
+        qs = Gym.objects.all().order_by("id")
         access = self.request.query_params.get("access")
         if access == "mine":
             user = self.request.user
@@ -70,7 +76,7 @@ class GymListView(generics.ListAPIView):
             )
             if not sub or not sub.plan_id:
                 return Gym.objects.none()
-            return sub.plan.gyms.all()
+            return sub.plan.gyms.all().order_by("id")
         gender = self.request.query_params.get("gender")
         if gender in ("women", "men", "both"):
             qs = qs.filter(gender=gender)
@@ -86,6 +92,8 @@ class GymListView(generics.ListAPIView):
 # =========================================================
 
 class GymPriceListView(generics.ListAPIView):
+    pagination_class = OptionalPageNumberPagination
+    authentication_classes = []
     queryset = GymPrice.objects.all()
     serializer_class = GymPriceSerializer
 
@@ -95,6 +103,7 @@ class GymPriceListView(generics.ListAPIView):
 # =========================================================
 
 class TopPopularGymsAPIView(APIView):
+    authentication_classes = []
 
     def get(self, request):
 
@@ -350,6 +359,7 @@ class NearbyGymsAPIView(APIView):
 class GymDetailAPIView(
     generics.RetrieveAPIView
 ):
+    authentication_classes = []
 
     queryset = (
         Gym.objects
@@ -384,6 +394,7 @@ class GymSportsAccessView(APIView):
     اگر کاربر اشتراک فعال داشته باشد:
     has_access = true / false
     """
+    authentication_classes = [OptionalJWTAuthentication]
 
     permission_classes = [
         AllowAny

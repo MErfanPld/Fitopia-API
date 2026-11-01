@@ -240,3 +240,18 @@ pip-audit -r req.txt
 - **تغییر رمز کاربر** از صفحهٔ کاربر (اعتبارسنجی رمز، بستن همهٔ نشست‌ها؛ غیرسوپریوزر نمی‌تواند رمز سوپریوزر را عوض کند).
 - **اسلایدر صفحه اصلی** `/panel/sliders/` (CRUD، تصویر PNG/WebP ≤۶۰۰KB) و **نظرات کاربران** `/panel/reviews/` (جستجو، حذف).
 - تست: `platform_admin/test_owner.py`.
+
+## ۹. قرارداد نشست/توکن (به‌روزشده)
+- `POST /api/accounts/token/refresh/` {refresh} → `{access}`؛ refreshِ منقضی/blacklist/کاربر غیرفعال ⇒ ۴۰۱. (rotation خاموش است؛ سیاست قبلی حفظ شد.) access تمدیدشده عمر پیش‌فرض (۱ روز) دارد، حتی اگر ورود با `remember_me` بوده باشد.
+- `logout/` فقط refreshِ متعلق به همان کاربر را باطل می‌کند.
+- endpointهای عمومی (ورود/ثبت‌نام/OTP، کاتالوگ باشگاه، اسلایدر) هدر `Authorization` کهنه یا نامعتبر را **نادیده** می‌گیرند؛ `gym/` و `gym/<id>/sports-access/` با توکن معتبر شخصی‌سازی می‌شوند و با توکن نامعتبر مانند ناشناس رفتار می‌کنند. endpointهای محافظت‌شده همچنان ۴۰۱ می‌دهند.
+- پاسخ ۴۰۱ توکن: `{"code":"token_not_valid", ...}`؛ ۴۲۹ برای throttle.
+- API عمومی باشگاه دیگر `agreed_visit_price`، `off_peak_percent`، `settlement_price_now` و شناسهٔ حساب مربی (`coaches[].user`) را برنمی‌گرداند.
+- دستور جدید: `python manage.py expire_subscriptions` (cron روزانه) برای منقضی‌کردن اشتراک‌های گذشته و ساخت تخفیف.
+
+## ۱۰. تغییرات قرارداد (سخت‌سازی دور سوم) — جزئیات در `docs/HARDENING_AND_DEPLOYMENT.md`
+- `POST subscriptions/purchase/`: پلن پولی بدون درگاه ⇒ ۵۰۳ (`payment_unavailable`)؛ با درگاه ⇒ ۲۰۲ + `redirect_url`؛ پلن رایگان فوری ۲۰۱ و فقط یک‌بار (۴۰۹). جدید: `GET subscriptions/payments/<id>/` و `GET|POST subscriptions/payments/callback/<provider>/`.
+- `POST gym/<id>/reviews/`: تکرار ⇒ ۴۰۹؛ جدید: `PATCH|DELETE gym/<id>/reviews/<pk>/` (فقط مالک).
+- فیلدهای تصویر خصوصی (`avatar`, `photo`, `image` شاگرد/پیشرفت/پست مربی/مشتری) اکنون URL امضاشدهٔ زمان‌دار `…/api/media/private/…?s=…` هستند (به‌جای `/media/…`)؛ فرانت باید آن را مستقیم در `<img src>` بگذارد و هنگام انقضا (۱ ساعت) دوباره از API بگیرد.
+- صفحه‌بندی opt-in با `?page=`/`page_size` روی لیست‌های پرحجم.
+- OTP: کد ثابت در production وجود ندارد؛ بدون `SMS_BACKEND` واقعی ⇒ ۵۰۳.

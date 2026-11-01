@@ -1,3 +1,4 @@
+from core.pagination import OptionalPageNumberPagination
 from django.db import transaction
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
@@ -12,7 +13,11 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 
 from gym.models import Gym
 
-from .models import Plan, UserSubscription, UserDiscountProfile
+from django.contrib.auth import get_user_model
+from rest_framework.throttling import ScopedRateThrottle
+
+from .models import Plan, UserSubscription, UserDiscountProfile, PaymentTransaction
+from .payments import PaymentUnavailable, get_provider, reserve_discount, verify_and_activate
 from .serializers import (
     PlanSerializer,
     PlanDetailSerializer,
@@ -28,6 +33,9 @@ from .services import (
     merge_purchase_into_active,
     union_gym_ids,
 )
+
+
+User = get_user_model()
 
 
 class PlanListView(generics.ListAPIView):
@@ -47,6 +55,15 @@ class PlanDetailView(generics.RetrieveAPIView):
 
 
 class PurchaseSubscriptionView(views.APIView):
+    """
+    خرید اشتراک — همهٔ تصمیم‌های مالی سمت سرور است:
+    - قیمت از Plan.price؛ فیلدهای price/status/paid_amount کلاینت نادیده گرفته می‌شود.
+    - مبلغ نهایی ۰ (پلن رایگان یا پوشش کامل با تخفیف کسب‌شده) ⇒ فعال‌سازی فوری.
+    - مبلغ نهایی > ۰ ⇒ فقط با درگاه پیکربندی‌شده و پس از تایید سرور-به-سرور در
+      callback فعال می‌شود؛ بدون درگاه ⇒ 503 و هیچ اشتراکی ساخته نمی‌شود.
+    - هدر اختیاری Idempotency-Key (≤۶۴ نویسه) تکرار درخواست را بی‌اثر می‌کند.
+    """
+
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
@@ -54,77 +71,151 @@ class PurchaseSubscriptionView(views.APIView):
             name="PurchaseRequest",
             fields={
                 "plan_id": drf_serializers.IntegerField(help_text="آیدی پلن"),
-                "use_discount": drf_serializers.BooleanField(
-                    default=False, help_text="استفاده از تخفیف"
-                ),
+                "use_discount": drf_serializers.BooleanField(default=False),
             },
         ),
-        responses={201: UserSubscriptionSerializer},
-        summary="خرید اشتراک (تلفیق با اشتراک فعال قبلی؛ قبلی cancel نمی‌شود)",
+        responses={201: UserSubscriptionSerializer, 202: None},
+        summary="خرید اشتراک (پلن رایگان فوری؛ پلن پولی فقط با درگاه تاییدشده)",
     )
     def post(self, request):
-        serializer = PurchaseSubscriptionSerializer(
-            data=request.data,
-            context={"request": request},
-        )
+        serializer = PurchaseSubscriptionSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-
-        plan = get_object_or_404(
-            Plan,
-            id=serializer.validated_data["plan_id"],
-            is_active=True,
-        )
         use_discount = serializer.validated_data.get("use_discount", False)
+        key = (request.headers.get("Idempotency-Key") or "").strip() or None
+        if key and len(key) > 64:
+            return Response({"detail": "Idempotency-Key حداکثر ۶۴ نویسه است."}, status=400)
 
         with transaction.atomic():
-            # دیگر اشتراک فعال قبلی cancel نمی‌شود — با هم stack می‌شوند
-            discount_amount = 0
-            discount_profile = None
-            if use_discount:
-                try:
-                    discount_profile = (
-                        UserDiscountProfile.objects.select_for_update()
-                        .get(user=request.user)
-                    )
-                    if (
-                        discount_profile.discount_amount > 0
-                        and not discount_profile.is_used
-                    ):
-                        discount_amount = min(
-                            discount_profile.discount_amount, plan.price
-                        )
-                except UserDiscountProfile.DoesNotExist:
-                    discount_profile = None
-
-            final_price = plan.price - discount_amount
-
-            subscription, stacked_from = merge_purchase_into_active(
-                user=request.user,
-                plan=plan,
-                paid_amount=final_price,
-                discount_applied=discount_amount,
+            # قفل کاربر: درخواست‌های هم‌زمان یک کاربر پشت‌سرهم اجرا می‌شوند
+            User.objects.select_for_update().get(pk=request.user.pk)
+            plan = get_object_or_404(
+                Plan.objects.select_for_update(),
+                id=serializer.validated_data["plan_id"], is_active=True,
             )
 
-            if discount_amount > 0 and discount_profile is not None:
-                discount_profile.use_discount()
+            if key:
+                prior = PaymentTransaction.objects.filter(user=request.user, idempotency_key=key).first()
+                if prior:
+                    return self._existing(prior, plan)
 
-        aggregated = aggregate_subscription_payload(request.user)
+            if plan.price == 0 and UserSubscription.objects.filter(user=request.user, plan=plan).exists():
+                return Response(
+                    {"detail": "این پلن رایگان قبلاً برای شما فعال شده است.", "code": "free_plan_already_used"},
+                    status=status.HTTP_409_CONFLICT,
+                )
 
-        return Response(
-            {
-                "message": (
-                    "اشتراک خریداری شد و با اشتراک‌های فعال قبلی تلفیق شد."
-                    if stacked_from
-                    else "اشتراک با موفقیت خریداری شد."
-                ),
-                "subscription": UserSubscriptionSerializer(subscription).data,
-                "aggregated": aggregated,
-                "stacked_with": stacked_from,
-                "discount_applied": discount_amount,
-                "final_price": final_price,
-            },
-            status=status.HTTP_201_CREATED,
-        )
+            # تلاش پرداخت در جریانِ همین پلن → تکراری نساز
+            pending = PaymentTransaction.objects.filter(
+                user=request.user, plan=plan, status=PaymentTransaction.STATUS_PENDING,
+                created_at__gte=timezone.now() - timezone.timedelta(minutes=15),
+            ).first()
+            if pending and not key:
+                return self._existing(pending, plan)
+
+            discount = reserve_discount(request.user, plan) if use_discount else 0
+            final_price = plan.price - discount
+
+            if final_price == 0:
+                subscription, stacked_from = merge_purchase_into_active(
+                    user=request.user, plan=plan, paid_amount=plan.price - discount,
+                    discount_applied=discount,
+                )
+                if key:
+                    PaymentTransaction.objects.create(
+                        user=request.user, plan=plan, amount=0, discount_amount=discount,
+                        status=PaymentTransaction.STATUS_PAID, provider="none",
+                        idempotency_key=key, subscription=subscription,
+                        verified_at=timezone.now(),
+                    )
+                return Response(
+                    {
+                        "message": "اشتراک با موفقیت فعال شد.",
+                        "subscription": UserSubscriptionSerializer(subscription).data,
+                        "aggregated": aggregate_subscription_payload(request.user),
+                        "stacked_with": stacked_from,
+                        "discount_applied": discount,
+                        "final_price": 0,
+                    },
+                    status=status.HTTP_201_CREATED,
+                )
+
+            # پرداخت لازم است
+            try:
+                provider = get_provider()
+            except PaymentUnavailable:
+                transaction.set_rollback(True)  # تخفیف رزروشده برگردد
+                return Response(
+                    {"detail": "پرداخت آنلاین در حال حاضر فعال نیست؛ اشتراکی ثبت نشد.",
+                     "code": "payment_unavailable"},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+            txn = PaymentTransaction.objects.create(
+                user=request.user, plan=plan, amount=final_price, discount_amount=discount,
+                provider=provider.name, idempotency_key=key,
+            )
+            callback = request.build_absolute_uri(
+                f"/api/subscriptions/payments/callback/{provider.name}/"
+            )
+            init = provider.initiate(txn, callback)
+            txn.authority = init.authority
+            txn.save(update_fields=["authority"])
+            return Response(
+                {"payment_id": txn.pk, "status": txn.status, "amount": txn.amount,
+                 "redirect_url": init.redirect_url, "payment_required": True},
+                status=status.HTTP_202_ACCEPTED,
+            )
+
+    def _existing(self, txn, plan):
+        body = {"payment_id": txn.pk, "status": txn.status, "amount": txn.amount}
+        if txn.status == PaymentTransaction.STATUS_PAID and txn.subscription_id:
+            body["subscription"] = UserSubscriptionSerializer(txn.subscription).data
+            return Response(body, status=status.HTTP_200_OK)
+        return Response(body, status=status.HTTP_202_ACCEPTED if txn.status == "pending" else 200)
+
+
+class PaymentCallbackView(views.APIView):
+    """
+    بازگشت از درگاه. هیچ پارامتر وضعیتی از کلاینت/درگاه پذیرفته نمی‌شود؛ فقط
+    authority برای پیدا کردن تراکنش استفاده می‌شود و موفقیت فقط با
+    provider.verify (تماس سرور-به-سرور) و تطبیق مبلغ ثبت می‌شود.
+    """
+
+    authentication_classes = []
+    permission_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "payment_callback"
+
+    def get(self, request, provider_name):
+        return self._handle(request, provider_name)
+
+    def post(self, request, provider_name):
+        return self._handle(request, provider_name)
+
+    def _handle(self, request, provider_name):
+        try:
+            provider = get_provider()
+        except PaymentUnavailable:
+            return Response({"detail": "درگاه پرداخت فعال نیست."}, status=503)
+        if provider.name != provider_name:
+            return Response({"detail": "درگاه نامعتبر است."}, status=404)
+        authority = provider.extract_authority(request)
+        txn = PaymentTransaction.objects.filter(authority=authority, provider=provider.name).first() if authority else None
+        if not txn:
+            return Response({"detail": "تراکنش یافت نشد."}, status=404)
+        txn = verify_and_activate(txn.pk)
+        code = 200 if txn.status == PaymentTransaction.STATUS_PAID else 402
+        return Response({"payment_id": txn.pk, "status": txn.status}, status=code)
+
+
+class PaymentStatusView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        txn = get_object_or_404(PaymentTransaction, pk=pk, user=request.user)
+        return Response({
+            "payment_id": txn.pk, "status": txn.status, "amount": txn.amount,
+            "subscription_id": txn.subscription_id,
+        })
 
 
 class MySubscriptionView(views.APIView):
@@ -141,6 +232,7 @@ class MySubscriptionView(views.APIView):
 
 
 class MySubscriptionHistoryView(generics.ListAPIView):
+    pagination_class = OptionalPageNumberPagination
     serializer_class = UserSubscriptionSerializer
     permission_classes = [IsAuthenticated]
 

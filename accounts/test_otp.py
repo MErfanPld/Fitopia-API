@@ -74,7 +74,7 @@ class OTPFlowTests(TestCase):
         self.assertEqual(self._send("09120005555", "register").status_code, 200)
         self.assertEqual(self._send("09120005555", "register").status_code, 429)
 
-    @override_settings(OTP_FIXED_CODE="")
+    @override_settings(OTP_DEV_FIXED_CODE="")
     def test_random_code_mode_and_attempt_lockout(self):
         self._send("09120006666", "register")
         self.assertEqual(PhoneOTP.objects.filter(phone_number="09120006666").count(), 1)
@@ -211,3 +211,68 @@ class OTPFlowTests(TestCase):
         r = self.c.post("/api/accounts/login/", {
             "username": "09125550000", "password": "NewStrong#12345"}, format="json")
         self.assertEqual(r.status_code, 200)
+
+
+class OTPProductionSafetyTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.c = APIClient()
+
+    def test_fixed_code_ignored_when_dev_codes_not_allowed(self):
+        from unittest import mock
+        with override_settings(OTP_DEV_CODE_ALLOWED=False, OTP_DEV_FIXED_CODE="11111",
+                               SMS_BACKEND="accounts.sms.console_backend"):
+            r = self.c.post("/api/accounts/otp/send/", {"phone_number": "09150000001", "purpose": "register"}, format="json")
+            self.assertEqual(r.status_code, 503)  # پیامک واقعی نیست؛ تحویل ساختگی گزارش نمی‌شود
+            self.assertFalse(PhoneOTP.objects.filter(phone_number="09150000001", consumed_at__isnull=True).exists())
+            r = self.c.post("/api/accounts/register/", {
+                "phone_number": "09150000001", "otp_code": "11111", "gender": "male"}, format="json")
+            self.assertEqual(r.status_code, 400)
+            self.assertFalse(User.objects.filter(phone_number="09150000001").exists())
+
+    def test_real_sender_receives_random_code_that_verifies(self):
+        sent = {}
+        def fake_sender(phone, message):
+            sent["msg"] = message
+        import accounts.sms as sms
+        sms.test_sender = fake_sender
+        with override_settings(OTP_DEV_CODE_ALLOWED=False, OTP_DEV_FIXED_CODE="11111",
+                               SMS_BACKEND="accounts.sms.test_sender"):
+            try:
+                r = self.c.post("/api/accounts/otp/send/", {"phone_number": "09150000002", "purpose": "register"}, format="json")
+                self.assertEqual(r.status_code, 200)
+                self.assertNotIn("code", r.content.decode().lower().replace("code_length", ""))
+                code = "".join(ch for ch in sent["msg"] if ch.isdigit())
+                self.assertEqual(len(code), 5)
+                self.assertNotEqual(code, "11111")
+                r = self.c.post("/api/accounts/register/", {
+                    "phone_number": "09150000002", "otp_code": code, "gender": "male"}, format="json")
+                self.assertEqual(r.status_code, 201, r.data)
+            finally:
+                del sms.test_sender
+
+    def test_send_response_and_db_do_not_expose_code(self):
+        r = self.c.post("/api/accounts/otp/send/", {"phone_number": "09150000003", "purpose": "register"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("11111", r.content.decode())
+        otp = PhoneOTP.objects.get(phone_number="09150000003")
+        self.assertNotIn("11111", otp.code_hash)
+        self.assertEqual(len(otp.code_hash), 64)
+
+    def test_startup_fails_if_fixed_code_set_in_production(self):
+        import os, subprocess, sys
+        env = {**os.environ, "DJANGO_DEBUG": "false", "DJANGO_SECRET_KEY": "x" * 50, "OTP_DEV_FIXED_CODE": "11111"}
+        r = subprocess.run([sys.executable, "-c", "import django,os;os.environ['DJANGO_SETTINGS_MODULE']='config.settings';django.setup()"],
+                           env=env, capture_output=True, text=True, cwd=str(__import__("django.conf").conf.settings.BASE_DIR))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("OTP_DEV_FIXED_CODE", r.stderr)
+
+    def test_dev_fixed_code_requires_explicit_env_in_debug(self):
+        import os, subprocess, sys
+        env = {k: v for k, v in os.environ.items() if k != "OTP_DEV_FIXED_CODE"}
+        env.update({"DJANGO_DEBUG": "true"})
+        r = subprocess.run([sys.executable, "-c",
+            "import django,os;os.environ['DJANGO_SETTINGS_MODULE']='config.settings';django.setup();"
+            "from django.conf import settings;print(repr(settings.OTP_DEV_FIXED_CODE))"],
+            env=env, capture_output=True, text=True, cwd=str(__import__("django.conf").conf.settings.BASE_DIR))
+        self.assertEqual(r.stdout.strip(), "''")

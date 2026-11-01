@@ -45,10 +45,20 @@ class SubscriptionTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertGreaterEqual(len(response.data), 1)
 
-    def test_purchase_subscription(self):
+    def test_paid_purchase_disabled_without_gateway(self):
         response = self.client.post(
             "/api/subscriptions/purchase/",
             {"plan_id": self.plan.id, "use_discount": False},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertFalse(UserSubscription.objects.filter(user=self.user).exists())
+
+    def test_purchase_subscription(self):
+        free = Plan.objects.create(name="Free", price=0, duration_days=7, token_count=2)
+        response = self.client.post(
+            "/api/subscriptions/purchase/",
+            {"plan_id": free.id, "use_discount": False},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -60,6 +70,7 @@ class SubscriptionTests(TestCase):
         )
 
     def test_purchase_stacks_previous_active(self):
+        free2 = Plan.objects.create(name="Free5", price=0, duration_days=30, token_count=5)
         old = UserSubscription.objects.create(
             user=self.user,
             plan=self.plan,
@@ -69,7 +80,7 @@ class SubscriptionTests(TestCase):
         )
         response = self.client.post(
             "/api/subscriptions/purchase/",
-            {"plan_id": self.plan2.id},
+            {"plan_id": free2.id},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)

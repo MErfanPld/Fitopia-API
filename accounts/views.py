@@ -11,6 +11,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.throttling import ScopedRateThrottle
 
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 
@@ -75,6 +76,7 @@ def resolve_user_by_identifier(identifier):
 
 
 class RegisterView(generics.CreateAPIView):
+    authentication_classes = []
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
@@ -100,6 +102,7 @@ class RegisterView(generics.CreateAPIView):
 
 
 class LoginView(GenericAPIView):
+    authentication_classes = []
     serializer_class = LoginSerializer
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -147,6 +150,9 @@ class LogoutView(APIView):
             )
         try:
             token = RefreshToken(refresh_token)
+            # فقط صاحب توکن می‌تواند آن را باطل کند
+            if str(token.get(jwt_settings.USER_ID_CLAIM)) != str(request.user.pk):
+                raise TokenError("not owner")
             token.blacklist()
         except TokenError:
             return Response(
@@ -219,6 +225,7 @@ def _send_response():
 
 
 class _OTPSendBase(GenericAPIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "otp_send"
@@ -261,6 +268,7 @@ class PasswordForgotView(_OTPSendBase):
 
 
 class OTPLoginView(GenericAPIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_login"
@@ -288,6 +296,7 @@ class OTPLoginView(GenericAPIView):
 
 
 class PasswordResetView(GenericAPIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_password"
@@ -322,3 +331,11 @@ class PasswordResetView(GenericAPIView):
         return Response(
             {"detail": "رمز عبور با موفقیت تغییر کرد؛ با رمز جدید وارد شوید."}
         )
+
+
+class TokenRefreshThrottledView(TokenRefreshView):
+    """تمدید access با refresh (SimpleJWT) + محدودیت نرخ.
+    کاربر غیرفعال یا refreshِ blacklist/منقضی ⇒ 401."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_refresh"

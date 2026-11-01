@@ -3,6 +3,8 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import JsonResponse
+
+from core.private_media import PrivateMediaView
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularSwaggerView,
@@ -19,6 +21,7 @@ urlpatterns = [
     # پنل ادمین فارسی پلتفرم (is_staff / superuser)
     path("panel/", include("platform_admin.urls")),
     path("api/health/", health_check, name="health"),
+    path("api/media/private/<path:path>", PrivateMediaView.as_view(), name="private-media"),
     path("api/accounts/", include("accounts.urls")),
     path("api/gym/", include("gym.urls")),
     path("api/core/", include("core.urls")),

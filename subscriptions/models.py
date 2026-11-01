@@ -131,14 +131,25 @@ class UserSubscription(models.Model):
         super().save(*args, **kwargs)
 
     def expire(self):
-        """انقضای اشتراک و ذخیره توکن‌های باقیمانده"""
-        if self.status == "active":
-            self.leftover_tokens = self.tokens_remaining
-            self.status = "expired"
-            self.save(update_fields=["leftover_tokens", "status"])
-            # آپدیت تخفیف روی پروفایل کاربر
-            profile, _ = UserDiscountProfile.objects.get_or_create(user=self.user)
-            profile.add_leftover_tokens(self.leftover_tokens)
+        """
+        انقضای اشتراک + تبدیل توکن‌های باقیمانده به تخفیف.
+        ایدمپوتنت و هم‌زمان‌امن: وضعیت زیر قفل ردیف دوباره بررسی می‌شود، پس دوبار
+        اجرا (دستور cron + کلیک ادمین) تخفیف را دو برابر نمی‌کند.
+        """
+        from django.db import transaction
+
+        with transaction.atomic():
+            locked = type(self).objects.select_for_update().get(pk=self.pk)
+            if locked.status != "active":
+                self.status = locked.status
+                return False
+            locked.leftover_tokens = max(locked.tokens_remaining, 0)
+            locked.status = "expired"
+            locked.save(update_fields=["leftover_tokens", "status"])
+            profile, _ = UserDiscountProfile.objects.select_for_update().get_or_create(user_id=locked.user_id)
+            profile.add_leftover_tokens(locked.leftover_tokens)
+            self.leftover_tokens, self.status = locked.leftover_tokens, "expired"
+            return True
 
 
 class UserDiscountProfile(models.Model):
@@ -194,3 +205,50 @@ class UserDiscountProfile(models.Model):
         self.is_used = True
         self.save(update_fields=["discount_amount", "accumulated_leftover_tokens", "is_used", "updated_at"])
         return amount
+
+class PaymentTransaction(models.Model):
+    """
+    تراکنش پرداخت اشتراک. مبلغ همیشه سمت سرور از Plan.price محاسبه می‌شود و
+    وضعیت «paid» فقط پس از تایید سرور-به-سرور از درگاه (provider.verify) ثبت
+    می‌شود؛ هیچ وضعیتی از سمت کلاینت پذیرفته نمی‌شود.
+    """
+
+    STATUS_PENDING = "pending"
+    STATUS_PAID = "paid"
+    STATUS_FAILED = "failed"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "در انتظار"),
+        (STATUS_PAID, "پرداخت‌شده"),
+        (STATUS_FAILED, "ناموفق"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="payments"
+    )
+    plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="payments")
+    amount = models.PositiveIntegerField(verbose_name="مبلغ قابل پرداخت (تومان)")
+    discount_amount = models.PositiveIntegerField(default=0, verbose_name="تخفیف رزروشده")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
+    provider = models.CharField(max_length=30)
+    authority = models.CharField(max_length=128, null=True, blank=True, unique=True)
+    provider_ref = models.CharField(max_length=128, blank=True)
+    idempotency_key = models.CharField(max_length=64, null=True, blank=True)
+    subscription = models.OneToOneField(
+        UserSubscription, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="payment",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "idempotency_key"],
+                condition=models.Q(idempotency_key__isnull=False),
+                name="unique_payment_idempotency_per_user",
+            ),
+        ]
+
+    def __str__(self):
+        return f"#{self.pk} {self.user_id} {self.amount} {self.status}"

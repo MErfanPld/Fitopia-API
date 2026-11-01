@@ -1,4 +1,6 @@
 from rest_framework import serializers
+
+from core.private_media import PrivateImageField
 from django.utils import timezone
 from .models import (
     GymOffering, GymOfferingSchedule, Course, CourseEnrollment,
@@ -121,6 +123,7 @@ class CourseEnrollmentSerializer(serializers.ModelSerializer):
 
 class GymCustomerExpandedSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
     sessions_remaining_calc = serializers.SerializerMethodField()
+    photo = PrivateImageField(required=False, allow_null=True)
 
     class Meta:
         model = GymCustomer

@@ -1,4 +1,6 @@
 from rest_framework import serializers
+
+from core.private_media import PrivateImageField
 from .models import (
     Exercise, WorkoutSession, WorkoutSet, PersonalRecord,
     ProgressPhoto, FeedLike, FeedComment,
@@ -96,6 +98,7 @@ class PersonalRecordSerializer(serializers.ModelSerializer):
 
 
 class ProgressPhotoSerializer(serializers.ModelSerializer):
+    image = PrivateImageField()
     student_name = serializers.CharField(source="student.full_name", read_only=True)
 
     class Meta:

@@ -1,3 +1,4 @@
+from core.pagination import OptionalPageNumberPagination
 from django.db import transaction
 from django.db.models import Sum, Q, Count
 from django.shortcuts import get_object_or_404
@@ -183,6 +184,7 @@ class CourseEnrollView(views.APIView):
 
 @extend_schema(tags=["gym-mgmt-customers"])
 class CustomerExpandedListCreateView(generics.ListCreateAPIView):
+    pagination_class = OptionalPageNumberPagination
     serializer_class = GymCustomerExpandedSerializer
     permission_classes = [IsGymStaff]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
@@ -266,7 +268,7 @@ class SingleSessionListCreateView(generics.ListCreateAPIView):
                 type="income",
                 category="single_session",
                 amount=session.price,
-                date=timezone.now().date(),
+                date=timezone.localdate(),
                 description=f"جلسه تکی — {customer.full_name}",
                 customer=customer,
                 created_by=self.request.user,

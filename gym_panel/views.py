@@ -1,3 +1,4 @@
+from core.pagination import OptionalPageNumberPagination
 from rest_framework import generics, status, serializers as drf_serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -67,6 +68,7 @@ def _require_owner_or_employee_manage(user, gym_id):
 # =========================
 @extend_schema(tags=["gym-panel"])
 class GymPanelLoginView(GenericAPIView):
+    authentication_classes = []
     serializer_class = GymPanelLoginSerializer
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -363,6 +365,7 @@ from .serializers import GymCustomerSerializer
 
 @extend_schema(tags=["gym-panel"])
 class GymCustomerListCreateView(generics.ListCreateAPIView):
+    pagination_class = OptionalPageNumberPagination
     serializer_class = GymCustomerSerializer
     permission_classes = [IsGymStaff]
 

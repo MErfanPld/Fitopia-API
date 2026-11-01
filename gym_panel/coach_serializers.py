@@ -1,4 +1,6 @@
 from rest_framework import serializers
+
+from core.private_media import PrivateImageField
 from gym.models import GymCoach
 from .coach_models import (
     CoachStudent, CoachPost, TrainingProgram, TrainingExercise,
@@ -49,6 +51,8 @@ class CoachStudentLinkValidationMixin:
 
 
 class CoachStudentSerializer(CoachStudentLinkValidationMixin, serializers.ModelSerializer):
+    photo = PrivateImageField(required=False, allow_null=True)
+
     class Meta:
         model = CoachStudent
         fields = [
@@ -60,6 +64,8 @@ class CoachStudentSerializer(CoachStudentLinkValidationMixin, serializers.ModelS
 
 
 class CoachStudentCreateSerializer(CoachStudentLinkValidationMixin, serializers.ModelSerializer):
+    photo = PrivateImageField(required=False, allow_null=True)
+
     class Meta:
         model = CoachStudent
         fields = [
@@ -69,6 +75,7 @@ class CoachStudentCreateSerializer(CoachStudentLinkValidationMixin, serializers.
 
 
 class CoachPostSerializer(serializers.ModelSerializer):
+    image = PrivateImageField(read_only=True)
     student_name = serializers.CharField(source="student.full_name", read_only=True, default=None)
 
     class Meta:
@@ -78,6 +85,8 @@ class CoachPostSerializer(serializers.ModelSerializer):
 
 
 class CoachPostCreateSerializer(serializers.ModelSerializer):
+    image = PrivateImageField()
+
     class Meta:
         model = CoachPost
         fields = ["student", "image", "caption", "post_type", "is_public"]

@@ -7,6 +7,7 @@ from .serializers import HomeSliderSerializer
 
 
 class HomeSliderAPIView(APIView):
+    authentication_classes = []
 
     def get(self, request):
 

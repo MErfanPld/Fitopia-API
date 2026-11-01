@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 
 from users.models import User
 
+from core.private_media import PrivateImageField
 from .models import PhoneOTP
 from .otp import normalize_phone
 
@@ -120,7 +121,7 @@ class LogoutSerializer(serializers.Serializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
-    avatar = serializers.ImageField(read_only=True)
+    avatar = PrivateImageField(read_only=True)
 
     class Meta:
         model = User
