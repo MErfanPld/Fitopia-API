@@ -280,6 +280,17 @@
       <i class="bi bi-qr-code"></i> توکن‌های باشگاه
     </a>
 
+    <div class="nav-section">گزارش و محتوا</div>
+    <a href="{% url 'platform_admin:reports' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'reports' %}active{% endif %}">
+      <i class="bi bi-graph-up-arrow"></i> گزارش مالی و تسویه
+    </a>
+    <a href="{% url 'platform_admin:sliders_list' %}" class="nav-link-fp {% if 'slider' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-images"></i> اسلایدر صفحه اصلی
+    </a>
+    <a href="{% url 'platform_admin:reviews_list' %}" class="nav-link-fp {% if 'review' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-chat-square-text"></i> نظرات کاربران
+    </a>
+
     <div class="nav-section">پشتیبانی</div>
     <a href="{% url 'platform_admin:tickets_list' %}" class="nav-link-fp {% if 'ticket' in request.resolver_match.url_name %}active{% endif %}">
       <i class="bi bi-ticket-detailed"></i> تیکت‌ها

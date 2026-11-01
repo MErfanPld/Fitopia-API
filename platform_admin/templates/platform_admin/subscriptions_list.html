@@ -5,6 +5,7 @@
 <div class="topbar">
   <h2><i class="bi bi-credit-card"></i> اشتراک‌ها</h2>
   <div class="d-flex gap-2 flex-wrap align-items-center">
+    <a href="{% url 'platform_admin:subscription_grant' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> اشتراک دستی</a>
     <div class="btn-group btn-group-sm">
       <a class="btn {% if status == '' %}btn-fp{% else %}btn-outline-fp{% endif %}" href="?status=">همه</a>
       <a class="btn {% if status == 'active' %}btn-fp{% else %}btn-outline-fp{% endif %}" href="?status=active">فعال</a>
@@ -37,6 +38,10 @@
             <form method="post" action="{% url 'platform_admin:subscription_cancel' s.pk %}" onsubmit="return confirm('لغو این اشتراک؟');">
               {% csrf_token %}
               <button class="btn btn-sm btn-outline-danger" title="لغو"><i class="bi bi-x-circle"></i> لغو</button>
+            </form>
+            <form method="post" action="{% url 'platform_admin:subscription_expire' s.pk %}" class="mt-1" onsubmit="return confirm('منقضی شود و توکن‌های باقیمانده تخفیف شود؟');">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-fp" title="انقضا"><i class="bi bi-hourglass-bottom"></i> انقضا</button>
             </form>
             {% else %}—{% endif %}
           </td>

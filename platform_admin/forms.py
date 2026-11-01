@@ -692,3 +692,62 @@ class CoachForm(forms.ModelForm):
         if image:
             validate_upload_image(image)
         return image
+
+
+class HomeSliderForm(forms.ModelForm):
+    class Meta:
+        from core.models import HomeSlider as _HS
+        model = _HS
+        fields = ["title", "description", "image", "url", "button_text", "is_active", "order"]
+        widgets = {
+            "title": forms.TextInput(attrs=_CTRL),
+            "description": forms.Textarea(attrs={**_CTRL, "rows": 3}),
+            "url": forms.URLInput(attrs={**_CTRL, "dir": "ltr"}),
+            "button_text": forms.TextInput(attrs=_CTRL),
+            "is_active": forms.CheckboxInput(attrs=_CHK),
+            "order": forms.NumberInput(attrs=_CTRL),
+        }
+
+    def clean_image(self):
+        return validate_upload_image(self.cleaned_data.get("image"))
+
+
+class GrantSubscriptionForm(forms.Form):
+    user_identifier = forms.CharField(
+        label="موبایل یا نام کاربری", widget=forms.TextInput(attrs={**_CTRL, "dir": "ltr"})
+    )
+    plan = forms.ModelChoiceField(
+        label="پلن", queryset=Plan.objects.filter(is_active=True), widget=forms.Select(attrs=_SEL)
+    )
+    paid_amount = forms.IntegerField(
+        label="مبلغ پرداختی (تومان)", min_value=0, initial=0,
+        widget=forms.NumberInput(attrs=_CTRL),
+        help_text="برای اشتراک هدیه/دستی ۰ بگذارید.",
+    )
+
+    def clean_user_identifier(self):
+        ident = self.cleaned_data["user_identifier"].strip()
+        from django.db.models import Q
+        user = User.objects.filter(Q(phone_number=ident) | Q(username=ident)).first()
+        if not user:
+            raise forms.ValidationError("کاربری با این مشخصات پیدا نشد.")
+        if not user.is_active:
+            raise forms.ValidationError("حساب این کاربر غیرفعال است.")
+        self.user = user
+        return ident
+
+
+class SetPasswordForm(forms.Form):
+    new_password = forms.CharField(
+        label="رمز جدید", widget=forms.PasswordInput(attrs=_CTRL), min_length=8
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.target = user
+
+    def clean_new_password(self):
+        from django.contrib.auth.password_validation import validate_password
+        pw = self.cleaned_data["new_password"]
+        validate_password(pw, self.target)
+        return pw

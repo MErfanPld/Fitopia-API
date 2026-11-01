@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import views
 from . import crud_views
+from . import owner_views
 
 app_name = "platform_admin"
 
@@ -53,6 +54,19 @@ urlpatterns = [
     path("plans/<int:pk>/delete/", views.plan_delete, name="plan_delete"),
     path("subscriptions/", views.subscriptions_list, name="subscriptions_list"),
     path("subscriptions/<int:pk>/cancel/", views.subscription_cancel, name="subscription_cancel"),
+    path("subscriptions/grant/", owner_views.subscription_grant, name="subscription_grant"),
+    path("subscriptions/<int:pk>/expire/", owner_views.subscription_expire, name="subscription_expire"),
+    path("users/<int:pk>/set-password/", owner_views.user_set_password, name="user_set_password"),
+
+    path("sliders/", owner_views.sliders_list, name="sliders_list"),
+    path("sliders/new/", owner_views.slider_create, name="slider_create"),
+    path("sliders/<int:pk>/", owner_views.slider_edit, name="slider_edit"),
+    path("sliders/<int:pk>/delete/", owner_views.slider_delete, name="slider_delete"),
+
+    path("reviews/", owner_views.reviews_list, name="reviews_list"),
+    path("reviews/<int:pk>/delete/", owner_views.review_delete, name="review_delete"),
+
+    path("reports/", owner_views.reports, name="reports"),
     path("tickets/", views.tickets_list, name="tickets_list"),
     path("tickets/<int:pk>/", views.ticket_detail, name="ticket_detail"),
 ]

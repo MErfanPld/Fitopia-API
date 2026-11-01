@@ -27,6 +27,13 @@
     </div>
   </div>
   <div class="col-12 col-lg-6">
+    <div class="card-fp mb-3">
+      <div class="card-title-fp"><i class="bi bi-key"></i> تغییر رمز (پشتیبانی)</div>
+      <form method="post" action="{% url 'platform_admin:user_set_password' obj.pk %}" class="d-flex gap-2 flex-wrap">{% csrf_token %}
+        <input type="password" name="new_password" class="form-control" style="max-width:260px" placeholder="رمز جدید (حداقل ۸ کاراکتر)" autocomplete="new-password" required minlength="8">
+        <button class="btn btn-outline-fp" onclick="return confirm('رمز تغییر و نشست‌های کاربر بسته شود؟')">ثبت رمز</button>
+      </form>
+    </div>
     <div class="card-fp">
       <div class="card-title-fp"><i class="bi bi-receipt"></i> اشتراک‌ها</div>
       {% for s in subs %}
