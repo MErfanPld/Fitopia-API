@@ -5,11 +5,19 @@ from .views import (
     LogoutView,
     UserProfileAPIView,
     ChangePasswordView,
+    OTPSendView,
+    OTPLoginView,
+    PasswordForgotView,
+    PasswordResetView,
 )
 
 urlpatterns = [
     path("register/", RegisterView.as_view()),
     path("login/", LoginView.as_view()),
+    path("otp/send/", OTPSendView.as_view(), name="otp-send"),
+    path("login/otp/", OTPLoginView.as_view(), name="login-otp"),
+    path("password/forgot/", PasswordForgotView.as_view(), name="password-forgot"),
+    path("password/reset/", PasswordResetView.as_view(), name="password-reset"),
     path("logout/", LogoutView.as_view()),
     path("profile/", UserProfileAPIView.as_view(), name="user-profile"),
     path("change-password/", ChangePasswordView.as_view(), name="change-password"),

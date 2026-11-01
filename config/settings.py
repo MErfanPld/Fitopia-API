@@ -211,6 +211,7 @@ REST_FRAMEWORK = {
         "auth_login": os.environ.get("THROTTLE_AUTH_LOGIN", "10/min"),
         "auth_register": os.environ.get("THROTTLE_AUTH_REGISTER", "20/hour"),
         "auth_password": os.environ.get("THROTTLE_AUTH_PASSWORD", "10/hour"),
+        "otp_send": os.environ.get("THROTTLE_OTP_SEND", "20/hour"),
         "token_scan": os.environ.get("THROTTLE_TOKEN_SCAN", "120/min"),
     },
 }
@@ -221,6 +222,16 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# ── کد پیامکی (OTP) ──────────────────────────────────────
+# هشدار: تا اتصال به سرویس پیامک، کد ثابت ۵رقمی است (OTP_FIXED_CODE).
+# با کد ثابت هر کس شماره را بداند می‌تواند وارد شود/رمز را ریست کند؛
+# در production واقعی حتماً OTP_FIXED_CODE="" و SMS_BACKEND واقعی ست شود.
+OTP_FIXED_CODE = os.environ.get("OTP_FIXED_CODE", "11111").strip()
+OTP_TTL_SECONDS = int(os.environ.get("OTP_TTL_SECONDS", "120"))
+OTP_RESEND_SECONDS = int(os.environ.get("OTP_RESEND_SECONDS", "60"))
+OTP_MAX_ATTEMPTS = int(os.environ.get("OTP_MAX_ATTEMPTS", "5"))
+SMS_BACKEND = os.environ.get("SMS_BACKEND", "accounts.sms.console_backend")
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 REDIS_OPTIONAL = os.environ.get("REDIS_OPTIONAL", "true").lower() in (

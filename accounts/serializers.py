@@ -4,11 +4,20 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 
 from users.models import User
 
+from .models import PhoneOTP
+from .otp import normalize_phone
+
 MAX_AVATAR_BYTES = 2 * 1024 * 1024
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, min_length=8)
+    """ثبت‌نام با شماره موبایل + کد پیامکی ۵رقمی. رمز عبور اختیاری است."""
+
+    phone_number = serializers.CharField(max_length=15)
+    otp_code = serializers.CharField(write_only=True, help_text="کد ۵رقمی پیامک")
+    password = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, min_length=8
+    )
     gender = serializers.ChoiceField(
         choices=User.GENDER_CHOICES,
         required=True,
@@ -19,19 +28,25 @@ class RegisterSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "phone_number",
+            "otp_code",
             "username",
             "full_name",
             "gender",
             "password",
         ]
 
+    def validate_phone_number(self, value):
+        phone = normalize_phone(value)
+        if User.objects.filter(phone_number=phone).exists():
+            raise serializers.ValidationError("این شماره موبایل قبلاً ثبت شده است.")
+        return phone
+
+    def validate_username(self, value):
+        if value and User.objects.filter(username=value).exists():
+            raise serializers.ValidationError("این نام کاربری قبلاً ثبت شده است.")
+        return value or None
+
     def validate(self, attrs):
-        phone = attrs.get("phone_number")
-        username = attrs.get("username")
-        if not phone and not username:
-            raise serializers.ValidationError(
-                "حداقل یکی از شماره موبایل یا نام کاربری الزامی است."
-            )
         password = attrs.get("password")
         if password:
             try:
@@ -40,24 +55,52 @@ class RegisterSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"password": list(e.messages)})
         return attrs
 
-    def validate_phone_number(self, value):
-        if value and User.objects.filter(phone_number=value).exists():
-            raise serializers.ValidationError("این شماره موبایل قبلاً ثبت شده است.")
-        return value
-
-    def validate_username(self, value):
-        if value and User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("این نام کاربری قبلاً ثبت شده است.")
-        return value
-
     def create(self, validated_data):
+        validated_data.pop("otp_code", None)
         return User.objects.create_user(
-            phone_number=validated_data.get("phone_number"),
+            phone_number=validated_data["phone_number"],
             username=validated_data.get("username"),
             full_name=validated_data.get("full_name", ""),
             gender=validated_data["gender"],
-            password=validated_data["password"],
+            password=validated_data.get("password") or None,
         )
+
+
+class SendOTPSerializer(serializers.Serializer):
+    phone_number = serializers.CharField(max_length=20)
+    purpose = serializers.ChoiceField(
+        choices=[PhoneOTP.PURPOSE_REGISTER, PhoneOTP.PURPOSE_LOGIN, PhoneOTP.PURPOSE_RESET],
+        required=False,
+    )
+
+    def validate_phone_number(self, value):
+        return normalize_phone(value)
+
+
+class OTPLoginSerializer(serializers.Serializer):
+    phone_number = serializers.CharField(max_length=20)
+    otp_code = serializers.CharField()
+    remember_me = serializers.BooleanField(required=False, default=False)
+
+    def validate_phone_number(self, value):
+        return normalize_phone(value)
+
+
+class PasswordResetSerializer(serializers.Serializer):
+    phone_number = serializers.CharField(max_length=20)
+    otp_code = serializers.CharField()
+    new_password = serializers.CharField(min_length=8)
+    confirm_password = serializers.CharField()
+
+    def validate_phone_number(self, value):
+        return normalize_phone(value)
+
+    def validate(self, attrs):
+        if attrs["new_password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError(
+                {"confirm_password": "رمز جدید و تکرار آن یکسان نیستند."}
+            )
+        return attrs
 
 
 class LoginSerializer(serializers.Serializer):

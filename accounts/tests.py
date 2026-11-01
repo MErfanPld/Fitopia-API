@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -6,12 +7,19 @@ from users.models import User
 
 class AuthenticationTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
 
     def test_register_with_phone(self):
+        self.client.post(
+            "/api/accounts/otp/send/",
+            {"phone_number": "09121111111", "purpose": "register"},
+            format="json",
+        )
         response = self.client.post(
             "/api/accounts/register/",
             {
+                "otp_code": "11111",
                 "phone_number": "09121111111",
                 "full_name": "Test User",
                 "gender": "male",
@@ -29,6 +37,7 @@ class AuthenticationTests(TestCase):
         response = self.client.post(
             "/api/accounts/register/",
             {
+                "otp_code": "11111",
                 "phone_number": "09121111110",
                 "password": "StrongPass123",
             },
@@ -41,6 +50,7 @@ class AuthenticationTests(TestCase):
         response = self.client.post(
             "/api/accounts/register/",
             {
+                "otp_code": "11111",
                 "phone_number": "09121111109",
                 "gender": "other",
                 "password": "StrongPass123",
@@ -52,7 +62,8 @@ class AuthenticationTests(TestCase):
     def test_register_requires_identifier(self):
         response = self.client.post(
             "/api/accounts/register/",
-            {"password": "StrongPass123", "gender": "female"},
+            {
+                "otp_code": "11111","password": "StrongPass123", "gender": "female"},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -66,6 +77,7 @@ class AuthenticationTests(TestCase):
         response = self.client.post(
             "/api/accounts/register/",
             {
+                "otp_code": "11111",
                 "phone_number": "09121111112",
                 "gender": "male",
                 "password": "StrongPass123",

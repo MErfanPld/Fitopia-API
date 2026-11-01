@@ -16,7 +16,12 @@ from rest_framework_simplejwt.settings import api_settings as jwt_settings
 
 from drf_spectacular.utils import extend_schema
 
+from .models import PhoneOTP
+from .otp import issue_otp, verify_otp, OTP_LENGTH
 from .serializers import (
+    SendOTPSerializer,
+    OTPLoginSerializer,
+    PasswordResetSerializer,
     LogoutSerializer,
     RegisterSerializer,
     LoginSerializer,
@@ -79,6 +84,11 @@ class RegisterView(generics.CreateAPIView):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        verify_otp(
+            serializer.validated_data["phone_number"],
+            PhoneOTP.PURPOSE_REGISTER,
+            serializer.validated_data["otp_code"],
+        )
         user = serializer.save()
         return Response(
             {
@@ -182,4 +192,133 @@ class ChangePasswordView(APIView):
         user.save(update_fields=["password"])
         return Response(
             {"detail": "پسورد با موفقیت تغییر کرد"}, status=status.HTTP_200_OK
+        )
+
+
+
+def _login_payload(user, remember_me=False):
+    return {
+        "tokens": get_tokens(user, remember_me=remember_me),
+        "user": UserSerializer(user).data,
+        "is_staff_user": user.is_staff_user,
+    }
+
+
+def _send_response():
+    from django.conf import settings
+
+    return Response(
+        {
+            "detail": "در صورت معتبر بودن شماره، کد تایید ارسال شد.",
+            "code_length": OTP_LENGTH,
+            "expires_in": settings.OTP_TTL_SECONDS,
+            "resend_after": settings.OTP_RESEND_SECONDS,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+class _OTPSendBase(GenericAPIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "otp_send"
+    serializer_class = SendOTPSerializer
+    fixed_purpose = None
+
+    def post(self, request):
+        ser = self.get_serializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        phone = ser.validated_data["phone_number"]
+        purpose = self.fixed_purpose or ser.validated_data.get("purpose")
+        if not purpose:
+            return Response(
+                {"purpose": "الزامی است."}, status=status.HTTP_400_BAD_REQUEST
+            )
+        exists = User.objects.filter(phone_number=phone).exists()
+        if purpose == PhoneOTP.PURPOSE_REGISTER:
+            if exists:
+                return Response(
+                    {"phone_number": "این شماره موبایل قبلاً ثبت شده است."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            issue_otp(phone, purpose)
+        else:
+            # برای شماره‌ی ناشناس/غیرفعال کد صادر نمی‌شود، ولی پاسخ یکسان است
+            # (جلوگیری از شمارش حساب‌ها).
+            if User.objects.filter(phone_number=phone, is_active=True).exists():
+                issue_otp(phone, purpose)
+        return _send_response()
+
+
+class OTPSendView(_OTPSendBase):
+    """ارسال کد ۵رقمی: purpose = register | login | reset_password."""
+
+
+class PasswordForgotView(_OTPSendBase):
+    """فراموشی رمز: ارسال کد تایید به موبایل."""
+
+    fixed_purpose = PhoneOTP.PURPOSE_RESET
+
+
+class OTPLoginView(GenericAPIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_login"
+    serializer_class = OTPLoginSerializer
+
+    def post(self, request):
+        ser = self.get_serializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        phone = ser.validated_data["phone_number"]
+        verify_otp(phone, PhoneOTP.PURPOSE_LOGIN, ser.validated_data["otp_code"])
+        user = User.objects.filter(phone_number=phone).first()
+        if not user:
+            return Response(
+                {"error": "حساب کاربری با این شماره وجود ندارد؛ ابتدا ثبت‌نام کنید."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not user.is_active:
+            return Response(
+                {"error": "حساب کاربری غیرفعال است"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return Response(
+            _login_payload(user, ser.validated_data.get("remember_me", False))
+        )
+
+
+class PasswordResetView(GenericAPIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_password"
+    serializer_class = PasswordResetSerializer
+
+    def post(self, request):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from rest_framework.exceptions import ValidationError
+        from rest_framework_simplejwt.token_blacklist.models import (
+            BlacklistedToken,
+            OutstandingToken,
+        )
+
+        ser = self.get_serializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        phone = ser.validated_data["phone_number"]
+        user = User.objects.filter(phone_number=phone, is_active=True).first()
+        # ابتدا کد (پاسخ یکسان برای شماره‌ی ناشناس)
+        verify_otp(phone, PhoneOTP.PURPOSE_RESET, ser.validated_data["otp_code"])
+        if not user:
+            raise ValidationError({"otp_code": "کد نامعتبر یا منقضی شده است."})
+        try:
+            validate_password(ser.validated_data["new_password"], user)
+        except DjangoValidationError as e:
+            raise ValidationError({"new_password": list(e.messages)})
+        user.set_password(ser.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        # همهٔ نشست‌های قبلی باطل شوند
+        for t in OutstandingToken.objects.filter(user=user):
+            BlacklistedToken.objects.get_or_create(token=t)
+        return Response(
+            {"detail": "رمز عبور با موفقیت تغییر کرد؛ با رمز جدید وارد شوید."}
         )

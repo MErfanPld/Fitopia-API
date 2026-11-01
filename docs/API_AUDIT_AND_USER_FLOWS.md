@@ -33,8 +33,12 @@ Auth: **A**=ناشناس مجاز، **U**=کاربر لاگین، **S**=کارم
 ### accounts — `/api/accounts/`
 | Method | Path | کاربرد | Auth | تست |
 |---|---|---|---|---|
-| POST | `register/` | ثبت‌نام (phone یا username، gender، password≥8) → توکن | A | ✅ |
-| POST | `login/` | ورود با موبایل/نام کاربری | A | ✅ |
+| POST | `otp/send/` | ارسال کد ۵رقمی پیامکی {phone_number, purpose: register\|login\|reset_password}؛ فاصلهٔ ارسال مجدد ۶۰ث، اعتبار ۱۲۰ث | A | ✅ |
+| POST | `register/` | ثبت‌نام با **موبایل + otp_code** (+gender الزامی؛ password اختیاری ≥8؛ full_name, username اختیاری) → توکن | A | ✅ |
+| POST | `login/` | ورود با موبایل/نام کاربری + رمز | A | ✅ |
+| POST | `login/otp/` | ورود با موبایل + کد پیامکی {phone_number, otp_code, remember_me} | A | ✅ |
+| POST | `password/forgot/` | فراموشی رمز: ارسال کد به موبایل {phone_number} (پاسخ ۲۰۰ یکسان برای شمارهٔ ناشناس) | A | ✅ |
+| POST | `password/reset/` | تنظیم رمز جدید {phone_number, otp_code, new_password, confirm_password}؛ همهٔ refreshها باطل می‌شود | A | ✅ |
 | POST | `logout/` | blacklist کردن refresh | U | ✅ |
 | GET/PUT/PATCH | `profile/` | مشاهده/ویرایش پروفایل (username, full_name, gender, birth_date, avatar≤2MB) | U | ✅ |
 | POST | `change-password/` | تغییر رمز (old/new/confirm) | U | ✅ |
@@ -221,3 +225,10 @@ python manage.py check
 python manage.py makemigrations --check --dry-run
 pip-audit -r req.txt
 ```
+
+## ۷. ورود/ثبت‌نام با کد پیامکی (OTP)
+- کد ۵رقمی، یک‌بارمصرف، ۱۲۰ ثانیه اعتبار، حداکثر ۵ تلاش برای هر کد، ارسال مجدد پس از ۶۰ ثانیه، ذخیره‌شده به‌صورت HMAC (مدل `accounts.PhoneOTP`). شماره به قالب `09xxxxxxxxx` نرمال می‌شود (`+98`، ارقام فارسی و … پذیرفته).
+- **فعلاً کد ثابت `11111` است** (`OTP_FIXED_CODE`، پیش‌فرض `11111`) و پیامکی ارسال نمی‌شود. ⚠️ با کد ثابت هر کس شماره‌ای را بداند می‌تواند وارد شود یا رمز را ریست کند. برای استفادهٔ واقعی: `OTP_FIXED_CODE=` (خالی) و تنظیم `SMS_BACKEND` به تابع ارسال سرویس‌دهنده (`accounts/sms.py`؛ پیش‌فرض فقط لاگ می‌کند). یک هشدار `accounts.W001` در `manage.py check` هنگام فعال‌بودن کد ثابت در حالت غیر DEBUG نمایش داده می‌شود.
+- جریان ثبت‌نام: `otp/send/ (register)` → `register/`. جریان ورود: `otp/send/ (login)` → `login/otp/` (یا ورود رمزی قبلی). جریان فراموشی: `password/forgot/` → `password/reset/`.
+- کاربرانی که بدون رمز ثبت‌نام می‌کنند رمز قابل‌استفاده ندارند و فقط با OTP وارد می‌شوند؛ می‌توانند با «فراموشی رمز» رمز تعیین کنند.
+- **تغییر ناسازگار:** `register/` اکنون `otp_code` و `phone_number` را الزامی می‌داند (ثبت‌نام فقط با username حذف شد).
