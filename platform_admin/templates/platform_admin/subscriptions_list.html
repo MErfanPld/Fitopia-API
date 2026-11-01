@@ -29,7 +29,7 @@
           <td style="color:var(--fp-muted)">{{ s.id }}</td>
           <td><a class="row-link" href="{% url 'platform_admin:user_detail' s.user_id %}">{{ s.user }}</a></td>
           <td>{{ s.plan.name }}</td>
-          <td><span class="badge" style="background:var(--fp-primary);color:#fff">{{ s.get_status_display }}</span></td>
+          <td><span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span></td>
           <td>{{ s.tokens_used }}/{{ s.tokens_total }}</td>
           <td>{{ s.paid_amount|floatformat:0 }}</td>
           <td class="small" style="color:var(--fp-muted)">{{ s.end_date|date:"Y/m/d H:i" }}</td>
@@ -59,7 +59,7 @@
   <div class="m-card">
     <div class="d-flex justify-content-between mb-2">
       <a class="row-link" href="{% url 'platform_admin:user_detail' s.user_id %}">{{ s.user }}</a>
-      <span class="badge" style="background:var(--fp-primary);color:#fff">{{ s.get_status_display }}</span>
+      <span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span>
     </div>
     <div class="m-card-row"><span class="m-card-label">پلن</span><span>{{ s.plan.name }}</span></div>
     <div class="m-card-row"><span class="m-card-label">توکن</span><span>{{ s.tokens_used }}/{{ s.tokens_total }}</span></div>

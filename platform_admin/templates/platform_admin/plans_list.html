@@ -23,7 +23,7 @@
           <td>{{ p.duration_days }}</td>
           <td>{{ p.token_count }}</td>
           <td><span class="badge" style="background:var(--fp-surface-2);color:var(--fp-text);border:1px solid var(--fp-border)">{{ p.sub_count }}</span></td>
-          <td>{% if p.is_active %}<span class="badge" style="background:#16a34a;color:#fff"><i class="bi bi-check"></i></span>{% else %}<span class="badge" style="background:#78716c;color:#fff">—</span>{% endif %}</td>
+          <td>{% if p.is_active %}<span class="badge badge-active"><i class="bi bi-check"></i></span>{% else %}<span class="badge badge-muted">—</span>{% endif %}</td>
           <td class="d-flex gap-1">
             <a href="{% url 'platform_admin:plan_edit' p.pk %}" class="btn btn-sm btn-outline-fp" title="ویرایش"><i class="bi bi-pencil"></i></a>
             {% if p.sub_count == 0 %}

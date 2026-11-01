@@ -20,7 +20,7 @@
           <td class="fw-semibold">{{ c.full_name }}</td>
           <td>{{ c.gym.name }}</td>
           <td>{{ c.specialty }}</td>
-          <td>{% if c.is_active %}<span class="badge" style="background:#16a34a;color:#fff">فعال</span>{% else %}<span class="badge" style="background:#78716c;color:#fff">غیرفعال</span>{% endif %}</td>
+          <td>{% if c.is_active %}<span class="badge badge-active">فعال</span>{% else %}<span class="badge badge-muted">غیرفعال</span>{% endif %}</td>
           <td><a href="{% url 'platform_admin:coach_edit' c.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i> تغییر</a></td>
         </tr>
       {% empty %}

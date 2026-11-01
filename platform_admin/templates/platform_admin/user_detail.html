@@ -39,7 +39,7 @@
       {% for s in subs %}
       <div class="fp-list-item">
         <span>{{ s.plan.name }} · تا {{ s.end_date|date:"Y/m/d" }}</span>
-        <span class="badge" style="background:var(--fp-primary);color:#fff">{{ s.get_status_display }}</span>
+        <span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span>
       </div>
       {% empty %}<p class="small" style="color:var(--fp-muted)"><i class="bi bi-inbox"></i> اشتراکی ندارد</p>{% endfor %}
     </div>

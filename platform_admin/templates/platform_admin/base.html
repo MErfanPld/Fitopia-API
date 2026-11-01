@@ -5,9 +5,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}پنل مدیریت فیتوپیا{% endblock %}</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/vazirmatn@33.003/Vazirmatn-font-face.css" rel="stylesheet">
+  <link href="{% static 'panel/vendor/bootstrap/bootstrap.rtl.min.css' %}" rel="stylesheet">
+  <link href="{% static 'panel/vendor/icons/bootstrap-icons.min.css' %}" rel="stylesheet">
+  <link href="{% static 'panel/vendor/vazirmatn/vazirmatn.css' %}" rel="stylesheet">
   <style>
     :root, [data-theme="light"] {
       --fp-primary: #f97316; --fp-primary-hover: #ea580c; --fp-primary-soft: #ffedd5;
@@ -221,6 +221,92 @@
       .mobile-cards { display: block; }
     }
     @media (min-width: 992px) { .mobile-cards { display: none !important; } }
+
+    /* ═══ Fitopia panel v2 — design refinements ═══ */
+    :root, [data-theme="light"] {
+      --fp-bg: #f6f6f4; --fp-border: #e8e6e3;
+      --fp-shadow: 0 1px 2px rgba(28,25,23,.04), 0 6px 20px rgba(28,25,23,.05);
+      --fp-ok: #16a34a; --fp-warn: #d97706; --fp-bad: #dc2626; --fp-info: #2563eb;
+      --fp-ok-soft: #dcfce7; --fp-warn-soft: #fef3c7; --fp-bad-soft: #fee2e2; --fp-info-soft: #dbeafe;
+    }
+    [data-theme="dark"] {
+      --fp-ok-soft: #052e16; --fp-warn-soft: #422006; --fp-bad-soft: #450a0a; --fp-info-soft: #172554;
+    }
+    body { font-feature-settings: "ss01"; -webkit-font-smoothing: antialiased; line-height: 1.7; }
+    :focus-visible { outline: 2px solid var(--fp-primary); outline-offset: 2px; border-radius: 6px; }
+    .sidebar { box-shadow: -8px 0 30px rgba(0,0,0,.12); }
+    .sidebar nav::-webkit-scrollbar { width: 6px; }
+    .sidebar nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 6px; }
+    .nav-link-fp .nav-badge {
+      margin-right: auto; background: #ef4444; color: #fff; font-size: .65rem; font-weight: 700;
+      min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .top-header { padding: .65rem 1.2rem; }
+    .crumbs { font-size: .78rem; color: var(--fp-muted); display: flex; gap: .4rem; align-items: center; }
+    .crumbs a { color: var(--fp-muted); text-decoration: none; } .crumbs a:hover { color: var(--fp-primary); }
+    .header-date { font-size: .78rem; color: var(--fp-muted); }
+    .page-body { max-width: 1480px; width: 100%; margin: 0 auto; }
+    .topbar h2 { font-size: 1.3rem; letter-spacing: -.01em; }
+    .stat-card, .card-fp, .table-wrap { border-radius: 16px; }
+    .stat-card { position: relative; overflow: hidden; }
+    .stat-card .delta { font-size: .72rem; font-weight: 700; padding: .1rem .45rem; border-radius: 8px; }
+    .delta.up { background: var(--fp-ok-soft); color: var(--fp-ok); }
+    .delta.down { background: var(--fp-bad-soft); color: var(--fp-bad); }
+    .delta.flat { background: var(--fp-surface-2); color: var(--fp-muted); }
+    .stat-card .n { font-variant-numeric: tabular-nums; }
+    .kpi-sub { color: var(--fp-muted); font-size: .72rem; }
+    .table-modern thead th { position: sticky; top: 0; z-index: 1; text-transform: none; font-size: .74rem; }
+    .table-modern tbody tr { transition: background .12s; }
+    .table-modern td, .table-modern th { text-align: right; }
+    .table-modern td form { display: inline-block; margin: 0 0 0 .25rem; }
+    .btn { border-radius: 10px; font-weight: 600; font-size: .85rem; }
+    .btn-fp { background: var(--fp-primary); box-shadow: 0 1px 2px rgba(234,88,12,.4), 0 4px 12px rgba(234,88,12,.22); }
+    .btn-fp:hover { background: var(--fp-primary-hover); transform: translateY(-1px); }
+    .btn-fp:disabled, .btn-fp.is-loading { opacity: .7; pointer-events: none; }
+    .btn-outline-fp:hover { transform: translateY(-1px); }
+    .badge { letter-spacing: 0; }
+    .badge-active, .badge-approved, .badge-used { background: var(--fp-ok-soft) !important; color: var(--fp-ok) !important; }
+    .badge-pending { background: var(--fp-warn-soft) !important; color: var(--fp-warn) !important; }
+    .badge-expired, .badge-cancelled, .badge-rejected { background: var(--fp-bad-soft) !important; color: var(--fp-bad) !important; }
+    .badge-muted { background: var(--fp-surface-2) !important; color: var(--fp-muted) !important; }
+    .alert-success { background: var(--fp-ok-soft); color: var(--fp-ok); }
+    .alert-danger, .alert-error { background: var(--fp-bad-soft); color: var(--fp-bad); }
+    .alert-warning { background: var(--fp-warn-soft); color: var(--fp-warn); }
+    .alert-info { background: var(--fp-info-soft); color: var(--fp-info); }
+    .toast-stack { position: fixed; top: 1rem; left: 1rem; z-index: 1080; display: flex; flex-direction: column; gap: .5rem; max-width: min(92vw, 380px); }
+    .toast-fp { display: flex; gap: .6rem; align-items: flex-start; padding: .8rem 1rem; border-radius: 12px;
+      background: var(--fp-surface); border: 1px solid var(--fp-border); box-shadow: 0 10px 30px rgba(0,0,0,.18);
+      font-size: .86rem; animation: toastIn .25s ease; }
+    .toast-fp.success i { color: var(--fp-ok); } .toast-fp.error i, .toast-fp.danger i { color: var(--fp-bad); }
+    .toast-fp.warning i { color: var(--fp-warn); } .toast-fp.info i { color: var(--fp-info); }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+    .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--fp-muted); }
+    .empty-state i { font-size: 2.2rem; opacity: .5; display: block; margin-bottom: .5rem; }
+    .quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .65rem; }
+    .quick-action { display: flex; align-items: center; gap: .6rem; padding: .8rem .9rem; border-radius: 12px;
+      background: var(--fp-surface); border: 1px solid var(--fp-border); color: var(--fp-text);
+      text-decoration: none; font-weight: 600; font-size: .84rem; transition: .15s; }
+    .quick-action i { width: 34px; height: 34px; border-radius: 9px; background: var(--fp-primary-soft);
+      color: var(--fp-primary); display: flex; align-items: center; justify-content: center; }
+    .quick-action:hover { border-color: var(--fp-primary); transform: translateY(-2px); color: var(--fp-text); box-shadow: var(--fp-shadow); }
+    .chart-box { position: relative; height: 260px; }
+    .bar-row { display: flex; align-items: center; gap: .6rem; font-size: .82rem; margin-bottom: .55rem; }
+    .bar-row .bar { flex: 1; height: 8px; border-radius: 6px; background: var(--fp-surface-2); overflow: hidden; }
+    .bar-row .bar span { display: block; height: 100%; background: linear-gradient(90deg, #fb923c, #ea580c); border-radius: 6px; }
+    .pager { display: flex; gap: .4rem; justify-content: center; align-items: center; margin-top: 1rem; }
+    .login-split { display: grid; grid-template-columns: 1.1fr 1fr; min-height: 100vh; width: 100%; }
+    .login-hero { background: linear-gradient(160deg, #1c1917, #431407 60%, #9a3412); color: #fff; padding: 3rem;
+      display: flex; flex-direction: column; justify-content: center; gap: 1.2rem; position: relative; overflow: hidden; }
+    .login-hero::after { content: ""; position: absolute; width: 420px; height: 420px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(251,146,60,.35), transparent 70%); bottom: -140px; left: -120px; }
+    .login-hero h1 { font-size: 2rem; font-weight: 800; margin: 0; } .login-hero p { opacity: .8; max-width: 380px; margin: 0; }
+    .login-hero ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; font-size: .9rem; position: relative; z-index: 1; }
+    .login-hero li i { color: #fb923c; margin-left: .5rem; }
+    .login-side { display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: var(--fp-bg); }
+    @media (max-width: 860px) { .login-split { grid-template-columns: 1fr; } .login-hero { display: none; } }
+    @media print { .sidebar, .top-header, .menu-btn, .theme-btn, .btn { display: none !important; } .main { margin: 0; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
   <script>
     (function () {
@@ -294,6 +380,7 @@
     <div class="nav-section">پشتیبانی</div>
     <a href="{% url 'platform_admin:tickets_list' %}" class="nav-link-fp {% if 'ticket' in request.resolver_match.url_name %}active{% endif %}">
       <i class="bi bi-ticket-detailed"></i> تیکت‌ها
+      {% if nav_pending_tickets %}<span class="nav-badge">{{ nav_pending_tickets }}</span>{% endif %}
     </a>
 
     <div class="nav-section">سیستم</div>
@@ -319,11 +406,19 @@
   <header class="top-header">
     <div class="d-flex align-items-center gap-2">
       <button type="button" class="menu-btn" onclick="openSide()" aria-label="منو"><i class="bi bi-list fs-5"></i></button>
-      <span class="fw-semibold d-none d-sm-inline" style="font-size:.88rem">{% block header_title %}پنل مدیریت{% endblock %}</span>
+      <nav class="crumbs d-none d-sm-flex" aria-label="breadcrumb">
+        <a href="{% url 'platform_admin:dashboard' %}"><i class="bi bi-house"></i></a>
+        <i class="bi bi-chevron-left" style="font-size:.6rem"></i>
+        <span class="fw-semibold" style="color:var(--fp-text)">{% block header_title %}پنل مدیریت{% endblock %}</span>
+      </nav>
     </div>
+    <div class="d-flex align-items-center gap-2">
+    <span class="header-date d-none d-md-inline"><i class="bi bi-calendar3"></i> {{ nav_today|date:"l j F Y" }}</span>
+    <a href="{% url 'platform_admin:reports' %}" class="theme-btn text-decoration-none" title="گزارش مالی" aria-label="گزارش"><i class="bi bi-graph-up-arrow"></i></a>
     <button type="button" class="theme-btn" onclick="toggleTheme()" title="تم" aria-label="تم">
       <i class="bi bi-moon-stars" id="themeIcon"></i>
     </button>
+    </div>
   </header>
   <div class="page-body">
 {% else %}
@@ -334,12 +429,11 @@
 {% endif %}
 
   {% if messages %}
-  <div class="mb-3">
+  <div class="toast-stack" id="toastStack" role="status" aria-live="polite">
     {% for message in messages %}
-    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
-      <i class="bi bi-info-circle-fill"></i>
+    <div class="toast-fp {{ message.tags }}">
+      <i class="bi {% if 'success' in message.tags %}bi-check-circle-fill{% elif 'error' in message.tags %}bi-x-circle-fill{% elif 'warning' in message.tags %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %}"></i>
       <span class="flex-grow-1">{{ message }}</span>
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
     {% endfor %}
   </div>
@@ -354,7 +448,7 @@
 </div>
 {% endif %}
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'panel/vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script>
   function syncThemeIcon() {
     var t = document.documentElement.getAttribute('data-theme');
@@ -373,10 +467,20 @@
     document.getElementById('sideOverlay').classList.add('show');
   }
   function closeSide() {
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('sideOverlay').classList.remove('show');
+    var sb = document.getElementById('sidebar'), ov = document.getElementById('sideOverlay');
+    if (sb) sb.classList.remove('open'); if (ov) ov.classList.remove('show');
   }
   syncThemeIcon();
+  document.querySelectorAll('.toast-fp').forEach(function (t, i) {
+    setTimeout(function () { t.style.transition = 'opacity .4s'; t.style.opacity = 0;
+      setTimeout(function () { t.remove(); }, 450); }, 4500 + i * 600);
+  });
+  document.addEventListener('submit', function (e) {
+    var b = e.target.querySelector('button.btn-fp:not([type=button])');
+    if (b && !e.defaultPrevented) { setTimeout(function () { b.classList.add('is-loading'); }, 0); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSide(); });
 </script>
+{% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -105,8 +105,63 @@ def logout_view(request):
     return redirect("platform_admin:login")
 
 
+def _daily_series(qs, date_field, days, value=None):
+    """سری روزانهٔ ۱۴روز اخیر: تعداد یا مجموع."""
+    from django.db.models import Count, Sum
+    from django.db.models.functions import TruncDate
+
+    today = timezone.localdate()
+    start = today - timezone.timedelta(days=days - 1)
+    agg = Sum(value) if value else Count("id")
+    rows = (
+        qs.filter(**{f"{date_field}__date__gte": start})
+        .annotate(d=TruncDate(date_field))
+        .values("d").annotate(v=agg)
+    )
+    by_day = {r["d"]: r["v"] or 0 for r in rows}
+    labels, data = [], []
+    for i in range(days):
+        d = start + timezone.timedelta(days=i)
+        labels.append(d.strftime("%m/%d"))
+        data.append(by_day.get(d, 0))
+    return labels, data
+
+
+def _delta(cur, prev):
+    if prev == 0:
+        return {"pct": None, "dir": "up" if cur > 0 else "flat"}
+    pct = round((cur - prev) * 100 / prev)
+    return {"pct": abs(pct), "dir": "up" if pct > 0 else ("down" if pct < 0 else "flat")}
+
+
 @platform_staff_required
 def dashboard(request):
+    from django.db.models import Count, Sum
+    from gym_panel.models import GymVisit
+
+    now = timezone.now()
+    d7, d14 = now - timezone.timedelta(days=7), now - timezone.timedelta(days=14)
+    users_7 = User.objects.filter(created_at__gte=d7).count()
+    users_p7 = User.objects.filter(created_at__gte=d14, created_at__lt=d7).count()
+    subs_q = UserSubscription.objects.exclude(status="cancelled")
+    rev_7 = subs_q.filter(created_at__gte=d7).aggregate(s=Sum("paid_amount"))["s"] or 0
+    rev_p7 = subs_q.filter(created_at__gte=d14, created_at__lt=d7).aggregate(s=Sum("paid_amount"))["s"] or 0
+    tok_7 = GymToken.objects.filter(issued_at__gte=d7).count()
+    tok_p7 = GymToken.objects.filter(issued_at__gte=d14, issued_at__lt=d7).count()
+
+    labels, new_users = _daily_series(User.objects.all(), "created_at", 14)
+    _, revenue = _daily_series(subs_q, "created_at", 14, value="paid_amount")
+    _, tokens = _daily_series(GymToken.objects.all(), "issued_at", 14)
+
+    month_start = timezone.localdate().replace(day=1)
+    top = list(
+        GymVisit.objects.filter(source="token", created_at__date__gte=month_start)
+        .values("gym_id", "gym__name").annotate(n=Count("id")).order_by("-n")[:5]
+    )
+    top_max = max([t["n"] for t in top], default=1)
+    for t in top:
+        t["pct"] = round(t["n"] * 100 / top_max)
+
     ctx = {
         "stats": {
             "users": User.objects.count(),
@@ -114,15 +169,23 @@ def dashboard(request):
             "gyms": Gym.objects.count(),
             "gyms_open": Gym.objects.filter(is_open=True).count(),
             "plans": Plan.objects.count(),
-            "subs_active": UserSubscription.objects.filter(status="active").count(),
+            "subs_active": UserSubscription.objects.filter(
+                status="active", end_date__gt=now).count(),
             "tickets_pending": GymChangeRequest.objects.filter(status="pending").count(),
             "tokens_today": GymToken.objects.filter(
-                issued_at__date=timezone.localdate()
-            ).count(),
+                issued_at__date=timezone.localdate()).count(),
+            "users_7": users_7, "rev_7": rev_7, "tok_7": tok_7,
         },
-        "recent_tickets": GymChangeRequest.objects.select_related("gym", "requested_by")[:8],
-        "recent_users": User.objects.order_by("-created_at")[:8],
-        "recent_subs": UserSubscription.objects.select_related("user", "plan")[:8],
+        "deltas": {
+            "users": _delta(users_7, users_p7),
+            "revenue": _delta(rev_7, rev_p7),
+            "tokens": _delta(tok_7, tok_p7),
+        },
+        "chart": {"labels": labels, "users": new_users, "revenue": revenue, "tokens": tokens},
+        "top_gyms": top,
+        "recent_tickets": GymChangeRequest.objects.select_related("gym", "requested_by")[:6],
+        "recent_users": User.objects.order_by("-created_at")[:6],
+        "recent_subs": UserSubscription.objects.select_related("user", "plan")[:6],
     }
     return render(request, "platform_admin/dashboard.html", ctx)
 

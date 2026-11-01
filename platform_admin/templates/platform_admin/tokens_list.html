@@ -34,8 +34,8 @@
           <td>{{ t.subscription.user }}</td>
           <td>{% if t.gym %}{{ t.gym.name }}{% else %}<span style="color:var(--fp-muted)">سراسری</span>{% endif %}</td>
           <td>
-            {% if t.status == 'active' %}<span class="badge" style="background:#16a34a;color:#fff">فعال</span>
-            {% elif t.status == 'used' %}<span class="badge" style="background:#78716c;color:#fff">مصرف‌شده</span>
+            {% if t.status == 'active' %}<span class="badge badge-active">فعال</span>
+            {% elif t.status == 'used' %}<span class="badge badge-muted">مصرف‌شده</span>
             {% else %}<span class="badge badge-rejected">منقضی</span>{% endif %}
           </td>
           <td class="small" style="color:var(--fp-muted)">{{ t.issued_at|date:"Y/m/d H:i" }}</td>
@@ -61,8 +61,8 @@
   <div class="m-card">
     <div class="d-flex justify-content-between mb-1">
       <span dir="ltr" class="fw-bold" style="font-family:monospace;font-size:1.1rem">{{ t.token_code }}</span>
-      {% if t.status == 'active' %}<span class="badge" style="background:#16a34a;color:#fff">فعال</span>
-      {% elif t.status == 'used' %}<span class="badge" style="background:#78716c;color:#fff">مصرف</span>
+      {% if t.status == 'active' %}<span class="badge badge-active">فعال</span>
+      {% elif t.status == 'used' %}<span class="badge badge-muted">مصرف</span>
       {% else %}<span class="badge badge-rejected">منقضی</span>{% endif %}
     </div>
     <div class="m-card-row"><span class="m-card-label">کاربر</span><span>{{ t.subscription.user }}</span></div>

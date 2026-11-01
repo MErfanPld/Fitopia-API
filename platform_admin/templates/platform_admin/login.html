@@ -1,23 +1,47 @@
 {% extends "platform_admin/base.html" %}
 {% block title %}ورود — پنل مدیریت فیتوپیا{% endblock %}
+{% block extra_css %}<style>.login-wrap{padding:0;display:block;background:var(--fp-bg)}</style>{% endblock %}
 {% block content %}
-<div class="login-card">
-  <div class="login-logo"><i class="bi bi-activity"></i></div>
-  <h2 class="h5 text-center fw-bold mb-1">ورود به پنل مدیریت</h2>
-  <p class="text-center small mb-4" style="color:var(--fp-muted)">فقط حساب‌های ادمین اصلی فیتوپیا</p>
-  <form method="post">
-    {% csrf_token %}
-    <div class="mb-3">
-      <label class="form-label fw-semibold"><i class="bi bi-person ms-1"></i> {{ form.username.label }}</label>
-      {{ form.username }}
+<div class="login-split">
+  <section class="login-hero">
+    <div class="login-logo" style="margin:0"><i class="bi bi-activity"></i></div>
+    <h1>پنل مدیریت فیتوپیا</h1>
+    <p>همه‌چیز در یک نگاه: باشگاه‌ها، اشتراک‌ها، تسویه و پشتیبانی.</p>
+    <ul>
+      <li><i class="bi bi-graph-up-arrow"></i> گزارش مالی و تسویه با باشگاه‌ها</li>
+      <li><i class="bi bi-qr-code-scan"></i> پایش توکن‌های ورود</li>
+      <li><i class="bi bi-shield-check"></i> دسترسی ویژهٔ مدیران پلتفرم</li>
+    </ul>
+  </section>
+  <section class="login-side">
+    <div class="login-card" style="box-shadow:var(--fp-shadow)">
+      <h2 class="h5 fw-bold mb-1">ورود به حساب</h2>
+      <p class="small mb-4" style="color:var(--fp-muted)">با شماره موبایل یا نام کاربری ادمین وارد شوید</p>
+      <form method="post" autocomplete="on">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="{{ form.username.id_for_label }}"><i class="bi bi-person ms-1"></i> {{ form.username.label }}</label>
+          {{ form.username }}
+        </div>
+        <div class="mb-4">
+          <label class="form-label fw-semibold" for="{{ form.password.id_for_label }}"><i class="bi bi-lock ms-1"></i> {{ form.password.label }}</label>
+          <div class="input-group">
+            {{ form.password }}
+            <button class="btn btn-outline-fp" type="button" id="togglePw" aria-label="نمایش رمز"><i class="bi bi-eye"></i></button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-fp w-100 py-2"><i class="bi bi-box-arrow-in-left ms-1"></i> ورود به پنل</button>
+      </form>
     </div>
-    <div class="mb-4">
-      <label class="form-label fw-semibold"><i class="bi bi-lock ms-1"></i> {{ form.password.label }}</label>
-      {{ form.password }}
-    </div>
-    <button type="submit" class="btn btn-fp w-100 py-2">
-      <i class="bi bi-box-arrow-in-left ms-1"></i> ورود به پنل
-    </button>
-  </form>
+  </section>
 </div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  var tp = document.getElementById('togglePw');
+  if (tp) tp.addEventListener('click', function () {
+    var i = document.querySelector('input[type=password], input[name=password]');
+    i.type = i.type === 'password' ? 'text' : 'password';
+  });
+</script>
 {% endblock %}

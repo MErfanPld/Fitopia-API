@@ -33,7 +33,7 @@
       {% for s in staff %}
       <div class="fp-list-item">
         <span>{{ s.user }} · {{ s.get_role_display }}</span>
-        {% if not s.is_active %}<span class="badge" style="background:#78716c;color:#fff">غیرفعال</span>{% endif %}
+        {% if not s.is_active %}<span class="badge badge-muted">غیرفعال</span>{% endif %}
       </div>
       {% empty %}<p class="small" style="color:var(--fp-muted)">ندارد</p>{% endfor %}
     </div>

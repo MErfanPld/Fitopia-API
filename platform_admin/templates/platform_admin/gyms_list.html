@@ -30,7 +30,7 @@
           <td><a class="row-link" href="{% url 'platform_admin:gym_detail' g.pk %}"><i class="bi bi-geo-alt" style="color:var(--fp-primary)"></i> {{ g.name }}</a></td>
           <td dir="ltr">{{ g.phone }}</td>
           <td>{{ g.get_gender_display }}</td>
-          <td>{% if g.is_open %}<span class="badge" style="background:#16a34a;color:#fff"><i class="bi bi-door-open"></i> باز</span>{% else %}<span class="badge" style="background:#78716c;color:#fff">بسته</span>{% endif %}</td>
+          <td>{% if g.is_open %}<span class="badge badge-active"><i class="bi bi-door-open"></i> باز</span>{% else %}<span class="badge badge-muted">بسته</span>{% endif %}</td>
           <td>{% if g.is_popular %}<i class="bi bi-star-fill" style="color:#f59e0b"></i>{% else %}—{% endif %}</td>
           <td>{{ g.staff_count }}</td>
           <td class="d-flex gap-1 flex-wrap">
@@ -57,7 +57,7 @@
   <div class="m-card">
     <div class="d-flex justify-content-between mb-2">
       <a class="row-link" href="{% url 'platform_admin:gym_detail' g.pk %}">{{ g.name }}</a>
-      {% if g.is_open %}<span class="badge" style="background:#16a34a;color:#fff">باز</span>{% else %}<span class="badge" style="background:#78716c;color:#fff">بسته</span>{% endif %}
+      {% if g.is_open %}<span class="badge badge-active">باز</span>{% else %}<span class="badge badge-muted">بسته</span>{% endif %}
     </div>
     <div class="m-card-row"><span class="m-card-label">تلفن</span><span dir="ltr">{{ g.phone }}</span></div>
     <div class="m-card-row"><span class="m-card-label">جنسیت</span><span>{{ g.get_gender_display }}</span></div>
