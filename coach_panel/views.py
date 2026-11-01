@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.db.models import Count, Max, Q
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from rest_framework import generics, views
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
@@ -19,6 +20,7 @@ from gym_panel.coach_serializers import (
     CoachPostCreateSerializer,
 )
 
+from gym_panel.coach_views import _int_param
 from .permissions import IsCoachOnly, ensure_coach
 from .models import (
     Exercise,
@@ -36,6 +38,27 @@ from .serializers import (
     ProgressPhotoSerializer,
     FeedCommentSerializer,
 )
+
+
+def _exercise_visible(coach, exercise):
+    """تمرین باید عمومی یا متعلق به باشگاه همین مربی باشد."""
+    if exercise is None:
+        return True
+    if exercise.gym_id == coach.gym_id:
+        return True
+    return exercise.gym_id is None and exercise.is_public
+
+
+def _check_student_and_exercises(coach, validated):
+    student = validated.get("student")
+    if student is not None and student.coach_id != coach.id:
+        raise PermissionDenied("شاگرد متعلق به شما نیست.")
+    exercise = validated.get("exercise")
+    if not _exercise_visible(coach, exercise):
+        raise ValidationError({"exercise": "این تمرین در دسترس شما نیست."})
+    for st in validated.get("sets", []) or []:
+        if not _exercise_visible(coach, st.get("exercise")):
+            raise ValidationError({"sets": "تمرین یکی از ست‌ها در دسترس شما نیست."})
 
 
 class CoachMeView(views.APIView):
@@ -96,15 +119,16 @@ class WorkoutListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         coach = self.get_coach()
         qs = WorkoutSession.objects.filter(coach=coach).prefetch_related("sets", "sets__exercise")
-        student_id = self.request.query_params.get("student_id")
-        if student_id:
+        student_id = _int_param(self.request, "student_id")
+        if student_id is not None:
             qs = qs.filter(student_id=student_id)
-        date_from = self.request.query_params.get("from")
-        date_to = self.request.query_params.get("to")
-        if date_from:
-            qs = qs.filter(performed_at__date__gte=date_from)
-        if date_to:
-            qs = qs.filter(performed_at__date__lte=date_to)
+        for param, lookup in (("from", "performed_at__date__gte"), ("to", "performed_at__date__lte")):
+            raw = self.request.query_params.get(param)
+            if raw:
+                parsed = parse_date(raw)
+                if parsed is None:
+                    raise ValidationError({param: "تاریخ نامعتبر است (YYYY-MM-DD)."})
+                qs = qs.filter(**{lookup: parsed})
         return qs
 
     def get_serializer_class(self):
@@ -112,14 +136,17 @@ class WorkoutListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         coach = self.get_coach()
-        student = serializer.validated_data["student"]
-        if student.coach_id != coach.id:
-            raise PermissionDenied("شاگرد متعلق به شما نیست.")
+        _check_student_and_exercises(coach, serializer.validated_data)
         serializer.save(coach=coach, gym=coach.gym)
 
 
 class WorkoutDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated, IsGymStaff, IsCoachOnly]
+
+    def perform_update(self, serializer):
+        coach = ensure_coach(self.request.user, self.kwargs["gym_id"])
+        _check_student_and_exercises(coach, serializer.validated_data)
+        serializer.save()
 
     def get_queryset(self):
         coach = ensure_coach(self.request.user, self.kwargs["gym_id"])
@@ -139,25 +166,34 @@ class PRListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         coach = self.get_coach()
         qs = PersonalRecord.objects.filter(coach=coach).select_related("exercise", "student")
-        student_id = self.request.query_params.get("student_id")
-        exercise_id = self.request.query_params.get("exercise_id")
-        if student_id:
+        student_id = _int_param(self.request, "student_id")
+        exercise_id = _int_param(self.request, "exercise_id")
+        if student_id is not None:
             qs = qs.filter(student_id=student_id)
-        if exercise_id:
+        if exercise_id is not None:
             qs = qs.filter(exercise_id=exercise_id)
         return qs
 
     def perform_create(self, serializer):
         coach = self.get_coach()
-        student = serializer.validated_data["student"]
-        if student.coach_id != coach.id:
-            raise PermissionDenied("شاگرد متعلق به شما نیست.")
+        _check_student_and_exercises(coach, serializer.validated_data)
+        workout_set = serializer.validated_data.get("workout_set")
+        if workout_set is not None and workout_set.session.coach_id != coach.id:
+            raise ValidationError({"workout_set": "ست متعلق به شما نیست."})
         serializer.save(coach=coach, gym=coach.gym)
 
 
 class PRDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated, IsGymStaff, IsCoachOnly]
     serializer_class = PersonalRecordSerializer
+
+    def perform_update(self, serializer):
+        coach = ensure_coach(self.request.user, self.kwargs["gym_id"])
+        _check_student_and_exercises(coach, serializer.validated_data)
+        workout_set = serializer.validated_data.get("workout_set")
+        if workout_set is not None and workout_set.session.coach_id != coach.id:
+            raise ValidationError({"workout_set": "ست متعلق به شما نیست."})
+        serializer.save()
 
     def get_queryset(self):
         return PersonalRecord.objects.filter(
@@ -175,8 +211,8 @@ class ProgressPhotoListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         qs = ProgressPhoto.objects.filter(coach=self.get_coach())
-        student_id = self.request.query_params.get("student_id")
-        if student_id:
+        student_id = _int_param(self.request, "student_id")
+        if student_id is not None:
             qs = qs.filter(student_id=student_id)
         return qs
 
@@ -203,8 +239,8 @@ class ProgressChartView(views.APIView):
 
     def get(self, request, gym_id):
         coach = ensure_coach(request.user, gym_id)
-        student_id = request.query_params.get("student_id")
-        days = int(request.query_params.get("days", 90))
+        student_id = _int_param(request, "student_id")
+        days = min(max(_int_param(request, "days", 90), 1), 3650)
         since = timezone.now() - timedelta(days=days)
         sessions = WorkoutSession.objects.filter(coach=coach, performed_at__gte=since)
         if student_id:
@@ -257,8 +293,8 @@ class LeaderboardView(views.APIView):
     def get(self, request, gym_id):
         coach = ensure_coach(request.user, gym_id)
         metric = request.query_params.get("metric", "workouts")
-        exercise_id = request.query_params.get("exercise_id")
-        limit = min(int(request.query_params.get("limit", 20)), 50)
+        exercise_id = _int_param(request, "exercise_id")
+        limit = min(max(_int_param(request, "limit", 20), 1), 50)
         students = CoachStudent.objects.filter(coach=coach, is_active=True)
         if metric == "pr" and exercise_id:
             prs = (
@@ -380,8 +416,10 @@ class AnalyticsView(views.APIView):
     def get(self, request, gym_id):
         coach = ensure_coach(request.user, gym_id)
         now = timezone.localtime()
-        year = int(request.query_params.get("year", now.year))
-        month = int(request.query_params.get("month", now.month))
+        year = _int_param(request, "year", now.year)
+        month = _int_param(request, "month", now.month)
+        if not 1 <= month <= 12:
+            raise ValidationError({"month": "ماه باید بین ۱ تا ۱۲ باشد."})
         students = CoachStudent.objects.filter(coach=coach)
         return Response({
             "year": year,

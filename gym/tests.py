@@ -16,6 +16,7 @@ class NearbyGymsRegressionTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.user = User.objects.create_user(
+            gender="male",
             phone_number="09120000001",
             username="nearby_user",
             password="testpass123",
@@ -69,6 +70,7 @@ class GymSportsAccessRegressionTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.user = User.objects.create_user(
+            gender="male",
             phone_number="09120000002",
             username="sports_user",
             password="testpass123",
@@ -123,6 +125,7 @@ class SportCoachesRegressionTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.user = User.objects.create_user(
+            gender="male",
             phone_number="09120000003",
             username="coach_user",
             password="testpass123",

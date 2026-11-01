@@ -22,7 +22,33 @@ class CoachProfileUpdateSerializer(serializers.ModelSerializer):
         fields = ["full_name", "image", "specialty", "bio"]
 
 
-class CoachStudentSerializer(serializers.ModelSerializer):
+class CoachStudentLinkValidationMixin:
+    """gym_customer / fitopia_user باید به همان باشگاهِ مسیر مربوط باشند."""
+
+    def _gym_id(self):
+        view = self.context.get("view")
+        gym_id = getattr(view, "kwargs", {}).get("gym_id") if view else None
+        return int(gym_id) if gym_id is not None else None
+
+    def validate_gym_customer(self, value):
+        gym_id = self._gym_id()
+        if value is not None and gym_id is not None and value.gym_id != gym_id:
+            raise serializers.ValidationError("این مشتری متعلق به این باشگاه نیست.")
+        return value
+
+    def validate_fitopia_user(self, value):
+        gym_id = self._gym_id()
+        if value is None or gym_id is None:
+            return value
+        from gym_panel.models import GymCustomer
+        if not GymCustomer.objects.filter(gym_id=gym_id, fitopia_user=value).exists():
+            raise serializers.ValidationError(
+                "این کاربر فیتوپیا مشتری این باشگاه نیست."
+            )
+        return value
+
+
+class CoachStudentSerializer(CoachStudentLinkValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = CoachStudent
         fields = [
@@ -33,7 +59,7 @@ class CoachStudentSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "coach", "gym", "joined_at", "created_at"]
 
 
-class CoachStudentCreateSerializer(serializers.ModelSerializer):
+class CoachStudentCreateSerializer(CoachStudentLinkValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = CoachStudent
         fields = [

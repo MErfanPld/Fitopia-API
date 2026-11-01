@@ -4,10 +4,11 @@ from django.utils import timezone
 from rest_framework import views, generics, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework import serializers as drf_serializers
 from drf_spectacular.utils import extend_schema, inline_serializer
 
-from gym_panel.permissions import has_gym_access
+from gym_panel.permissions import user_has_perm
 from subscriptions.services import union_gym_ids
 
 from .models import TOKEN_TTL_MINUTES, GymToken, default_valid_until
@@ -128,6 +129,8 @@ class RequestGymTokenView(views.APIView):
 
 class ValidateGymTokenView(views.APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "token_scan"
 
     @extend_schema(
         request=inline_serializer(
@@ -145,6 +148,21 @@ class ValidateGymTokenView(views.APIView):
         summary="اعتبارسنجی و مصرف توکن ۵رقمی",
     )
     def post(self, request):
+        # فقط کارکنان باشگاه اجازه کاوش کد توکن را دارند (جلوگیری از oracle)
+        from gym_panel.models import GymStaffAccess
+
+        if not GymStaffAccess.objects.filter(
+            user=request.user, is_active=True
+        ).exists():
+            return Response(
+                {
+                    "message": "شما دسترسی باشگاه‌داری ندارید.",
+                    "valid": False,
+                    "code": "forbidden",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         serializer = ValidateGymTokenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -198,7 +216,7 @@ class ValidateGymTokenView(views.APIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
-        if not has_gym_access(request.user, target_gym_id):
+        if not user_has_perm(request.user, target_gym_id, "attendance.create"):
             return Response(
                 {
                     "message": "شما به این باشگاه دسترسی ندارید.",
@@ -219,7 +237,8 @@ class ValidateGymTokenView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if token.gym_id is None:
+        was_universal = token.gym_id is None
+        if was_universal:
             GymToken.objects.filter(pk=token.pk).update(gym_id=target_gym_id)
             token.gym_id = target_gym_id
             from gym.models import Gym
@@ -228,6 +247,10 @@ class ValidateGymTokenView(views.APIView):
 
         consumed = token.use()
         if not consumed:
+            if was_universal:
+                GymToken.objects.filter(pk=token.pk, status="active").update(
+                    gym_id=None
+                )
             return Response(
                 {
                     "message": "توکن منقضی یا قبلاً استفاده‌شده است.",

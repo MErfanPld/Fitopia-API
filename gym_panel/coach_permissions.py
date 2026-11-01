@@ -6,6 +6,15 @@ from gym_panel.models import GymStaffAccess
 from gym_panel.permissions import has_gym_access
 
 
+def _clean_gym_id(gym_id):
+    if gym_id in (None, ""):
+        return None
+    try:
+        return int(gym_id)
+    except (TypeError, ValueError):
+        raise PermissionDenied("شناسه باشگاه نامعتبر است.")
+
+
 def get_coach_for_user(user, gym_id=None):
     """برگرداندن پروفایل مربی لینک‌شده به کاربر."""
     qs = GymCoach.objects.filter(user=user, is_active=True)
@@ -15,6 +24,7 @@ def get_coach_for_user(user, gym_id=None):
 
 
 def ensure_coach(user, gym_id=None):
+    gym_id = _clean_gym_id(gym_id)
     coach = get_coach_for_user(user, gym_id)
     if not coach:
         access_qs = GymStaffAccess.objects.filter(
@@ -34,6 +44,8 @@ def ensure_coach(user, gym_id=None):
                 "is_active": True,
             },
         )
+    if not coach.is_active:
+        raise PermissionDenied("پروفایل مربی غیرفعال است.")
     return coach
 
 

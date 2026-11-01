@@ -24,6 +24,30 @@ from .coach_serializers import (
 )
 
 
+def _int_param(request, name, default=None):
+    """پارامتر عددی query؛ مقدار نامعتبر → 400 (نه 500)."""
+    raw = request.query_params.get(name)
+    if raw in (None, ""):
+        return default
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        raise ValidationError({name: "باید عدد صحیح باشد."})
+
+
+def _assert_student_owned(coach, student):
+    """جلوگیری از انتقال برنامه/آمار به شاگرد مربی دیگر (BOLA)."""
+    if student is not None and student.coach_id != coach.id:
+        raise PermissionDenied("شاگرد متعلق به شما نیست.")
+
+
+class _StudentOwnershipUpdateMixin:
+    def perform_update(self, serializer):
+        coach = ensure_coach(self.request.user, self.kwargs.get("gym_id"))
+        _assert_student_owned(coach, serializer.validated_data.get("student"))
+        serializer.save()
+
+
 class CoachMeView(views.APIView):
     permission_classes = [IsAuthenticated, IsGymStaff, IsCoach]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
@@ -123,9 +147,9 @@ class TrainingProgramListCreateView(generics.ListCreateAPIView):
         coach = self.get_coach()
         qs = TrainingProgram.objects.filter(coach=coach).prefetch_related("exercises")
         for key in ("student_id", "year", "month"):
-            val = self.request.query_params.get(key)
-            if val:
-                qs = qs.filter(**{key if key != "student_id" else "student_id": val})
+            val = _int_param(self.request, key)
+            if val is not None:
+                qs = qs.filter(**{key: val})
         return qs
 
     def get_serializer_class(self):
@@ -138,7 +162,7 @@ class TrainingProgramListCreateView(generics.ListCreateAPIView):
         serializer.save(coach=coach)
 
 
-class TrainingProgramDetailView(generics.RetrieveUpdateDestroyAPIView):
+class TrainingProgramDetailView(_StudentOwnershipUpdateMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated, IsGymStaff, IsCoach]
 
     def get_queryset(self):
@@ -159,8 +183,8 @@ class DietProgramListCreateView(generics.ListCreateAPIView):
         coach = self.get_coach()
         qs = DietProgram.objects.filter(coach=coach).prefetch_related("meals")
         for key, field in (("student_id", "student_id"), ("year", "year"), ("month", "month")):
-            val = self.request.query_params.get(key)
-            if val:
+            val = _int_param(self.request, key)
+            if val is not None:
                 qs = qs.filter(**{field: val})
         return qs
 
@@ -174,7 +198,7 @@ class DietProgramListCreateView(generics.ListCreateAPIView):
         serializer.save(coach=coach)
 
 
-class DietProgramDetailView(generics.RetrieveUpdateDestroyAPIView):
+class DietProgramDetailView(_StudentOwnershipUpdateMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated, IsGymStaff, IsCoach]
 
     def get_queryset(self):
@@ -195,8 +219,8 @@ class SupplementProgramListCreateView(generics.ListCreateAPIView):
         coach = self.get_coach()
         qs = SupplementProgram.objects.filter(coach=coach).prefetch_related("items")
         for key, field in (("student_id", "student_id"), ("year", "year"), ("month", "month")):
-            val = self.request.query_params.get(key)
-            if val:
+            val = _int_param(self.request, key)
+            if val is not None:
                 qs = qs.filter(**{field: val})
         return qs
 
@@ -210,7 +234,7 @@ class SupplementProgramListCreateView(generics.ListCreateAPIView):
         serializer.save(coach=coach)
 
 
-class SupplementProgramDetailView(generics.RetrieveUpdateDestroyAPIView):
+class SupplementProgramDetailView(_StudentOwnershipUpdateMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated, IsGymStaff, IsCoach]
 
     def get_queryset(self):
@@ -232,8 +256,8 @@ class StudentStatListCreateView(generics.ListCreateAPIView):
         coach = self.get_coach()
         qs = StudentMonthlyStat.objects.filter(coach=coach)
         for key, field in (("student_id", "student_id"), ("year", "year"), ("month", "month")):
-            val = self.request.query_params.get(key)
-            if val:
+            val = _int_param(self.request, key)
+            if val is not None:
                 qs = qs.filter(**{field: val})
         return qs
 
@@ -252,7 +276,7 @@ class StudentStatListCreateView(generics.ListCreateAPIView):
         serializer.instance = obj
 
 
-class StudentStatDetailView(generics.RetrieveUpdateDestroyAPIView):
+class StudentStatDetailView(_StudentOwnershipUpdateMixin, generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated, IsGymStaff, IsCoach]
     serializer_class = StudentMonthlyStatSerializer
 
@@ -267,8 +291,10 @@ class CoachMonthlyAnalyticsView(views.APIView):
     def get(self, request, gym_id):
         coach = ensure_coach(request.user, gym_id)
         now = timezone.localtime()
-        year = int(request.query_params.get("year", now.year))
-        month = int(request.query_params.get("month", now.month))
+        year = _int_param(request, "year", now.year)
+        month = _int_param(request, "month", now.month)
+        if not 1 <= month <= 12:
+            raise ValidationError({"month": "ماه باید بین ۱ تا ۱۲ باشد."})
         students = CoachStudent.objects.filter(coach=coach)
         stats = StudentMonthlyStat.objects.filter(coach=coach, year=year, month=month)
         avg_adh = stats.aggregate(a=Avg("adherence_percent"))["a"]

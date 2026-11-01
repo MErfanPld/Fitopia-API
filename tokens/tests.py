@@ -8,7 +8,6 @@ from users.models import User
 from gym.models import Gym
 from subscriptions.models import Plan, UserSubscription
 from tokens.models import GymToken
-from tokens.redis_store import next_midnight
 from gym_panel.models import GymStaffAccess
 
 
@@ -16,10 +15,12 @@ class TokenSystemTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.user = User.objects.create_user(
+            gender="male",
             phone_number="09122220001",
             password="StrongPass123",
         )
         self.staff = User.objects.create_user(
+            gender="male",
             phone_number="09122220002",
             username="gymstaff",
             password="StrongPass123",
@@ -60,17 +61,19 @@ class TokenSystemTests(TestCase):
         self.assertEqual(len(str(code)), 5)
         self.assertTrue(str(code).isdigit())
         self.sub.refresh_from_db()
-        self.assertEqual(self.sub.tokens_used, 1)
-        # اعتبار تا نیمه‌شب
+        # کسر اعتبار فقط پس از تایید باشگاه انجام می‌شود، نه هنگام صدور
+        self.assertEqual(self.sub.tokens_used, 0)
+        # اعتبار ۱۵ دقیقه
         token = GymToken.objects.get(token_code=code)
-        expected = next_midnight()
+        expected = timezone.now() + timedelta(minutes=15)
         self.assertLessEqual(
             abs((token.valid_until - expected).total_seconds()),
-            2,
+            5,
         )
 
     def test_request_token_without_subscription(self):
         other = User.objects.create_user(
+            gender="male",
             phone_number="09122220003", password="StrongPass123"
         )
         self.client.force_authenticate(user=other)
@@ -108,8 +111,11 @@ class TokenSystemTests(TestCase):
             {"token_code": token.token_code},
             format="json",
         )
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        # توکن مصرف‌شده دیگر active نیست → یافت نشد
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertFalse(response.data["valid"])
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.tokens_used, 1)
 
     def test_wrong_gym_staff_cannot_validate(self):
         other_gym = Gym.objects.create(
@@ -120,6 +126,7 @@ class TokenSystemTests(TestCase):
             longitude=51.5,
         )
         other_staff = User.objects.create_user(
+            gender="male",
             phone_number="09122220004",
             username="otherstaff",
             password="StrongPass123",

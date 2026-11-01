@@ -8,6 +8,22 @@ from .models import (
 )
 
 
+class GymScopedValidationMixin:
+    """اطمینان از اینکه FKهای ارسالی متعلق به همان باشگاهِ مسیر (gym_id) هستند."""
+
+    def _ctx_gym_id(self):
+        view = self.context.get("view")
+        gym_id = getattr(view, "kwargs", {}).get("gym_id") if view else None
+        return int(gym_id) if gym_id is not None else None
+
+    def _ensure_same_gym(self, obj, field, gym_attr="gym_id"):
+        gym_id = self._ctx_gym_id()
+        if obj is not None and gym_id is not None and getattr(obj, gym_attr) != gym_id:
+            raise serializers.ValidationError(
+                {field: "این مورد متعلق به این باشگاه نیست."}
+            )
+
+
 class GymOfferingScheduleSerializer(serializers.ModelSerializer):
     class Meta:
         model = GymOfferingSchedule
@@ -21,7 +37,7 @@ class GymOfferingScheduleSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class GymOfferingSerializer(serializers.ModelSerializer):
+class GymOfferingSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
     schedules = GymOfferingScheduleSerializer(many=True, required=False)
     sport_name = serializers.CharField(source="sport.name", read_only=True)
 
@@ -35,6 +51,11 @@ class GymOfferingSerializer(serializers.ModelSerializer):
             "created_at", "updated_at",
         ]
         read_only_fields = ["gym", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        for coach in attrs.get("coaches", []) or []:
+            self._ensure_same_gym(coach, "coaches")
+        return attrs
 
     def create(self, validated_data):
         schedules = validated_data.pop("schedules", [])
@@ -61,7 +82,7 @@ class GymOfferingSerializer(serializers.ModelSerializer):
         return instance
 
 
-class CourseSerializer(serializers.ModelSerializer):
+class CourseSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
     enrollment_count = serializers.IntegerField(read_only=True)
     remaining_capacity = serializers.IntegerField(read_only=True)
     sport_name = serializers.CharField(source="sport.name", read_only=True)
@@ -81,6 +102,8 @@ class CourseSerializer(serializers.ModelSerializer):
         end = attrs.get("end_date") or getattr(self.instance, "end_date", None)
         if start and end and end < start:
             raise serializers.ValidationError("تاریخ پایان نمی‌تواند قبل از شروع باشد.")
+        self._ensure_same_gym(attrs.get("coach"), "coach")
+        self._ensure_same_gym(attrs.get("offering"), "offering")
         return attrs
 
 
@@ -96,7 +119,7 @@ class CourseEnrollmentSerializer(serializers.ModelSerializer):
         read_only_fields = ["enrolled_at"]
 
 
-class GymCustomerExpandedSerializer(serializers.ModelSerializer):
+class GymCustomerExpandedSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
     sessions_remaining_calc = serializers.SerializerMethodField()
 
     class Meta:
@@ -111,13 +134,17 @@ class GymCustomerExpandedSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["gym", "added_by", "created_at", "updated_at", "last_visit_at"]
 
+    def validate(self, attrs):
+        self._ensure_same_gym(attrs.get("coach"), "coach")
+        return attrs
+
     def get_sessions_remaining_calc(self, obj):
         if obj.sessions_total is None:
             return obj.sessions_remaining
         return max(0, (obj.sessions_total or 0) - (obj.sessions_used or 0))
 
 
-class SingleSessionSerializer(serializers.ModelSerializer):
+class SingleSessionSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = SingleSessionPurchase
         fields = [
@@ -125,6 +152,10 @@ class SingleSessionSerializer(serializers.ModelSerializer):
             "purchased_at", "used_at", "expires_at", "transaction",
         ]
         read_only_fields = ["gym", "purchased_at", "used_at", "transaction"]
+
+    def validate(self, attrs):
+        self._ensure_same_gym(attrs.get("customer"), "customer")
+        return attrs
 
 
 class StaffAccessSerializer(serializers.ModelSerializer):
@@ -140,6 +171,12 @@ class StaffAccessSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["gym", "created_at"]
 
+    def validate_role(self, value):
+        valid = {c[0] for c in GymStaffAccess.ROLE_CHOICES}
+        if value not in valid:
+            raise serializers.ValidationError("نقش نامعتبر است.")
+        return value
+
     def get_permission_codes(self, obj):
         return list(obj.permissions.values_list("code", flat=True))
 
@@ -154,6 +191,12 @@ class CheckInSerializer(serializers.Serializer):
         choices=["qr", "token", "manual", "membership"], default="manual"
     )
     sport_id = serializers.IntegerField(required=False, allow_null=True)
+
+    def validate_sport_id(self, value):
+        from gym.models import Sport
+        if value is not None and not Sport.objects.filter(pk=value).exists():
+            raise serializers.ValidationError("رشته ورزشی یافت نشد.")
+        return value
 
 
 class CheckOutSerializer(serializers.Serializer):
@@ -173,7 +216,7 @@ class GymVisitSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class FinanceTransactionSerializer(serializers.ModelSerializer):
+class FinanceTransactionSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = FinanceTransaction
         fields = [
@@ -183,8 +226,21 @@ class FinanceTransactionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["gym", "created_by", "created_at"]
 
+    def validate(self, attrs):
+        self._ensure_same_gym(attrs.get("customer"), "customer")
+        self._ensure_same_gym(attrs.get("course"), "course")
+        employee = attrs.get("employee")
+        gym_id = self._ctx_gym_id()
+        if employee is not None and gym_id is not None:
+            from .models import GymStaffAccess
+            if not GymStaffAccess.objects.filter(user=employee, gym_id=gym_id).exists():
+                raise serializers.ValidationError(
+                    {"employee": "این کاربر از کارکنان این باشگاه نیست."}
+                )
+        return attrs
 
-class CustomerPaymentSerializer(serializers.ModelSerializer):
+
+class CustomerPaymentSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
     remaining_balance = serializers.IntegerField(read_only=True)
 
     class Meta:
@@ -207,10 +263,13 @@ class CustomerPaymentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "مبلغ پرداختی نمی‌تواند از مبلغ قابل پرداخت بیشتر باشد."
             )
+        self._ensure_same_gym(attrs.get("customer"), "customer")
+        self._ensure_same_gym(attrs.get("related_course"), "related_course")
+        self._ensure_same_gym(attrs.get("related_transaction"), "related_transaction")
         return attrs
 
 
-class RefundSerializer(serializers.ModelSerializer):
+class RefundSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = Refund
         fields = [

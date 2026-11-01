@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -43,6 +44,12 @@ def _get_gym_or_403(user, gym_id):
     return get_object_or_404(Gym, id=gym_id)
 
 
+def _require_perm(user, gym_id, code):
+    """مجوز دقیق نقش/کاربر در باشگاه (جلوگیری از BFLA بین نقش‌ها)."""
+    if not user_has_perm(user, gym_id, code):
+        raise PermissionDenied("مجوز کافی ندارید.")
+
+
 def _require_owner_or_employee_manage(user, gym_id):
     """فقط مالک یا کسی با مجوز employee.manage می‌تواند مربی بسازد."""
     access = get_staff_access(user, gym_id)
@@ -62,6 +69,8 @@ def _require_owner_or_employee_manage(user, gym_id):
 class GymPanelLoginView(GenericAPIView):
     serializer_class = GymPanelLoginSerializer
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_login"
 
     @extend_schema(
         request=GymPanelLoginSerializer,
@@ -130,6 +139,7 @@ class GymPanelUpdateView(GenericAPIView):
     )
     def patch(self, request, gym_id):
         gym = _get_gym_or_403(request.user, gym_id)
+        _require_perm(request.user, gym_id, "offering.manage")
         serializer = self.get_serializer(gym, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
@@ -223,6 +233,7 @@ class GymPriceListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         gym_id = self.kwargs["gym_id"]
         gym = _get_gym_or_403(self.request.user, gym_id)
+        _require_perm(self.request.user, gym_id, "offering.manage")
         sport = serializer.validated_data["sport"]
 
         if GymPrice.objects.filter(gym=gym, sport=sport).exists():
@@ -244,7 +255,12 @@ class GymPriceUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
         _get_gym_or_403(self.request.user, gym_id)
         return GymPrice.objects.filter(gym_id=gym_id)
 
+    def perform_update(self, serializer):
+        _require_perm(self.request.user, self.kwargs["gym_id"], "offering.manage")
+        serializer.save()
+
     def perform_destroy(self, instance):
+        _require_perm(self.request.user, self.kwargs["gym_id"], "offering.manage")
         gym = instance.gym
         sport = instance.sport
         instance.delete()
@@ -353,6 +369,7 @@ class GymCustomerListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         gym_id = self.kwargs["gym_id"]
         _get_gym_or_403(self.request.user, gym_id)
+        _require_perm(self.request.user, gym_id, "customer.view")
         qs = GymCustomer.objects.filter(gym_id=gym_id).select_related("sport", "added_by")
 
         search = self.request.query_params.get("search")
@@ -370,6 +387,7 @@ class GymCustomerListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         gym_id = self.kwargs["gym_id"]
         gym = _get_gym_or_403(self.request.user, gym_id)
+        _require_perm(self.request.user, gym_id, "customer.create")
         serializer.save(
             gym=gym,
             source="manual",
@@ -387,3 +405,15 @@ class GymCustomerUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
         gym_id = self.kwargs["gym_id"]
         _get_gym_or_403(self.request.user, gym_id)
         return GymCustomer.objects.filter(gym_id=gym_id)
+
+    def retrieve(self, request, *args, **kwargs):
+        _require_perm(request.user, self.kwargs["gym_id"], "customer.view")
+        return super().retrieve(request, *args, **kwargs)
+
+    def perform_update(self, serializer):
+        _require_perm(self.request.user, self.kwargs["gym_id"], "customer.update")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        _require_perm(self.request.user, self.kwargs["gym_id"], "customer.delete")
+        instance.delete()

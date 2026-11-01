@@ -14,10 +14,12 @@ class ManagementExpansionTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.owner = User.objects.create_user(
+            gender="male",
             phone_number="09130000001", username="owner1",
             password="StrongPass123", is_staff_user=True,
         )
         self.other_owner = User.objects.create_user(
+            gender="male",
             phone_number="09130000002", username="owner2",
             password="StrongPass123", is_staff_user=True,
         )
@@ -171,6 +173,7 @@ class ManagementExpansionTests(TestCase):
 
     def test_employee_create(self):
         emp_user = User.objects.create_user(
+            gender="male",
             phone_number="09130000009", username="emp1", password="StrongPass123"
         )
         response = self.client.post(

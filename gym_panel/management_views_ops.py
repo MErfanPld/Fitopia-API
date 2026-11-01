@@ -47,6 +47,26 @@ def _audit(user, gym, action, obj=None, metadata=None):
     )
 
 
+def _caller_is_owner(user, gym_id):
+    access = get_staff_access(user, gym_id)
+    return bool(access and access.role == "owner")
+
+
+def _guard_employee_change(request, gym_id, target_access=None, new_role=None):
+    """
+    جلوگیری از ارتقای سطح دسترسی: فقط مالک می‌تواند نقش «مالک» بدهد/تغییر دهد/حذف کند
+    و هیچ‌کس نمی‌تواند دسترسی خودش را ویرایش کند.
+    """
+    is_owner = _caller_is_owner(request.user, gym_id)
+    if new_role == "owner" and not is_owner:
+        raise PermissionDenied("فقط مالک می‌تواند نقش مالک اعطا کند.")
+    if target_access is not None:
+        if target_access.role == "owner" and not is_owner:
+            raise PermissionDenied("فقط مالک می‌تواند دسترسی مالک را تغییر دهد.")
+        if target_access.user_id == request.user.id and not is_owner:
+            raise PermissionDenied("نمی‌توانید دسترسی خودتان را تغییر دهید.")
+
+
 @extend_schema(tags=["gym-mgmt-employees"])
 class EmployeeListCreateView(generics.ListCreateAPIView):
     serializer_class = StaffAccessSerializer
@@ -61,6 +81,13 @@ class EmployeeListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         gym = _gym_or_403(self.request.user, self.kwargs["gym_id"])
         _require_perm(self.request.user, gym.id, "employee.manage")
+        _guard_employee_change(
+            self.request, gym.id, new_role=serializer.validated_data.get("role")
+        )
+        if GymStaffAccess.objects.filter(
+            gym=gym, user=serializer.validated_data["user"]
+        ).exists():
+            raise ValidationError({"user": "این کاربر قبلاً برای این باشگاه ثبت شده است."})
         access = serializer.save(gym=gym)
         user = access.user
         if not user.is_staff_user:
@@ -81,11 +108,21 @@ class EmployeeDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_update(self, serializer):
         _require_perm(self.request.user, self.kwargs["gym_id"], "employee.manage")
+        _guard_employee_change(
+            self.request, self.kwargs["gym_id"],
+            target_access=serializer.instance,
+            new_role=serializer.validated_data.get("role"),
+        )
+        if "user" in serializer.validated_data and (
+            serializer.validated_data["user"].pk != serializer.instance.user_id
+        ):
+            raise ValidationError({"user": "تغییر کاربر یک دسترسی مجاز نیست."})
         access = serializer.save()
         _audit(self.request.user, access.gym, "employee.update", access)
 
     def perform_destroy(self, instance):
         _require_perm(self.request.user, self.kwargs["gym_id"], "employee.manage")
+        _guard_employee_change(self.request, self.kwargs["gym_id"], target_access=instance)
         _audit(self.request.user, instance.gym, "employee.delete", instance)
         instance.delete()
 
@@ -98,6 +135,7 @@ class EmployeePermissionsView(views.APIView):
         gym = _gym_or_403(request.user, gym_id)
         _require_perm(request.user, gym_id, "employee.manage")
         access = get_object_or_404(GymStaffAccess, id=pk, gym_id=gym_id)
+        _guard_employee_change(request, gym_id, target_access=access)
         ser = StaffPermissionAssignSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         valid_codes = {c[0] for c in StaffPermission.CODE_CHOICES}
@@ -187,7 +225,10 @@ class AttendanceListView(generics.ListAPIView):
             qs = qs.filter(created_at__date=today)
         customer_id = self.request.query_params.get("customer_id")
         if customer_id:
-            qs = qs.filter(customer_id=customer_id)
+            try:
+                qs = qs.filter(customer_id=int(customer_id))
+            except (TypeError, ValueError):
+                raise ValidationError({"customer_id": "باید عدد صحیح باشد."})
         return qs
 
 
@@ -278,19 +319,26 @@ class RefundCreateView(generics.CreateAPIView):
     def perform_create(self, serializer):
         gym = _gym_or_403(self.request.user, self.kwargs["gym_id"])
         _require_perm(self.request.user, gym.id, "finance.refund")
-        tx = serializer.validated_data["original_transaction"]
-        if tx.gym_id != gym.id:
-            raise ValidationError("تراکنش متعلق به این باشگاه نیست.")
-        refund = serializer.save(
-            gym=gym, operator=self.request.user, status="completed",
-            completed_at=timezone.now(),
-        )
-        total_refunded = Refund.objects.filter(
-            original_transaction=tx, status="completed"
-        ).aggregate(s=Sum("amount"))["s"] or 0
-        if total_refunded >= tx.amount:
-            tx.status = "refunded"
-            tx.save(update_fields=["status"])
+        with transaction.atomic():
+            tx = FinanceTransaction.objects.select_for_update().get(
+                pk=serializer.validated_data["original_transaction"].pk
+            )
+            if tx.gym_id != gym.id:
+                raise ValidationError("تراکنش متعلق به این باشگاه نیست.")
+            already = Refund.objects.filter(
+                original_transaction=tx, status="completed"
+            ).aggregate(s=Sum("amount"))["s"] or 0
+            if already + serializer.validated_data["amount"] > tx.amount:
+                raise ValidationError(
+                    "مجموع استردادها نمی‌تواند از مبلغ تراکنش بیشتر شود."
+                )
+            refund = serializer.save(
+                gym=gym, operator=self.request.user, status="completed",
+                completed_at=timezone.now(),
+            )
+            if already + refund.amount >= tx.amount:
+                tx.status = "refunded"
+                tx.save(update_fields=["status"])
         _audit(self.request.user, gym, "refund.create", refund)
 
 

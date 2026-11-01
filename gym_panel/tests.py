@@ -14,12 +14,14 @@ class GymCustomerUpdateDeleteRegressionTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.owner = User.objects.create_user(
+            gender="male",
             phone_number="09120000010",
             username="gym_owner",
             password="testpass123",
             is_staff_user=True,
         )
         self.other = User.objects.create_user(
+            gender="male",
             phone_number="09120000011",
             username="other_owner",
             password="testpass123",

@@ -1,4 +1,6 @@
 from rest_framework import serializers
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 
 from .models import *
@@ -16,6 +18,10 @@ class GymCoachSerializer(serializers.ModelSerializer):
         required=False, write_only=True, min_length=6, style={"input_type": "password"}
     )
     phone_number = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    gender = serializers.ChoiceField(
+        choices=User.GENDER_CHOICES, required=False, write_only=True,
+        help_text="جنسیت حساب ورود مربی (پیش‌فرض male)",
+    )
 
     user_id = serializers.IntegerField(source="user.id", read_only=True, allow_null=True)
     login_username = serializers.CharField(source="user.username", read_only=True, allow_null=True)
@@ -39,6 +45,7 @@ class GymCoachSerializer(serializers.ModelSerializer):
             "username",
             "password",
             "phone_number",
+            "gender",
         ]
         extra_kwargs = {
             "specialty": {"required": False, "allow_blank": True},
@@ -75,6 +82,24 @@ class GymCoachSerializer(serializers.ModelSerializer):
             if qs_phone.exists():
                 raise serializers.ValidationError({"phone_number": "این شماره موبایل قبلاً ثبت شده است."})
 
+        if password:
+            try:
+                validate_password(password)
+            except DjangoValidationError as e:
+                raise serializers.ValidationError({"password": list(e.messages)})
+
+        # جلوگیری از تصاحب حساب: مالک یک باشگاه نباید اعتبارنامهٔ کاربری را عوض کند
+        # که در باشگاه دیگری نقش دارد یا ادمین پلتفرم است.
+        if self.instance is not None and self.instance.user_id and wants_account:
+            target = self.instance.user
+            elsewhere = GymStaffAccess.objects.filter(user=target).exclude(
+                gym_id=self.instance.gym_id
+            ).exists()
+            if target.is_staff or target.is_superuser or elsewhere:
+                raise serializers.ValidationError(
+                    "این حساب در جای دیگری نیز استفاده می‌شود؛ تغییر اطلاعات ورود مجاز نیست."
+                )
+
         attrs["username"] = username or None
         attrs["phone_number"] = phone or None
         return attrs
@@ -98,6 +123,7 @@ class GymCoachSerializer(serializers.ModelSerializer):
         username = validated_data.pop("username", None)
         password = validated_data.pop("password", None)
         phone_number = validated_data.pop("phone_number", None)
+        gender = validated_data.pop("gender", None) or User.GENDER_MALE
 
         if not username and not phone_number and not password:
             return existing_user
@@ -123,6 +149,7 @@ class GymCoachSerializer(serializers.ModelSerializer):
                 phone_number=phone_number,
                 password=password,
                 full_name=validated_data.get("full_name") or username,
+                gender=gender,
                 is_staff_user=True,
                 is_active=True,
             )

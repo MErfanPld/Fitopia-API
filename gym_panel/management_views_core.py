@@ -137,33 +137,43 @@ class CourseEnrollView(views.APIView):
     def post(self, request, gym_id, course_id):
         gym = _gym_or_403(request.user, gym_id)
         _require_perm(request.user, gym_id, "course.enroll")
-        course = get_object_or_404(Course, id=course_id, gym_id=gym_id)
         customer_id = request.data.get("customer")
         if not customer_id:
             raise ValidationError({"customer": "الزامی است."})
+        try:
+            customer_id = int(customer_id)
+        except (TypeError, ValueError):
+            raise ValidationError({"customer": "شناسه نامعتبر است."})
         customer = get_object_or_404(GymCustomer, id=customer_id)
         if customer.gym_id != gym.id:
             raise ValidationError("مشتری متعلق به این باشگاه نیست.")
-        if course.remaining_capacity <= 0:
-            raise ValidationError("ظرفیت دوره تکمیل است.")
-        if CourseEnrollment.objects.filter(
-            course=course, customer=customer, status="active"
-        ).exists():
-            raise ValidationError("این مشتری قبلاً در دوره ثبت‌نام شده است.")
-        price_paid = request.data.get("price_paid", course.price)
-        try:
-            price_paid = int(price_paid)
-        except (TypeError, ValueError):
-            price_paid = course.price
-        enrollment = CourseEnrollment.objects.create(
-            course=course,
-            customer=customer,
-            price_paid=price_paid,
-            status="active",
-        )
-        if course.remaining_capacity <= 0:
-            course.status = "full"
-            course.save(update_fields=["status"])
+        price_paid = request.data.get("price_paid", None)
+        with transaction.atomic():
+            # قفل ردیف دوره تا ثبت‌نام هم‌زمان از ظرفیت عبور نکند
+            course = get_object_or_404(
+                Course.objects.select_for_update(), id=course_id, gym_id=gym_id
+            )
+            if course.remaining_capacity <= 0:
+                raise ValidationError("ظرفیت دوره تکمیل است.")
+            if CourseEnrollment.objects.filter(
+                course=course, customer=customer, status="active"
+            ).exists():
+                raise ValidationError("این مشتری قبلاً در دوره ثبت‌نام شده است.")
+            try:
+                price_paid = course.price if price_paid is None else int(price_paid)
+            except (TypeError, ValueError):
+                price_paid = course.price
+            if price_paid < 0:
+                raise ValidationError({"price_paid": "مبلغ نمی‌تواند منفی باشد."})
+            enrollment = CourseEnrollment.objects.create(
+                course=course,
+                customer=customer,
+                price_paid=price_paid,
+                status="active",
+            )
+            if course.remaining_capacity <= 0:
+                course.status = "full"
+                course.save(update_fields=["status"])
         _audit(request.user, gym, "course.enroll", enrollment)
         return Response(
             CourseEnrollmentSerializer(enrollment).data,

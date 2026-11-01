@@ -1,4 +1,4 @@
-from math import radians, sin, cos, sqrt, atan2
+from math import radians, sin, cos, sqrt, atan2, isfinite
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -207,6 +207,15 @@ class NearbyGymsAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        if not (
+            isfinite(user_lat) and isfinite(user_lon)
+            and -90 <= user_lat <= 90 and -180 <= user_lon <= 180
+        ):
+            return Response(
+                {"detail": "lat یا lon خارج از محدوده معتبر است."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         try:
 
             radius = float(
@@ -219,6 +228,10 @@ class NearbyGymsAPIView(APIView):
         except (TypeError, ValueError):
 
             radius = 10
+
+        if not isfinite(radius) or radius <= 0:
+            radius = 10
+        radius = min(radius, 500)
 
         gyms = Gym.objects.all()
 

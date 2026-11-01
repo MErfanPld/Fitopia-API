@@ -1,4 +1,6 @@
 from django.contrib import messages
+from django.core.cache import cache
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib.auth import get_user_model, login, logout
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
@@ -32,12 +34,37 @@ def _save_gallery(request, gym):
     return count
 
 
+LOGIN_MAX_FAILURES = 10
+LOGIN_LOCK_SECONDS = 15 * 60
+
+
+def _login_key(request):
+    ip = request.META.get("REMOTE_ADDR", "unknown")
+    return f"platform_admin_login_fail:{ip}"
+
+
+def _login_blocked(request):
+    return (cache.get(_login_key(request)) or 0) >= LOGIN_MAX_FAILURES
+
+
+def _login_failed(request):
+    key = _login_key(request)
+    cache.add(key, 0, LOGIN_LOCK_SECONDS)
+    try:
+        cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, LOGIN_LOCK_SECONDS)
+
+
 @require_http_methods(["GET", "POST"])
 def login_view(request):
     if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
         return redirect("platform_admin:dashboard")
 
     form = LoginForm(request.POST or None)
+    if request.method == "POST" and _login_blocked(request):
+        messages.error(request, "تعداد تلاش‌های ناموفق زیاد است؛ چند دقیقه بعد دوباره تلاش کنید.")
+        return render(request, "platform_admin/login.html", {"form": form}, status=429)
     if request.method == "POST" and form.is_valid():
         identifier = form.cleaned_data["username"].strip()
         password = form.cleaned_data["password"]
@@ -55,10 +82,18 @@ def login_view(request):
                     user,
                     backend="django.contrib.auth.backends.ModelBackend",
                 )
+                cache.delete(_login_key(request))
                 messages.success(request, f"خوش آمدید، {user.full_name or user}")
-                next_url = request.GET.get("next") or "platform_admin:dashboard"
-                return redirect(next_url)
+                next_url = request.GET.get("next") or ""
+                if next_url and url_has_allowed_host_and_scheme(
+                    next_url,
+                    allowed_hosts={request.get_host()},
+                    require_https=request.is_secure(),
+                ):
+                    return redirect(next_url)
+                return redirect("platform_admin:dashboard")
         else:
+            _login_failed(request)
             messages.error(request, "نام کاربری یا رمز اشتباه است.")
 
     return render(request, "platform_admin/login.html", {"form": form})
@@ -113,6 +148,13 @@ def users_list(request):
 @require_http_methods(["GET", "POST"])
 def user_detail(request, pk):
     user_obj = get_object_or_404(User, pk=pk)
+    if (
+        request.method == "POST"
+        and user_obj.is_superuser
+        and not request.user.is_superuser
+    ):
+        messages.error(request, "اجازه ویرایش سوپریوزر را ندارید.")
+        return redirect("platform_admin:user_detail", pk=pk)
     form = UserEditForm(request.POST or None, instance=user_obj)
     if request.method == "POST" and form.is_valid():
         form.save()
@@ -334,10 +376,13 @@ def tickets_list(request):
     )
 
 
+TICKET_EDITABLE_FIELDS = {"name", "address", "latitude", "longitude"}
+
+
 def _apply_ticket(cr):
     if cr.request_type == "field_edit":
         for field, value in (cr.payload or {}).items():
-            if hasattr(cr.gym, field):
+            if field in TICKET_EDITABLE_FIELDS:
                 setattr(cr.gym, field, value)
         cr.gym.save()
     elif cr.request_type == "new_sport":

@@ -148,12 +148,25 @@ class GymToken(models.Model):
             if not locked.gym_id:
                 return False
 
+            # اشتراک را قفل کن و اعتبار آن را دوباره بسنج؛ بدون این کار چند
+            # توکن هم‌زمان (باشگاه‌های مختلف) می‌توانند سهمیه را رد کنند.
+            from subscriptions.models import UserSubscription
+
+            sub = UserSubscription.objects.select_for_update().get(
+                pk=locked.subscription_id
+            )
+            if (
+                sub.status != "active"
+                or sub.end_date <= timezone.now()
+                or sub.tokens_remaining <= 0
+            ):
+                return False
+
             locked.status = "used"
             locked.used_at = timezone.now()
             locked.save(update_fields=["status", "used_at"])
 
             # کسر اعتبار فقط بعد از تایید باشگاه‌دار
-            sub = locked.subscription
             sub.tokens_used = (sub.tokens_used or 0) + 1
             sub.save(update_fields=["tokens_used"])
 

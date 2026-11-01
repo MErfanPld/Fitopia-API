@@ -4,6 +4,8 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 
 from users.models import User
 
+MAX_AVATAR_BYTES = 2 * 1024 * 1024
+
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
@@ -114,6 +116,11 @@ class UserProfileUpdateSerializer(serializers.ModelSerializer):
             "birth_date",
             "avatar",
         )
+
+    def validate_avatar(self, value):
+        if value and getattr(value, "size", 0) > MAX_AVATAR_BYTES:
+            raise serializers.ValidationError("حجم تصویر نباید بیش از ۲ مگابایت باشد.")
+        return value
 
     def validate_username(self, value):
         if value:

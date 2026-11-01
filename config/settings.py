@@ -207,6 +207,11 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": "200/hour",
         "user": "2000/hour",
+        # محافظت brute-force (ScopedRateThrottle)
+        "auth_login": os.environ.get("THROTTLE_AUTH_LOGIN", "10/min"),
+        "auth_register": os.environ.get("THROTTLE_AUTH_REGISTER", "20/hour"),
+        "auth_password": os.environ.get("THROTTLE_AUTH_PASSWORD", "10/hour"),
+        "token_scan": os.environ.get("THROTTLE_TOKEN_SCAN", "120/min"),
     },
 }
 
@@ -230,7 +235,12 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
+    SECURE_REFERRER_POLICY = "same-origin"
     if DJANGO_HTTPS:
+        # HSTS فقط با مقدار صریح env فعال می‌شود (اشتباه در آن برگشت‌پذیر نیست)
+        SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "0") or 0)
+        SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
+        SESSION_COOKIE_HTTPONLY = True
         SESSION_COOKIE_SECURE = True
         CSRF_COOKIE_SECURE = True
         SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", "false").lower() in (
