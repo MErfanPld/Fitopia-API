@@ -2,32 +2,32 @@
 {% block title %}{{ title }}{% endblock %}
 {% block header_title %}پلن{% endblock %}
 {% block content %}
-<div class="topbar">
-  <h2><i class="bi bi-box-seam"></i> {{ title }}</h2>
-  <div class="d-flex gap-2">
-    {% if plan %}
-    <form method="post" action="{% url 'platform_admin:plan_delete' plan.pk %}" onsubmit="return confirm('حذف پلن؟ فقط اگر اشتراک نداشته باشد.');">
-      {% csrf_token %}
-      <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> حذف</button>
-    </form>
-    {% endif %}
-    <a href="{% url 'platform_admin:plans_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
-  </div>
+<div class="page-head">
+  <div><h2><i class="bi bi-box-seam"></i> {{ title }}</h2></div>
+  <div class="page-actions"><a href="{% url 'platform_admin:plans_list' %}" class="btn btn-soft"><i class="bi bi-arrow-right"></i> بازگشت</a></div>
 </div>
-<div class="card-fp col-12 col-lg-8">
-  <form method="post">{% csrf_token %}
-    {% for field in form %}
-    <div class="mb-3 {% if field.field.widget.input_type == 'checkbox' %}form-check{% endif %}">
-      {% if field.field.widget.input_type == 'checkbox' %}
-        {{ field }} <label class="form-check-label">{{ field.label }}</label>
-      {% else %}
-        <label class="form-label fw-semibold">{{ field.label }}</label>
-        {{ field }}
-      {% endif %}
-      {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+<div class="form-card">
+  <form method="post" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-section">
+      <div class="form-section-title"><i class="bi bi-info-circle"></i> مشخصات پلن</div>
+      <div class="row">
+        {% for field in form %}
+          <div class="{% if field.name == 'gyms' or field.name == 'description' or field.name == 'name' %}col-12{% else %}col-12 col-md-6{% endif %}">{% include "platform_admin/_field.html" with field=field %}</div>
+        {% endfor %}
+      </div>
     </div>
-    {% endfor %}
-    <button class="btn btn-fp"><i class="bi bi-check2"></i> ذخیره</button>
+    <div class="form-actions">
+      <button class="btn btn-fp px-4"><i class="bi bi-check2"></i> ذخیره</button>
+      <a href="{% url 'platform_admin:plans_list' %}" class="btn btn-soft">انصراف</a>
+    </div>
   </form>
+  {% if plan %}
+  <div class="danger-zone mt-4">
+    <div><strong>حذف پلن</strong><div class="small" style="color:var(--fp-muted)">فقط وقتی اشتراکی روی پلن نباشد ممکن است.</div></div>
+    <form method="post" action="{% url 'platform_admin:plan_delete' plan.pk %}" data-confirm="پلن حذف شود؟">{% csrf_token %}
+      <button class="btn btn-outline-danger"><i class="bi bi-trash"></i> حذف</button></form>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

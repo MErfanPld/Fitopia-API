@@ -2,9 +2,9 @@
 {% block title %}تیکت #{{ ticket.id }}{% endblock %}
 {% block header_title %}تیکت{% endblock %}
 {% block content %}
-<div class="topbar">
-  <h2><i class="bi bi-ticket-detailed"></i> #{{ ticket.id }} — {{ ticket.gym.name }}</h2>
-  <a href="{% url 'platform_admin:tickets_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> لیست</a>
+<div class="page-head">
+  <div><h2><i class="bi bi-ticket-detailed"></i> تیکت #{{ ticket.id }} — {{ ticket.gym.name }}</h2></div>
+  <div class="page-actions"><a href="{% url 'platform_admin:tickets_list' %}" class="btn btn-soft"><i class="bi bi-arrow-right"></i> لیست</a></div>
 </div>
 <div class="row g-3">
   <div class="col-12 col-lg-5">
@@ -15,7 +15,7 @@
       <p class="mb-2 small"><strong>درخواست‌دهنده:</strong> {{ ticket.requested_by|default:"—" }}</p>
       <p class="mb-2 small"><strong>تاریخ:</strong> {{ ticket.created_at|date:"Y/m/d H:i" }}</p>
       <p class="mb-2 small"><strong>یادداشت:</strong> {{ ticket.admin_note|default:"—" }}</p>
-      <pre class="p-3 rounded-3 small mt-2" style="white-space:pre-wrap;background:var(--fp-surface-2);border:1px solid var(--fp-border);color:var(--fp-text)">{{ ticket.payload }}</pre>
+      <pre class="pre-box mt-2 mb-0">{{ ticket.payload }}</pre>
     </div>
     {% if ticket.status == 'pending' or form %}
     <div class="card-fp">
@@ -25,10 +25,10 @@
         <div class="mb-3"><label class="form-label fw-semibold">{{ form.message.label }}</label>{{ form.message }}</div>
         <div class="d-flex gap-2 flex-wrap">
           {% if ticket.status == 'pending' %}
-          <button name="action" value="approve" class="btn btn-success btn-sm"><i class="bi bi-check-lg"></i> تایید</button>
-          <button name="action" value="reject" class="btn btn-danger btn-sm"><i class="bi bi-x-lg"></i> رد</button>
+          <button name="action" value="approve" class="btn btn-success"><i class="bi bi-check-lg"></i> تایید</button>
+          <button name="action" value="reject" class="btn btn-danger"><i class="bi bi-x-lg"></i> رد</button>
           {% endif %}
-          <button name="action" value="reply" class="btn btn-outline-fp btn-sm"><i class="bi bi-send"></i> پیام</button>
+          <button name="action" value="reply" class="btn btn-soft"><i class="bi bi-send"></i> پیام</button>
         </div>
       </form>
     </div>
@@ -37,15 +37,14 @@
   <div class="col-12 col-lg-7">
     <div class="card-fp">
       <div class="card-title-fp"><i class="bi bi-chat-dots"></i> گفتگو</div>
+      <div class="chat">
       {% for m in msgs %}
-      <div class="mb-3 p-3 rounded-3" style="{% if m.sender_role == 'admin' %}background:var(--fp-primary-soft);border-right:3px solid var(--fp-primary){% else %}background:var(--fp-surface-2);border-right:3px solid var(--fp-muted){% endif %}">
-        <div class="small mb-1" style="color:var(--fp-muted)">
-          <i class="bi bi-{% if m.sender_role == 'admin' %}shield-check{% else %}person{% endif %}"></i>
-          {{ m.get_sender_role_display }} · {{ m.created_at|date:"Y/m/d H:i" }}
-        </div>
+      <div class="bubble {% if m.sender_role == 'admin' %}admin{% else %}gym{% endif %}">
+        <div class="meta"><i class="bi bi-{% if m.sender_role == 'admin' %}shield-check{% else %}person{% endif %}"></i> {{ m.get_sender_role_display }} · {{ m.created_at|date:"Y/m/d H:i" }}</div>
         <div>{{ m.message }}</div>
       </div>
-      {% empty %}<p style="color:var(--fp-muted)"><i class="bi bi-chat"></i> پیامی نیست</p>{% endfor %}
+      {% empty %}{% include "platform_admin/_empty.html" with icon="chat" text="هنوز پیامی نیست" %}{% endfor %}
+      </div>
     </div>
   </div>
 </div>

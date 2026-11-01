@@ -1,59 +1,39 @@
 {% extends "platform_admin/base.html" %}
+{% load fp_extras %}
 {% block title %}پلن‌ها{% endblock %}
 {% block header_title %}پلن‌ها{% endblock %}
 {% block content %}
-<div class="topbar">
-  <h2><i class="bi bi-box-seam"></i> پلن‌های اشتراک</h2>
-  <a href="{% url 'platform_admin:plan_create' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> جدید</a>
+<div class="page-head">
+  <div><h2><i class="bi bi-box-seam"></i> پلن‌های اشتراک</h2><div class="sub">قیمت، مدت و تعداد توکن هر پلن</div></div>
+  <div class="page-actions"><a href="{% url 'platform_admin:plan_create' %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> پلن جدید</a></div>
 </div>
-
-<div class="table-wrap table-desktop">
+<div class="table-wrap">
   <div class="table-scroll">
-    <table class="table-modern">
-      <thead>
-        <tr>
-          <th>نام</th><th>قیمت</th><th>روز</th><th>توکن</th><th>اشتراک‌ها</th><th>فعال</th><th>عملیات</th>
-        </tr>
-      </thead>
+    <table class="table-modern stack">
+      <thead><tr><th>پلن</th><th>قیمت (تومان)</th><th>مدت</th><th>توکن</th><th>اشتراک‌ها</th><th>وضعیت</th><th></th></tr></thead>
       <tbody>
       {% for p in plans %}
         <tr>
-          <td class="fw-semibold">{{ p.name }}</td>
-          <td>{{ p.price|floatformat:0 }} تومان</td>
-          <td>{{ p.duration_days }}</td>
-          <td>{{ p.token_count }}</td>
-          <td><span class="badge" style="background:var(--fp-surface-2);color:var(--fp-text);border:1px solid var(--fp-border)">{{ p.sub_count }}</span></td>
-          <td>{% if p.is_active %}<span class="badge badge-active"><i class="bi bi-check"></i></span>{% else %}<span class="badge badge-muted">—</span>{% endif %}</td>
-          <td class="d-flex gap-1">
-            <a href="{% url 'platform_admin:plan_edit' p.pk %}" class="btn btn-sm btn-outline-fp" title="ویرایش"><i class="bi bi-pencil"></i></a>
+          <td data-label="پلن"><span class="cell-title">{{ p.name }}</span></td>
+          <td data-label="قیمت" class="num">{{ p.price|money }}</td>
+          <td data-label="مدت" class="num">{{ p.duration_days }} روز</td>
+          <td data-label="توکن" class="num">{{ p.token_count }}</td>
+          <td data-label="اشتراک‌ها"><span class="tag">{{ p.sub_count }}</span></td>
+          <td data-label="وضعیت">{% if p.is_active %}<span class="badge badge-active">فعال</span>{% else %}<span class="badge badge-muted">غیرفعال</span>{% endif %}</td>
+          <td data-label="" class="actions"><div class="row-actions">
+            <a href="{% url 'platform_admin:plan_edit' p.pk %}" class="btn btn-soft btn-icon" title="ویرایش"><i class="bi bi-pencil"></i></a>
             {% if p.sub_count == 0 %}
-            <form method="post" action="{% url 'platform_admin:plan_delete' p.pk %}" onsubmit="return confirm('حذف پلن؟');">
-              {% csrf_token %}
-              <button class="btn btn-sm btn-outline-danger" title="حذف"><i class="bi bi-trash"></i></button>
+            <form method="post" action="{% url 'platform_admin:plan_delete' p.pk %}" data-confirm="پلن «{{ p.name }}» حذف شود؟">{% csrf_token %}
+              <button class="btn btn-danger-soft btn-icon" title="حذف"><i class="bi bi-trash"></i></button>
             </form>
             {% endif %}
-          </td>
+          </div></td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="text-center py-5" style="color:var(--fp-muted)">پلنی نیست</td></tr>
+        <tr><td colspan="7">{% include "platform_admin/_empty.html" with icon="box-seam" text="پلنی تعریف نشده" cta_url="/panel/plans/new/" cta_label="ساخت پلن" %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-</div>
-
-<div class="mobile-cards">
-  {% for p in plans %}
-  <div class="m-card">
-    <div class="d-flex justify-content-between mb-2">
-      <strong>{{ p.name }}</strong>
-      <a href="{% url 'platform_admin:plan_edit' p.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i></a>
-    </div>
-    <div class="m-card-row"><span class="m-card-label">قیمت</span><span>{{ p.price|floatformat:0 }} ت</span></div>
-    <div class="m-card-row"><span class="m-card-label">مدت / توکن</span><span>{{ p.duration_days }} روز · {{ p.token_count }} توکن</span></div>
-  </div>
-  {% empty %}
-  <p class="text-center py-4" style="color:var(--fp-muted)">پلنی نیست</p>
-  {% endfor %}
 </div>
 {% endblock %}

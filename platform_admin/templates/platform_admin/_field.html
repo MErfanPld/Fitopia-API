@@ -1,0 +1,16 @@
+{# یک فیلد فرم با برچسب، راهنما و خطا. استفاده: include "_field.html" with field=form.x #}
+{% if field.field.widget.input_type == 'checkbox' %}
+<div class="form-check form-switch my-2">
+  {{ field }}
+  <label class="form-check-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+  {% for e in field.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+</div>
+{% else %}
+<div class="mb-3">
+  <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span style="color:var(--fp-bad)">*</span>{% endif %}</label>
+  {{ field }}
+  {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+  {% for e in field.errors %}<div class="field-error"><i class="bi bi-exclamation-circle"></i> {{ e }}</div>{% endfor %}
+</div>
+{% endif %}

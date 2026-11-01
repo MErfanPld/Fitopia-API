@@ -1,0 +1,5 @@
+<div class="empty-state"><i class="bi bi-{{ icon|default:'inbox' }}"></i>
+  <div class="fw-semibold mb-1" style="color:var(--fp-text)">{{ text|default:"موردی یافت نشد" }}</div>
+  {% if hint %}<div class="small">{{ hint }}</div>{% endif %}
+  {% if cta_url %}<a href="{{ cta_url }}" class="btn btn-sm btn-fp mt-3"><i class="bi bi-plus-lg"></i> {{ cta_label|default:"افزودن" }}</a>{% endif %}
+</div>

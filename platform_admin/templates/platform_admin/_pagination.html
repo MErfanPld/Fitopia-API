@@ -1,0 +1,22 @@
+{% load fp_extras %}
+{% if page_obj.has_other_pages %}
+<nav class="mt-3" aria-label="صفحه‌بندی">
+  <ul class="pagination justify-content-center mb-1">
+    {% if page_obj.has_previous %}
+      <li class="page-item"><a class="page-link" href="{% qs page=page_obj.previous_page_number %}" aria-label="قبلی"><i class="bi bi-chevron-right"></i></a></li>
+    {% endif %}
+    {% page_window page_obj as pages %}
+    {% if pages.0 > 1 %}<li class="page-item"><a class="page-link" href="{% qs page=1 %}">1</a></li>{% if pages.0 > 2 %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}{% endif %}
+    {% for n in pages %}
+      <li class="page-item {% if n == page_obj.number %}active{% endif %}"><a class="page-link" href="{% qs page=n %}">{{ n }}</a></li>
+    {% endfor %}
+    {% with last=page_obj.paginator.num_pages %}
+    {% if pages|last < last %}{% if pages|last < last|add:"-1" %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}<li class="page-item"><a class="page-link" href="{% qs page=last %}">{{ last }}</a></li>{% endif %}
+    {% endwith %}
+    {% if page_obj.has_next %}
+      <li class="page-item"><a class="page-link" href="{% qs page=page_obj.next_page_number %}" aria-label="بعدی"><i class="bi bi-chevron-left"></i></a></li>
+    {% endif %}
+  </ul>
+  <div class="text-center result-count">{{ page_obj.paginator.count }} مورد · صفحهٔ {{ page_obj.number }} از {{ page_obj.paginator.num_pages }}</div>
+</nav>
+{% endif %}

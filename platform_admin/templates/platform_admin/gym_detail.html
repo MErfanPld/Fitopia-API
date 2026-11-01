@@ -2,9 +2,9 @@
 {% block title %}{{ gym.name }}{% endblock %}
 {% block header_title %}باشگاه{% endblock %}
 {% block content %}
-<div class="topbar">
-  <h2><i class="bi bi-building"></i> {{ gym.name }}</h2>
-  <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> لیست</a>
+<div class="page-head">
+  <div><h2><i class="bi bi-building"></i> {{ gym.name }}</h2><div class="sub">ویرایش اطلاعات، کارکنان و تیکت‌ها</div></div>
+  <div class="page-actions"><a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-soft"><i class="bi bi-arrow-right"></i> لیست</a></div>
 </div>
 <div class="row g-3">
   <div class="col-12 col-lg-7">
@@ -14,16 +14,11 @@
         <div class="row g-3">
         {% for field in form %}
           <div class="col-12 col-md-6 {% if field.name == 'description' or field.name == 'rules' or field.name == 'address' or field.name == 'sports' or field.name == 'facilities' %}col-md-12{% endif %}">
-            {% if field.field.widget.input_type == 'checkbox' %}
-              <div class="form-check mt-3">{{ field }} <label class="form-check-label">{{ field.label }}</label></div>
-            {% else %}
-              <label class="form-label fw-semibold">{{ field.label }}</label>
-              {{ field }}
-            {% endif %}
+            {% include "platform_admin/_field.html" with field=field %}
           </div>
         {% endfor %}
         </div>
-        <button class="btn btn-fp mt-3"><i class="bi bi-check2"></i> ذخیره</button>
+        <div class="form-actions mt-3"><button class="btn btn-fp px-4"><i class="bi bi-check2"></i> ذخیره</button></div>
       </form>
     </div>
   </div>
@@ -35,7 +30,7 @@
         <span>{{ s.user }} · {{ s.get_role_display }}</span>
         {% if not s.is_active %}<span class="badge badge-muted">غیرفعال</span>{% endif %}
       </div>
-      {% empty %}<p class="small" style="color:var(--fp-muted)">ندارد</p>{% endfor %}
+      {% empty %}<p class="small mb-0" style="color:var(--fp-muted)">ندارد</p>{% endfor %}
     </div>
     <div class="card-fp">
       <div class="card-title-fp"><i class="bi bi-ticket-detailed"></i> تیکت‌ها</div>
@@ -44,7 +39,7 @@
         <span>#{{ t.id }} {{ t.get_request_type_display }}</span>
         <span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span>
       </a>
-      {% empty %}<p class="small" style="color:var(--fp-muted)">ندارد</p>{% endfor %}
+      {% empty %}<p class="small mb-0" style="color:var(--fp-muted)">ندارد</p>{% endfor %}
     </div>
   </div>
 </div>

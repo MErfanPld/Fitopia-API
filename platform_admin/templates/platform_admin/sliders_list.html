@@ -2,23 +2,27 @@
 {% block title %}اسلایدر صفحه اصلی{% endblock %}
 {% block header_title %}اسلایدر{% endblock %}
 {% block content %}
-<div class="topbar">
-  <h2><i class="bi bi-images"></i> اسلایدر صفحه اصلی</h2>
-  <a href="{% url 'platform_admin:slider_create' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> افزودن</a>
+<div class="page-head">
+  <div><h2><i class="bi bi-images"></i> اسلایدر صفحه اصلی</h2><div class="sub">بنرهای نمایش‌داده‌شده در اپلیکیشن</div></div>
+  <div class="page-actions"><a href="{% url 'platform_admin:slider_create' %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> اسلایدر جدید</a></div>
 </div>
 <div class="row g-3">
   {% for s in items %}
   <div class="col-12 col-md-6 col-xl-4">
-    <div class="card-fp h-100">
-      {% if s.image %}<img src="{{ s.image.url }}" alt="" class="img-fluid rounded mb-2" style="max-height:140px;object-fit:cover;width:100%">{% endif %}
-      <div class="d-flex justify-content-between align-items-start">
-        <strong>{{ s.title }}</strong>
-        <span class="badge" style="background:{% if s.is_active %}var(--fp-primary){% else %}#888{% endif %};color:#fff">{% if s.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
+    <div class="card-fp h-100 p-0 overflow-hidden">
+      {% if s.image %}<img src="{{ s.image.url }}" alt="{{ s.title }}" class="w-100" style="height:150px;object-fit:cover">{% endif %}
+      <div class="p-3">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <span class="cell-title">{{ s.title }}</span>
+          {% if s.is_active %}<span class="badge badge-active">فعال</span>{% else %}<span class="badge badge-muted">غیرفعال</span>{% endif %}
+        </div>
+        <div class="cell-sub mb-2">ترتیب نمایش: {{ s.order }}</div>
+        <a href="{% url 'platform_admin:slider_edit' s.pk %}" class="btn btn-soft btn-sm"><i class="bi bi-pencil"></i> ویرایش</a>
       </div>
-      <div class="small" style="color:var(--fp-muted)">ترتیب: {{ s.order }}</div>
-      <a href="{% url 'platform_admin:slider_edit' s.pk %}" class="btn btn-sm btn-outline-fp mt-2"><i class="bi bi-pencil"></i> ویرایش</a>
     </div>
   </div>
-  {% empty %}<p class="text-center" style="color:var(--fp-muted)">اسلایدری ثبت نشده</p>{% endfor %}
+  {% empty %}
+  <div class="col-12"><div class="card-fp">{% include "platform_admin/_empty.html" with icon="images" text="اسلایدری ثبت نشده" %}</div></div>
+  {% endfor %}
 </div>
 {% endblock %}

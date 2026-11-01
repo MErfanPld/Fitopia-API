@@ -3,15 +3,17 @@
 {% block title %}گزارش مالی و تسویه{% endblock %}
 {% block header_title %}گزارش مالی{% endblock %}
 {% block content %}
-<div class="topbar">
-  <h2><i class="bi bi-graph-up-arrow"></i> گزارش مالی و تسویه با باشگاه‌ها</h2>
-  <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
-    <input type="date" name="from" value="{{ d_from|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:auto">
-    <input type="date" name="to" value="{{ d_to|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:auto">
-    <button class="btn btn-sm btn-fp">اعمال</button>
-    <a class="btn btn-sm btn-outline-fp" href="?from={{ d_from|date:'Y-m-d' }}&to={{ d_to|date:'Y-m-d' }}&format=csv"><i class="bi bi-download"></i> CSV تسویه</a>
-  </form>
+<div class="page-head">
+  <div><h2><i class="bi bi-graph-up-arrow"></i> گزارش مالی و تسویه</h2><div class="sub">درآمد فروش اشتراک و مبلغ قابل پرداخت به باشگاه‌ها</div></div>
 </div>
+<form method="get" class="filter-bar">
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    <label class="small" style="color:var(--fp-muted)">از</label><input type="date" name="from" value="{{ d_from|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:auto">
+    <label class="small" style="color:var(--fp-muted)">تا</label><input type="date" name="to" value="{{ d_to|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:auto">
+    <button class="btn btn-sm btn-fp">اعمال</button>
+  </div>
+  <a class="btn btn-sm btn-soft" href="?from={{ d_from|date:'Y-m-d' }}&to={{ d_to|date:'Y-m-d' }}&format=csv"><i class="bi bi-download"></i> خروجی CSV تسویه</a>
+</form>
 <div class="row g-3 mb-3">
   <div class="col-6 col-lg-3"><div class="card-fp"><div class="small" style="color:var(--fp-muted)">درآمد فروش اشتراک</div><div class="fs-4 fw-bold">{{ revenue|money }} <small>تومان</small></div><div class="small">{{ subs_count }} اشتراک</div></div></div>
   <div class="col-6 col-lg-3"><div class="card-fp"><div class="small" style="color:var(--fp-muted)">بدهی تسویه به باشگاه‌ها</div><div class="fs-4 fw-bold">{{ payable_total|money }} <small>تومان</small></div></div></div>
@@ -22,12 +24,12 @@
   <div class="col-6 col-lg-3"><div class="card-fp"><div class="small" style="color:var(--fp-muted)">توکن مصرف‌شده (ورود تاییدشده)</div><div class="fs-4 fw-bold">{{ tokens_used }}</div></div></div>
 </div>
 <div class="table-wrap"><div class="table-scroll">
-<table class="table-modern">
+<table class="table-modern stack">
   <thead><tr><th>باشگاه</th><th>ورودهای تاییدشده با توکن</th><th>مبلغ قابل پرداخت (تومان)</th></tr></thead>
   <tbody>
   {% for r in per_gym %}
-    <tr><td><a class="row-link" href="{% url 'platform_admin:gym_detail' r.gym_id %}">{{ r.gym__name }}</a></td><td>{{ r.visits }}</td><td>{{ r.payable|default:0|money }}</td></tr>
-  {% empty %}<tr><td colspan="3" class="text-center py-4" style="color:var(--fp-muted)">ورودی در این بازه ثبت نشده</td></tr>{% endfor %}
+    <tr><td data-label="باشگاه"><a class="row-link" href="{% url 'platform_admin:gym_detail' r.gym_id %}">{{ r.gym__name }}</a></td><td data-label="ورودها" class="num">{{ r.visits }}</td><td data-label="مبلغ" class="num">{{ r.payable|default:0|money }}</td></tr>
+  {% empty %}<tr><td colspan="3">{% include "platform_admin/_empty.html" with icon="bar-chart" text="ورودی در این بازه ثبت نشده" %}</td></tr>{% endfor %}
   </tbody>
 </table></div></div>
 <p class="small mt-2" style="color:var(--fp-muted)">مبلغ هر ورود در لحظهٔ تایید (قیمت توافقی × درصد غیر‌پیک) ثبت شده است. درآمد بر پایهٔ اشتراک‌های ثبت‌شده در بازه (به‌جز لغوشده) است؛ پرداخت آنلاین هنوز وجود ندارد.</p>

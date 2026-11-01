@@ -2,75 +2,43 @@
 {% block title %}باشگاه‌ها{% endblock %}
 {% block header_title %}باشگاه‌ها{% endblock %}
 {% block content %}
-<div class="topbar">
-  <h2><i class="bi bi-building"></i> باشگاه‌ها</h2>
-  <div class="d-flex gap-2 flex-wrap">
-    <form method="get" class="d-flex">
-      <div class="input-group input-group-sm" style="max-width:220px">
-        <span class="input-group-text"><i class="bi bi-search"></i></span>
-        <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="جستجو...">
-      </div>
-    </form>
-    <a href="{% url 'platform_admin:gym_create' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> جدید</a>
-  </div>
+<div class="page-head">
+  <div><h2><i class="bi bi-building"></i> باشگاه‌ها</h2><div class="sub">لیست باشگاه‌های ثبت‌شده در پلتفرم</div></div>
+  <div class="page-actions"><a href="{% url 'platform_admin:gym_create' %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> باشگاه جدید</a></div>
 </div>
-
-<div class="table-wrap table-desktop">
+<div class="filter-bar">
+  {% include "platform_admin/_search.html" with placeholder="نام، آدرس یا تلفن..." %}
+  <span class="result-count">{{ page_obj.paginator.count }} باشگاه</span>
+</div>
+<div class="table-wrap">
   <div class="table-scroll">
-    <table class="table-modern">
-      <thead>
-        <tr>
-          <th>#</th><th>نام</th><th>تلفن</th><th>جنسیت</th><th>وضعیت</th><th>محبوب</th><th>کارکنان</th><th>عملیات</th>
-        </tr>
-      </thead>
+    <table class="table-modern stack">
+      <thead><tr><th>باشگاه</th><th>تلفن</th><th>جنسیت</th><th>وضعیت</th><th>کارکنان</th><th></th></tr></thead>
       <tbody>
       {% for g in page_obj %}
         <tr>
-          <td style="color:var(--fp-muted)">{{ g.id }}</td>
-          <td><a class="row-link" href="{% url 'platform_admin:gym_detail' g.pk %}"><i class="bi bi-geo-alt" style="color:var(--fp-primary)"></i> {{ g.name }}</a></td>
-          <td dir="ltr">{{ g.phone }}</td>
-          <td>{{ g.get_gender_display }}</td>
-          <td>{% if g.is_open %}<span class="badge badge-active"><i class="bi bi-door-open"></i> باز</span>{% else %}<span class="badge badge-muted">بسته</span>{% endif %}</td>
-          <td>{% if g.is_popular %}<i class="bi bi-star-fill" style="color:#f59e0b"></i>{% else %}—{% endif %}</td>
-          <td>{{ g.staff_count }}</td>
-          <td class="d-flex gap-1 flex-wrap">
-            <a href="{% url 'platform_admin:gym_detail' g.pk %}" class="btn btn-sm btn-outline-fp" title="ویرایش"><i class="bi bi-pencil"></i></a>
-            <form method="post" action="{% url 'platform_admin:gym_toggle_open' g.pk %}" class="d-inline">{% csrf_token %}
-              <button class="btn btn-sm btn-outline-fp">{% if g.is_open %}بستن{% else %}باز{% endif %}</button>
+          <td data-label="باشگاه"><a class="row-link" href="{% url 'platform_admin:gym_detail' g.pk %}">{{ g.name }}{% if g.is_popular %} <i class="bi bi-star-fill" style="color:var(--fp-warn)" title="محبوب"></i>{% endif %}</a>
+            <div class="cell-sub">{{ g.address|truncatechars:48 }}</div></td>
+          <td data-label="تلفن" dir="ltr" class="num">{{ g.phone }}</td>
+          <td data-label="جنسیت">{{ g.get_gender_display }}</td>
+          <td data-label="وضعیت">{% if g.is_open %}<span class="badge badge-active">باز</span>{% else %}<span class="badge badge-muted">بسته</span>{% endif %}</td>
+          <td data-label="کارکنان" class="num">{{ g.staff_count }}</td>
+          <td data-label="" class="actions"><div class="row-actions">
+            <form method="post" action="{% url 'platform_admin:gym_toggle_open' g.pk %}">{% csrf_token %}
+              <button class="btn btn-soft btn-sm" title="تغییر وضعیت">{% if g.is_open %}<i class="bi bi-door-closed"></i> بستن{% else %}<i class="bi bi-door-open"></i> باز کردن{% endif %}</button>
             </form>
-            <form method="post" action="{% url 'platform_admin:gym_delete' g.pk %}" onsubmit="return confirm('حذف باشگاه {{ g.name }}؟');">
-              {% csrf_token %}
-              <button class="btn btn-sm btn-outline-danger" title="حذف"><i class="bi bi-trash"></i></button>
+            <a href="{% url 'platform_admin:gym_detail' g.pk %}" class="btn btn-soft btn-icon" title="ویرایش"><i class="bi bi-pencil"></i></a>
+            <form method="post" action="{% url 'platform_admin:gym_delete' g.pk %}" data-confirm="باشگاه «{{ g.name }}» و همهٔ اطلاعات وابسته حذف می‌شود.">{% csrf_token %}
+              <button class="btn btn-danger-soft btn-icon" title="حذف"><i class="bi bi-trash"></i></button>
             </form>
-          </td>
+          </div></td>
         </tr>
       {% empty %}
-        <tr><td colspan="8" class="text-center py-5" style="color:var(--fp-muted)"><i class="bi bi-building fs-3 d-block mb-2"></i>باشگاهی نیست</td></tr>
+        <tr><td colspan="6">{% include "platform_admin/_empty.html" with icon="building" text="باشگاهی ثبت نشده" cta_url="/panel/gyms/new/" cta_label="افزودن باشگاه" %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
-
-<div class="mobile-cards">
-  {% for g in page_obj %}
-  <div class="m-card">
-    <div class="d-flex justify-content-between mb-2">
-      <a class="row-link" href="{% url 'platform_admin:gym_detail' g.pk %}">{{ g.name }}</a>
-      {% if g.is_open %}<span class="badge badge-active">باز</span>{% else %}<span class="badge badge-muted">بسته</span>{% endif %}
-    </div>
-    <div class="m-card-row"><span class="m-card-label">تلفن</span><span dir="ltr">{{ g.phone }}</span></div>
-    <div class="m-card-row"><span class="m-card-label">جنسیت</span><span>{{ g.get_gender_display }}</span></div>
-    <div class="d-flex gap-2 mt-2">
-      <a href="{% url 'platform_admin:gym_detail' g.pk %}" class="btn btn-sm btn-outline-fp flex-fill">ویرایش</a>
-      <form method="post" action="{% url 'platform_admin:gym_delete' g.pk %}" class="flex-fill" onsubmit="return confirm('حذف؟');">
-        {% csrf_token %}
-        <button class="btn btn-sm btn-outline-danger w-100">حذف</button>
-      </form>
-    </div>
-  </div>
-  {% empty %}
-  <p class="text-center py-4" style="color:var(--fp-muted)">باشگاهی نیست</p>
-  {% endfor %}
-</div>
+{% include "platform_admin/_pagination.html" %}
 {% endblock %}

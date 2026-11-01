@@ -1,47 +1,58 @@
 {% extends "platform_admin/base.html" %}
+{% load fp_extras %}
 {% block title %}کاربر {{ obj }}{% endblock %}
 {% block header_title %}کاربر{% endblock %}
 {% block content %}
-<div class="topbar">
-  <h2><i class="bi bi-person-gear"></i> کاربر #{{ obj.id }}</h2>
-  <a href="{% url 'platform_admin:users_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
+<div class="page-head">
+  <div class="d-flex align-items-center gap-3">
+    <div class="user-avatar" style="width:52px;height:52px;font-size:1.1rem;border-radius:14px">{{ obj.full_name|default:obj|slice:":1" }}</div>
+    <div><h2 style="margin:0">{{ obj.full_name|default:"بدون نام" }}</h2>
+      <div class="sub" dir="ltr" style="text-align:right">{{ obj.phone_number|default:obj.username }}</div></div>
+  </div>
+  <div class="page-actions">
+    {% if obj.is_active %}<span class="badge badge-active">فعال</span>{% else %}<span class="badge badge-muted">غیرفعال</span>{% endif %}
+    <a href="{% url 'platform_admin:users_list' %}" class="btn btn-soft"><i class="bi bi-arrow-right"></i> بازگشت</a>
+  </div>
 </div>
 <div class="row g-3">
-  <div class="col-12 col-lg-6">
-    <div class="card-fp">
-      <div class="card-title-fp"><i class="bi bi-pencil-square"></i> اطلاعات</div>
-      <form method="post">{% csrf_token %}
-        {% for field in form %}
-        <div class="mb-3 {% if field.field.widget.input_type == 'checkbox' %}form-check{% endif %}">
-          {% if field.field.widget.input_type == 'checkbox' %}
-            {{ field }} <label class="form-check-label">{{ field.label }}</label>
-          {% else %}
-            <label class="form-label fw-semibold">{{ field.label }}</label>
-            {{ field }}
-          {% endif %}
-          {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+  <div class="col-12 col-lg-7">
+    <form method="post" novalidate>{% csrf_token %}
+      <div class="form-section">
+        <div class="form-section-title"><i class="bi bi-person-lines-fill"></i> اطلاعات و دسترسی‌ها</div>
+        <div class="row">
+          {% for field in form %}
+            <div class="{% if field.field.widget.input_type == 'checkbox' %}col-12 col-md-4{% else %}col-12 col-md-6{% endif %}">{% include "platform_admin/_field.html" with field=field %}</div>
+          {% endfor %}
         </div>
-        {% endfor %}
-        <button class="btn btn-fp"><i class="bi bi-check2"></i> ذخیره</button>
-      </form>
-    </div>
+      </div>
+      <div class="form-actions"><button class="btn btn-fp px-4"><i class="bi bi-check2"></i> ذخیره تغییرات</button></div>
+    </form>
   </div>
-  <div class="col-12 col-lg-6">
-    <div class="card-fp mb-3">
-      <div class="card-title-fp"><i class="bi bi-key"></i> تغییر رمز (پشتیبانی)</div>
-      <form method="post" action="{% url 'platform_admin:user_set_password' obj.pk %}" class="d-flex gap-2 flex-wrap">{% csrf_token %}
-        <input type="password" name="new_password" class="form-control" style="max-width:260px" placeholder="رمز جدید (حداقل ۸ کاراکتر)" autocomplete="new-password" required minlength="8">
-        <button class="btn btn-outline-fp" onclick="return confirm('رمز تغییر و نشست‌های کاربر بسته شود؟')">ثبت رمز</button>
+  <div class="col-12 col-lg-5">
+    <div class="form-section">
+      <div class="form-section-title"><i class="bi bi-key"></i> تغییر رمز (پشتیبانی)</div>
+      <form method="post" action="{% url 'platform_admin:user_set_password' obj.pk %}" data-confirm="رمز تغییر کند و همهٔ نشست‌های کاربر بسته شود؟">{% csrf_token %}
+        <input type="password" name="new_password" class="form-control mb-2" placeholder="رمز جدید (حداقل ۸ کاراکتر)" autocomplete="new-password" required minlength="8">
+        <button class="btn btn-soft w-100"><i class="bi bi-shield-lock"></i> ثبت رمز جدید</button>
       </form>
     </div>
-    <div class="card-fp">
-      <div class="card-title-fp"><i class="bi bi-receipt"></i> اشتراک‌ها</div>
+    <div class="form-section">
+      <div class="form-section-title"><i class="bi bi-receipt"></i> اشتراک‌های اخیر
+        <a href="{% url 'platform_admin:subscription_grant' %}" class="btn btn-soft btn-sm ms-auto me-0" style="margin-right:auto">اشتراک دستی</a></div>
       {% for s in subs %}
       <div class="fp-list-item">
-        <span>{{ s.plan.name }} · تا {{ s.end_date|date:"Y/m/d" }}</span>
+        <span><strong>{{ s.plan.name }}</strong><small class="d-block cell-sub">تا {{ s.end_date|date:"Y/m/d" }} · {{ s.tokens_used }}/{{ s.tokens_total }} توکن</small></span>
         <span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span>
       </div>
-      {% empty %}<p class="small" style="color:var(--fp-muted)"><i class="bi bi-inbox"></i> اشتراکی ندارد</p>{% endfor %}
+      {% empty %}{% include "platform_admin/_empty.html" with icon="inbox" text="اشتراکی ندارد" %}{% endfor %}
+    </div>
+    <div class="form-section">
+      <div class="form-section-title"><i class="bi bi-info-circle"></i> اطلاعات حساب</div>
+      <dl class="kv mb-0">
+        <dt>شناسه</dt><dd class="num">{{ obj.id }}</dd>
+        <dt>جنسیت</dt><dd>{{ obj.get_gender_display }}</dd>
+        <dt>عضویت</dt><dd>{{ obj.created_at|date:"Y/m/d H:i" }}</dd>
+      </dl>
     </div>
   </div>
 </div>

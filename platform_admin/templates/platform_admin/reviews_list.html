@@ -2,29 +2,36 @@
 {% block title %}نظرات کاربران{% endblock %}
 {% block header_title %}نظرات{% endblock %}
 {% block content %}
-<div class="topbar">
-  <h2><i class="bi bi-chat-square-text"></i> نظرات کاربران</h2>
-  <form method="get" class="d-flex gap-2"><input name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="جستجو..."><button class="btn btn-sm btn-fp">جستجو</button></form>
+<div class="page-head">
+  <div><h2><i class="bi bi-chat-square-text"></i> نظرات کاربران</h2><div class="sub">بررسی و حذف نظرات نامناسب</div></div>
 </div>
-<div class="table-wrap"><div class="table-scroll">
-<table class="table-modern">
-  <thead><tr><th>باشگاه</th><th>کاربر</th><th>امتیاز</th><th>نظر</th><th>تاریخ</th><th></th></tr></thead>
-  <tbody>
-  {% for r in page_obj %}
-    <tr>
-      <td>{{ r.gym.name }}</td><td>{{ r.name }}</td><td>{{ r.rating }}/5</td>
-      <td style="max-width:360px;white-space:normal">{{ r.comment }}</td>
-      <td class="small">{{ r.created_at|date:"Y/m/d" }}</td>
-      <td><form method="post" action="{% url 'platform_admin:review_delete' r.pk %}" onsubmit="return confirm('حذف نظر؟')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form></td>
-    </tr>
-  {% empty %}<tr><td colspan="6" class="text-center py-4" style="color:var(--fp-muted)">نظری نیست</td></tr>{% endfor %}
-  </tbody>
-</table></div></div>
-{% if page_obj.has_other_pages %}
-<div class="d-flex gap-2 justify-content-center mt-3">
-  {% if page_obj.has_previous %}<a class="btn btn-sm btn-outline-fp" href="?q={{ q|urlencode }}&page={{ page_obj.previous_page_number }}">قبلی</a>{% endif %}
-  <span class="small align-self-center">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
-  {% if page_obj.has_next %}<a class="btn btn-sm btn-outline-fp" href="?q={{ q|urlencode }}&page={{ page_obj.next_page_number }}">بعدی</a>{% endif %}
+<div class="filter-bar">
+  {% include "platform_admin/_search.html" with placeholder="متن نظر، کاربر یا باشگاه..." %}
+  <span class="result-count">{{ page_obj.paginator.count }} نظر</span>
 </div>
-{% endif %}
+<div class="table-wrap">
+  <div class="table-scroll">
+    <table class="table-modern stack">
+      <thead><tr><th>باشگاه</th><th>کاربر</th><th>امتیاز</th><th>نظر</th><th>تاریخ</th><th></th></tr></thead>
+      <tbody>
+      {% for r in page_obj %}
+        <tr>
+          <td data-label="باشگاه"><span class="cell-title">{{ r.gym.name }}</span></td>
+          <td data-label="کاربر">{{ r.name }}</td>
+          <td data-label="امتیاز"><span style="color:var(--fp-warn)">{% for i in "12345" %}<i class="bi bi-star{% if forloop.counter <= r.rating %}-fill{% endif %}"></i>{% endfor %}</span></td>
+          <td data-label="نظر" style="max-width:380px;white-space:normal">{{ r.comment }}</td>
+          <td data-label="تاریخ" class="cell-sub">{{ r.created_at|date:"Y/m/d" }}</td>
+          <td data-label="" class="actions"><div class="row-actions">
+            <form method="post" action="{% url 'platform_admin:review_delete' r.pk %}" data-confirm="این نظر حذف شود؟">{% csrf_token %}
+              <button class="btn btn-danger-soft btn-icon" title="حذف"><i class="bi bi-trash"></i></button></form>
+          </div></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6">{% include "platform_admin/_empty.html" with icon="chat-square-text" text="نظری ثبت نشده" %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "platform_admin/_pagination.html" %}
 {% endblock %}

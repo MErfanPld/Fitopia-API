@@ -3,33 +3,33 @@
 {% block header_title %}باشگاه{% endblock %}
 {% block content %}
 <style>
-  .fp-section{border:1px solid var(--fp-border);border-radius:14px;padding:1.1rem 1.25rem;margin-bottom:1rem;background:var(--fp-card)}
-  .fp-section-title{font-weight:700;font-size:.95rem;margin-bottom:.85rem;display:flex;align-items:center;gap:.5rem;color:var(--fp-text)}
+  .fp-section{border:1px solid var(--fp-border);border-radius:16px;padding:1.2rem 1.3rem;margin-bottom:1rem;background:var(--fp-surface);box-shadow:var(--fp-shadow)}
+  .fp-section-title{font-weight:700;font-size:.92rem;margin-bottom:1rem;padding-bottom:.7rem;border-bottom:1px solid var(--fp-border);display:flex;align-items:center;gap:.5rem;color:var(--fp-text)}
   .fp-section-title i{color:var(--fp-primary)}
   .fp-hint{font-size:.78rem;color:var(--fp-muted);margin-top:.25rem}
   .gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:.75rem}
-  .gallery-item{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:1;border:1px solid var(--fp-border);background:#111}
+  .gallery-item{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:1;border:1px solid var(--fp-border);background:var(--fp-surface-2)}
   .gallery-item img{width:100%;height:100%;object-fit:cover}
   .gallery-item form{position:absolute;top:6px;left:6px}
-  .gallery-item button{border:0;border-radius:8px;background:rgba(220,38,38,.9);color:#fff;width:28px;height:28px;font-size:.75rem}
-  .fp-sticky-actions{position:sticky;bottom:0;z-index:5;padding:.75rem 0;background:linear-gradient(transparent,var(--fp-bg) 30%);display:flex;gap:.5rem;flex-wrap:wrap}
+  .gallery-item button{border:0;border-radius:8px;background:var(--fp-bad);color:#fff;width:28px;height:28px;font-size:.75rem}
+  .fp-sticky-actions{position:sticky;bottom:0;z-index:5;padding:.8rem 1rem;margin-top:.5rem;background:color-mix(in srgb,var(--fp-surface) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--fp-border);border-radius:14px;display:flex;gap:.5rem;flex-wrap:wrap;box-shadow:0 -6px 24px rgba(0,0,0,.08)}
   #loc-status{font-size:.8rem;margin-top:.35rem}
-  #loc-status.ok{color:#16a34a}
-  #loc-status.err{color:#dc2626}
+  #loc-status.ok{color:var(--fp-ok)}
+  #loc-status.err{color:var(--fp-bad)}
   .day-checks{display:flex;flex-wrap:wrap;gap:.5rem 1rem}
   .day-checks label{display:flex;align-items:center;gap:.35rem;font-size:.9rem}
 </style>
 
-<div class="topbar">
-  <h2><i class="bi bi-building{% if not gym %}-add{% endif %}"></i> {{ title }}</h2>
-  <div class="d-flex gap-2">
+<div class="page-head">
+  <div><h2><i class="bi bi-building{% if not gym %}-add{% endif %}"></i> {{ title }}</h2></div>
+  <div class="page-actions">
     {% if gym %}
-    <form method="post" action="{% url 'platform_admin:gym_delete' gym.pk %}" onsubmit="return confirm('باشگاه حذف شود؟');">
+    <form method="post" action="{% url 'platform_admin:gym_delete' gym.pk %}" data-confirm="باشگاه حذف شود؟">
       {% csrf_token %}
-      <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> حذف</button>
+      <button class="btn btn-outline-danger"><i class="bi bi-trash"></i> حذف</button>
     </form>
     {% endif %}
-    <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-arrow-right"></i> بازگشت</a>
+    <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-soft"><i class="bi bi-arrow-right"></i> بازگشت</a>
   </div>
 </div>
 
@@ -210,7 +210,7 @@
         {% for img in images %}
         <div class="gallery-item">
           <img src="{{ img.image.url }}" alt="">
-          <form method="post" action="{% url 'platform_admin:gym_image_delete' img.pk %}" onsubmit="return confirm('حذف؟');">
+          <form method="post" action="{% url 'platform_admin:gym_image_delete' img.pk %}" data-confirm="حذف؟">
             {% csrf_token %}
             <button type="submit"><i class="bi bi-x"></i></button>
           </form>
@@ -267,7 +267,7 @@
           <strong>{{ s.get_role_display }}</strong>
           {% if not s.is_active %}<span class="badge bg-secondary">غیرفعال</span>{% endif %}
         </span>
-        <form method="post" action="{% url 'platform_admin:gym_staff_delete' s.pk %}" onsubmit="return confirm('حذف دسترسی این کارمند؟');">
+        <form method="post" action="{% url 'platform_admin:gym_staff_delete' s.pk %}" data-confirm="حذف دسترسی این کارمند؟">
           {% csrf_token %}
           <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
         </form>
@@ -296,7 +296,7 @@
       {% for p in peaks %}
       <div class="fp-list-item">
         <span>{% if p.weekday is not None %}{{ p.get_weekday_display }}{% else %}همه روزها{% endif %} · {{ p.start_time }}–{{ p.end_time }}</span>
-        <form method="post" action="{% url 'platform_admin:gym_peak_delete' p.pk %}" onsubmit="return confirm('حذف؟');">
+        <form method="post" action="{% url 'platform_admin:gym_peak_delete' p.pk %}" data-confirm="حذف؟">
           {% csrf_token %}
           <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
         </form>

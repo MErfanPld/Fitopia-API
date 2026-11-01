@@ -1,39 +1,32 @@
 {% extends "platform_admin/base.html" %}
 {% block title %}رشته‌های ورزشی{% endblock %}
-{% block header_title %}رشته‌ها{% endblock %}
+{% block header_title %}رشته‌های ورزشی{% endblock %}
 {% block content %}
-<div class="topbar">
-  <h2><i class="bi bi-trophy"></i> رشته‌های ورزشی</h2>
-  <div class="d-flex gap-2">
-    <form method="get"><input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="جستجو..." style="max-width:160px"></form>
-    <a href="{% url 'platform_admin:sport_create' %}" class="btn btn-sm btn-fp"><i class="bi bi-plus-lg"></i> افزودن</a>
-  </div>
+<div class="page-head">
+  <div><h2><i class="bi bi-trophy"></i> رشته‌های ورزشی</h2><div class="sub">رشته‌های قابل ارائه در باشگاه‌ها</div></div>
+  <div class="page-actions"><a href="{% url 'platform_admin:sport_create' %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> رشتهٔ جدید</a></div>
 </div>
-<div class="table-wrap table-desktop">
+<div class="filter-bar">
+  {% include "platform_admin/_search.html" with placeholder="نام رشته..." %}
+  <span class="result-count">{{ page_obj.paginator.count }} مورد</span>
+</div>
+<div class="table-wrap">
   <div class="table-scroll">
-    <table class="table-modern">
-      <thead><tr><th>#</th><th>نام</th><th>دسته‌بندی</th><th></th></tr></thead>
+    <table class="table-modern stack">
+      <thead><tr><th>رشته</th><th>دسته‌بندی</th><th></th></tr></thead>
       <tbody>
-      {% for s in page_obj %}
+      {% for o in page_obj %}
         <tr>
-          <td style="color:var(--fp-muted)">{{ s.id }}</td>
-          <td class="fw-semibold">{{ s.name }}</td>
-          <td>{{ s.category.title }}</td>
-          <td><a href="{% url 'platform_admin:sport_edit' s.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i> تغییر</a></td>
+          <td data-label="رشته"><span class="cell-title">{{ o.name }}</span></td>
+          <td data-label="دسته‌بندی"><span class="tag primary">{{ o.category.title }}</span></td>
+          <td data-label="" class="actions"><div class="row-actions"><a href="{% url 'platform_admin:sport_edit' o.pk %}" class="btn btn-soft btn-icon" title="ویرایش"><i class="bi bi-pencil"></i></a></div></td>
         </tr>
       {% empty %}
-        <tr><td colspan="4" class="text-center py-4" style="color:var(--fp-muted)">موردی نیست</td></tr>
+        <tr><td colspan="9">{% include "platform_admin/_empty.html" with icon="trophy" text="رشته‌ای ثبت نشده" %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
-<div class="mobile-cards">
-  {% for s in page_obj %}
-  <div class="m-card d-flex justify-content-between">
-    <div><strong>{{ s.name }}</strong><div class="small" style="color:var(--fp-muted)">{{ s.category.title }}</div></div>
-    <a href="{% url 'platform_admin:sport_edit' s.pk %}" class="btn btn-sm btn-outline-fp"><i class="bi bi-pencil"></i></a>
-  </div>
-  {% empty %}<p class="text-center" style="color:var(--fp-muted)">موردی نیست</p>{% endfor %}
-</div>
+{% include "platform_admin/_pagination.html" %}
 {% endblock %}
