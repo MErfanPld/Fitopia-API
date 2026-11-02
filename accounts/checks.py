@@ -19,6 +19,14 @@ def otp_checks(app_configs, **kwargs):
                 id="accounts.W002",
             )
         )
+    if getattr(settings, "OTP_TEST_PHONES", ()) and getattr(settings, "OTP_TEST_CODE", ""):
+        out.append(
+            Warning(
+                "OTP_TEST_PHONES is set: a fixed OTP is accepted for those phone numbers "
+                "(never list real users). Remove OTP_TEST_PHONES/OTP_TEST_CODE once a real SMS backend exists.",
+                id="accounts.W004",
+            )
+        )
     if settings.DEBUG and getattr(settings, "DEBUG_FROM_DEFAULT", False) and not getattr(settings, "TESTING", False):
         out.append(
             Warning(

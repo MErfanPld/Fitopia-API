@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 import logging
 
@@ -72,8 +72,42 @@ def _dev_fixed_code():
     return str(getattr(settings, "OTP_DEV_FIXED_CODE", "") or "")
 
 
-def _new_code():
-    fixed = _dev_fixed_code()
+def _test_phone_code(phone):
+    """
+    کد ثابت **فقط** برای شماره‌های آزمایشی که صریحاً در OTP_TEST_PHONES آمده‌اند (و OTP_TEST_CODE ست است).
+    برای تست قبل از اتصال پیامک؛ برخلاف OTP_DEV_FIXED_CODE در production هم کار می‌کند ولی:
+    - شماره‌های غیرفهرست هرگز کد ثابت نمی‌گیرند (بدون SMS ⇒ همان ۵۰۳)،
+    - حساب‌های ادمین/کارمند/باشگاه‌دار هیچ‌وقت مشمول نمی‌شوند.
+    ⚠️ فقط شماره‌های آزمایشی بگذارید؛ هر کس شمارهٔ فهرست‌شده را بداند با این کد وارد آن حساب می‌شود.
+    """
+    code = str(getattr(settings, "OTP_TEST_CODE", "") or "").strip()
+    raw = getattr(settings, "OTP_TEST_PHONES", ()) or ()
+    if not code or not raw:
+        return ""
+    listed = set()
+    for item in raw:
+        try:
+            listed.add(normalize_phone(item))
+        except ValidationError:
+            continue  # ورودی نامعتبر در env نادیده گرفته می‌شود
+    if phone not in listed:
+        return ""
+    from users.models import User
+
+    privileged = User.objects.filter(phone_number=phone).filter(
+        Q(is_staff=True) | Q(is_superuser=True) | Q(is_staff_user=True)
+    )
+    if privileged.exists():
+        return ""
+    return code
+
+
+def _fixed_code(phone):
+    return _dev_fixed_code() or _test_phone_code(phone)
+
+
+def _new_code(phone):
+    fixed = _fixed_code(phone)
     if fixed:
         return fixed
     return "".join(secrets.choice("0123456789") for _ in range(OTP_LENGTH))
@@ -86,7 +120,7 @@ def issue_otp(phone, purpose):
     if last and (now - last.created_at).total_seconds() < _cooldown():
         wait = _cooldown() - int((now - last.created_at).total_seconds())
         raise Throttled(wait=wait, detail="لطفاً کمی بعد دوباره کد بگیرید.")
-    code = _new_code()
+    code = _new_code(phone)
     with transaction.atomic():
         PhoneOTP.objects.filter(
             phone_number=phone, purpose=purpose, consumed_at__isnull=True
@@ -97,7 +131,7 @@ def issue_otp(phone, purpose):
             code_hash=_hash(phone, purpose, code),
             expires_at=now + timedelta(seconds=_ttl()),
         )
-    if not _dev_fixed_code():
+    if not _fixed_code(phone):
         try:
             send_sms(phone, f"کد تایید فیتوپیا: {code}")
         except SMSNotConfigured:

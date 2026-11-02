@@ -264,6 +264,11 @@ if OTP_DEV_FIXED_CODE and not OTP_DEV_CODE_ALLOWED:
     raise ImproperlyConfigured(
         "OTP_DEV_FIXED_CODE must not be set when DJANGO_DEBUG is false."
     )
+# شماره‌های آزمایشی با کد ثابت (برای تست قبل از اتصال پیامک؛ حتی در production، فقط برای همین شماره‌ها).
+# مثال: OTP_TEST_PHONES=09120000001,09120000002  و  OTP_TEST_CODE=11111
+# حساب‌های ادمین/کارمند/باشگاه‌دار هرگز مشمول نمی‌شوند. فقط شماره‌های آزمایشی بگذارید.
+OTP_TEST_CODE = os.environ.get("OTP_TEST_CODE", "").strip()
+OTP_TEST_PHONES = tuple(p.strip() for p in os.environ.get("OTP_TEST_PHONES", "").split(",") if p.strip())
 OTP_TTL_SECONDS = int(os.environ.get("OTP_TTL_SECONDS", "120"))
 OTP_RESEND_SECONDS = int(os.environ.get("OTP_RESEND_SECONDS", "60"))
 OTP_MAX_ATTEMPTS = int(os.environ.get("OTP_MAX_ATTEMPTS", "5"))
