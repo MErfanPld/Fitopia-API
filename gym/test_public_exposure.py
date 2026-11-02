@@ -17,7 +17,7 @@ from subscriptions.models import Plan, UserSubscription
 from users.models import User
 
 FORBIDDEN_KEYS = {"agreed_visit_price", "off_peak_percent", "settlement_price_now", "user", "user_id", "owner"}
-SECRET_VALUES = ("987654", "37")  # agreed_visit_price / off_peak_percent used below
+SECRET_VALUES = (987654, 37)  # agreed_visit_price / off_peak_percent used below
 
 
 def _keys(node):
@@ -30,6 +30,20 @@ def _keys(node):
     elif isinstance(node, (list, tuple)):
         for v in node:
             out |= _keys(v)
+    return out
+
+
+def _numbers(node):
+    """همهٔ مقادیر عددی (نه رشته‌ها) در ساختار JSON؛ تا زمان‌های مثل «10:37» مثبت کاذب ندهند."""
+    out = []
+    if isinstance(node, dict):
+        for v in node.values():
+            out += _numbers(v)
+    elif isinstance(node, (list, tuple)):
+        for v in node:
+            out += _numbers(v)
+    elif isinstance(node, (int, float)) and not isinstance(node, bool):
+        out.append(node)
     return out
 
 
@@ -61,8 +75,9 @@ class PublicGymExposureTests(TestCase):
         body = resp.content.decode()
         leaked = _keys(resp.json()) & FORBIDDEN_KEYS
         self.assertFalse(leaked, f"{label} exposes {leaked}")
+        nums = _numbers(resp.json())
         for v in SECRET_VALUES:
-            self.assertNotIn(f":{v}", body.replace(" ", ""), f"{label} leaks settlement value {v}")
+            self.assertNotIn(v, nums, f"{label} leaks settlement value {v}")
 
     def test_anonymous_public_endpoints(self):
         c = APIClient()
