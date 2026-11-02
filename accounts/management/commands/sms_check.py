@@ -1,0 +1,38 @@
+"""
+عیب‌یابی ارسال پیامک روی سرور (بدون چاپ کلید/کد):
+  python manage.py sms_check            # فقط وضعیت پیکربندی
+  python manage.py sms_check 09123456789  # یک پیامک تست واقعی هم می‌فرستد
+"""
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+
+from accounts.otp import normalize_phone
+from accounts.sms import SMSNotConfigured, send_sms
+
+
+class Command(BaseCommand):
+    help = "Check SMS configuration and optionally send a test message."
+
+    def add_arguments(self, parser):
+        parser.add_argument("phone", nargs="?")
+
+    def handle(self, *args, **opts):
+        w = self.stdout.write
+        w(f"DEBUG                 = {settings.DEBUG}")
+        w(f"SMS_BACKEND           = {settings.SMS_BACKEND}")
+        w(f"MELIPAYAMAK_API_KEY   = {'set' if settings.MELIPAYAMAK_API_KEY else 'NOT SET'}")
+        w(f"MELIPAYAMAK_FROM      = {'set' if settings.MELIPAYAMAK_FROM else 'NOT SET'}")
+        w(f"OTP_TEST_PHONES       = {len(settings.OTP_TEST_PHONES)} number(s)")
+        if settings.SMS_BACKEND.endswith("console_backend") and not settings.DEBUG:
+            raise CommandError("Console backend is active: MELIPAYAMAK_API_KEY is not visible to this process "
+                               "(env not loaded / service not restarted?).")
+        if not opts["phone"]:
+            return
+        phone = normalize_phone(opts["phone"])
+        try:
+            send_sms(phone, "تست پیامک فیتوپیا")
+        except SMSNotConfigured as exc:
+            raise CommandError(f"Not configured: {exc}")
+        except Exception as exc:  # noqa: BLE001
+            raise CommandError(f"Send FAILED ({type(exc).__name__}: {exc}) — see log lines starting with 'Melipayamak'.")
+        self.stdout.write(self.style.SUCCESS("Gateway accepted the message."))

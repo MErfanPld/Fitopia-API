@@ -112,3 +112,21 @@ class BackendAutoSelectTests(TestCase):
             "from django.conf import settings;print(settings.SMS_BACKEND)"],
             env=env, capture_output=True, text=True, cwd=str(settings.BASE_DIR))
         self.assertEqual(r.stdout.strip(), "accounts.sms.melipayamak_backend", r.stderr)
+
+
+class SmsCheckCommandTests(TestCase):
+    @override_settings(SMS_BACKEND="accounts.sms.console_backend", DEBUG=False, MELIPAYAMAK_API_KEY="")
+    def test_reports_unconfigured_with_nonzero_exit(self):
+        from django.core.management import call_command, CommandError
+        from io import StringIO
+        with self.assertRaises(CommandError):
+            call_command("sms_check", stdout=StringIO())
+
+    @override_settings(**PROD)
+    def test_configured_status_never_prints_key(self):
+        from django.core.management import call_command
+        from io import StringIO
+        out = StringIO()
+        call_command("sms_check", stdout=out)
+        self.assertIn("MELIPAYAMAK_API_KEY   = set", out.getvalue())
+        self.assertNotIn(KEY, out.getvalue())
