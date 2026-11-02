@@ -63,3 +63,14 @@ opt-in و سازگار: بدون `page` همان آرایهٔ قبلی؛ با `?
 ## ۸. PostgreSQL
 - انتخاب اختیاری با `DJANGO_DB_ENGINE=postgresql` + `DB_NAME/DB_USER/DB_PASSWORD/DB_HOST/DB_PORT` (پیش‌فرض SQLite بدون تغییر).
 - تست روی PostgreSQL 16 محلی یک **باگ واقعی production-only** پیدا کرد: `GymToken.use()` با `select_for_update` روی join nullable خطای `FOR UPDATE cannot be applied to the nullable side of an outer join` می‌داد (تایید ورود با توکن روی PostgreSQL همیشه ۵۰۰ می‌شد). رفع: `select_for_update(of=("self",))`.
+
+## ۹. اتصال پیامک ملی‌پیامک
+- فقط در env سرویس (systemd) این‌ها را بگذارید و سرویس را restart کنید:
+```
+MELIPAYAMAK_API_KEY=<کلید کنسول>
+MELIPAYAMAK_FROM=<شمارهٔ خط ارسال همان پنل>
+```
+  با ست‌بودن کلید، `SMS_BACKEND` خودکار `accounts.sms.melipayamak_backend` می‌شود (مگر صریحاً چیز دیگری بگذارید). کلید را commit نکنید.
+- درخواست: `POST https://console.melipayamak.com/api/send/simple/<API_KEY>` با JSON `{"from","to","text"}` (مطابق مستندات کنسول REST ملی‌پیامک). موفقیت فقط با HTTP 2xx و `recId>0` (یا وضعیت «موفق») ثبت می‌شود؛ در غیر این صورت ۵۰۳ و کد باطل می‌شود (و cooldown ۶۰ثانیه‌ای اعمال نمی‌شود). کلید و متن پیام هرگز لاگ نمی‌شوند.
+- این مسیر **روی ملی‌پیامک واقعی تست نشده** (کلید در دسترس نبود)؛ تست‌ها با mock هستند. ممکن است پنل شما برای خط اشتراکی فقط «پیامک پترن» بپذیرد؛ در آن صورت پاسخ رد می‌شود و ۵۰۳ می‌گیرید و باید پترن (bodyId) به همین backend اضافه شود.
+- پس از اتصال، `OTP_TEST_PHONES/OTP_TEST_CODE` را از env حذف کنید.

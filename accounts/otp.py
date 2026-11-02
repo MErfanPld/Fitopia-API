@@ -125,7 +125,7 @@ def issue_otp(phone, purpose):
         PhoneOTP.objects.filter(
             phone_number=phone, purpose=purpose, consumed_at__isnull=True
         ).update(consumed_at=now)
-        PhoneOTP.objects.create(
+        created = PhoneOTP.objects.create(
             phone_number=phone,
             purpose=purpose,
             code_hash=_hash(phone, purpose, code),
@@ -135,11 +135,11 @@ def issue_otp(phone, purpose):
         try:
             send_sms(phone, f"کد تایید فیتوپیا: {code}")
         except SMSNotConfigured:
-            PhoneOTP.objects.filter(phone_number=phone, purpose=purpose, consumed_at__isnull=True).update(consumed_at=timezone.now())
+            created.delete()  # ارسال نشد: کد باطل و cooldown اعمال نشود
             raise ServiceUnavailable("سرویس پیامک پیکربندی نشده است.")
         except Exception:
             logger.exception("SMS delivery failed")
-            PhoneOTP.objects.filter(phone_number=phone, purpose=purpose, consumed_at__isnull=True).update(consumed_at=timezone.now())
+            created.delete()  # ارسال نشد: کد باطل و cooldown اعمال نشود
             raise ServiceUnavailable("ارسال پیامک ناموفق بود؛ بعداً تلاش کنید.")
 
 

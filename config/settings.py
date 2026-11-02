@@ -272,7 +272,14 @@ OTP_TEST_PHONES = tuple(p.strip() for p in os.environ.get("OTP_TEST_PHONES", "")
 OTP_TTL_SECONDS = int(os.environ.get("OTP_TTL_SECONDS", "120"))
 OTP_RESEND_SECONDS = int(os.environ.get("OTP_RESEND_SECONDS", "60"))
 OTP_MAX_ATTEMPTS = int(os.environ.get("OTP_MAX_ATTEMPTS", "5"))
-SMS_BACKEND = os.environ.get("SMS_BACKEND", "accounts.sms.console_backend")
+# ملی‌پیامک: فقط کافی است MELIPAYAMAK_API_KEY و MELIPAYAMAK_FROM (خط ارسال) در env ست شود؛
+# در این حالت اگر SMS_BACKEND صریحاً ست نشده باشد، ملی‌پیامک انتخاب می‌شود.
+MELIPAYAMAK_API_KEY = os.environ.get("MELIPAYAMAK_API_KEY", "").strip()
+MELIPAYAMAK_FROM = os.environ.get("MELIPAYAMAK_FROM", "").strip()
+SMS_TIMEOUT_SECONDS = float(os.environ.get("SMS_TIMEOUT_SECONDS", "8"))
+SMS_BACKEND = os.environ.get("SMS_BACKEND") or (
+    "accounts.sms.melipayamak_backend" if MELIPAYAMAK_API_KEY else "accounts.sms.console_backend"
+)
 
 # درگاه پرداخت: خالی = غیرفعال (خرید پولی ⇒ 503). فقط نام providerِ ثبت‌شده در
 # subscriptions/payments.py::PROVIDERS. هیچ درگاهی پیش‌فرض پیاده‌سازی نشده است.
