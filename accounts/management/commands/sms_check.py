@@ -18,7 +18,8 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         w = self.stdout.write
-        w(f"DEBUG                 = {settings.DEBUG}")
+        w(f".env file             = {'found' if (settings.BASE_DIR / '.env').is_file() else 'not found'} ({settings.BASE_DIR})")
+        w(f"DEBUG                 = {settings.DEBUG}" + ("   <-- INSECURE, set DJANGO_DEBUG=false" if settings.DEBUG else ""))
         w(f"SMS_BACKEND           = {settings.SMS_BACKEND}")
         w(f"MELIPAYAMAK_API_KEY   = {'set' if settings.MELIPAYAMAK_API_KEY else 'NOT SET'}")
         w(f"MELIPAYAMAK_FROM      = {'set' if settings.MELIPAYAMAK_FROM else 'NOT SET'}")
@@ -35,4 +36,9 @@ class Command(BaseCommand):
             raise CommandError(f"Not configured: {exc}")
         except Exception as exc:  # noqa: BLE001
             raise CommandError(f"Send FAILED ({type(exc).__name__}: {exc}) — see log lines starting with 'Melipayamak'.")
+        if settings.SMS_BACKEND.endswith("console_backend"):
+            self.stdout.write(self.style.WARNING(
+                "NOTHING WAS SENT: console backend only suppresses messages (dev). "
+                "Set MELIPAYAMAK_API_KEY and MELIPAYAMAK_FROM in the service environment or .env."))
+            return
         self.stdout.write(self.style.SUCCESS("Gateway accepted the message."))

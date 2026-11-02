@@ -8,6 +8,11 @@ from datetime import timedelta
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# اگر فایل BASE_DIR/.env وجود داشته باشد خوانده می‌شود (متغیرهای واقعی محیط اولویت دارند).
+from config.envfile import load_env_file  # noqa: E402
+
+load_env_file(BASE_DIR / ".env")
+
 DEBUG_FROM_DEFAULT = "DJANGO_DEBUG" not in os.environ
 DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() in ("1", "true", "yes")
 
