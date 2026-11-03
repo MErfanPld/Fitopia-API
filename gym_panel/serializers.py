@@ -190,10 +190,15 @@ class GymPanelLoginSerializer(serializers.Serializer):
 
 class GymStaffAccessSerializer(serializers.ModelSerializer):
     gym_name = serializers.CharField(source="gym.name", read_only=True)
+    # مجوزهای صریح (اگر مالک تنظیم کرده)؛ خالی = پیش‌فرض نقش. فرانت برای can() لازم دارد.
+    permissions = serializers.SerializerMethodField()
 
     class Meta:
         model = GymStaffAccess
-        fields = ["id", "gym", "gym_name", "role"]
+        fields = ["id", "gym", "gym_name", "role", "permissions"]
+
+    def get_permissions(self, obj):
+        return sorted(p.code for p in obj.permissions.all())
 
 
 class GymPanelUpdateSerializer(serializers.ModelSerializer):

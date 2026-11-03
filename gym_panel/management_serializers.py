@@ -162,23 +162,94 @@ class SingleSessionSerializer(GymScopedValidationMixin, serializers.ModelSeriali
 
 
 class StaffAccessSerializer(serializers.ModelSerializer):
+    """
+    کارمند باشگاه. دو حالت ساخت (فقط توسط مجاز به employee.manage):
+    1) `user` = شناسهٔ کاربر موجود؛
+    2) فیلدهای حساب جدید (`password` + `phone_number` و/یا `username`، اختیاری `full_name`,
+       `gender`) ⇒ حساب ساخته می‌شود (بدون OTP؛ مانند ساخت مربی) و همان لحظه به باشگاه وصل می‌شود.
+    """
+
     permission_codes = serializers.SerializerMethodField()
     user_phone = serializers.CharField(source="user.phone_number", read_only=True)
-    username = serializers.CharField(source="user.username", read_only=True)
+    username = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    login_username = serializers.CharField(source="user.username", read_only=True)
+    password = serializers.CharField(required=False, write_only=True, style={"input_type": "password"})
+    phone_number = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    full_name = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=255)
+    gender = serializers.ChoiceField(choices=[("male", "male"), ("female", "female")], required=False, write_only=True)
+    user_full_name = serializers.CharField(source="user.full_name", read_only=True)
 
     class Meta:
         model = GymStaffAccess
         fields = [
-            "id", "user", "username", "user_phone", "gym", "role", "is_active",
-            "start_date", "end_date", "employee_number", "permission_codes", "created_at",
+            "id", "user", "username", "login_username", "user_phone", "user_full_name", "gym", "role",
+            "is_active", "start_date", "end_date", "employee_number", "permission_codes", "created_at",
+            "password", "phone_number", "full_name", "gender",
         ]
         read_only_fields = ["gym", "created_at"]
+        extra_kwargs = {"user": {"required": False}}
 
     def validate_role(self, value):
         valid = {c[0] for c in GymStaffAccess.ROLE_CHOICES}
         if value not in valid:
             raise serializers.ValidationError("نقش نامعتبر است.")
         return value
+
+    def validate(self, attrs):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from users.models import User
+
+        account_keys = ("password", "phone_number", "username", "full_name", "gender")
+        wants_account = any(attrs.get(k) for k in account_keys)
+        if self.instance is not None:
+            if wants_account:
+                raise serializers.ValidationError("ویرایش اطلاعات حساب از این مسیر ممکن نیست.")
+            return attrs
+        if attrs.get("user") and wants_account:
+            raise serializers.ValidationError("یا کاربر موجود را انتخاب کنید یا اطلاعات حساب جدید بدهید، نه هر دو.")
+        if not attrs.get("user") and not wants_account:
+            raise serializers.ValidationError({"user": "کاربر یا اطلاعات حساب جدید الزامی است."})
+        if wants_account:
+            from accounts.otp import normalize_phone
+
+            phone = (attrs.get("phone_number") or "").strip()
+            uname = (attrs.get("username") or "").strip()
+            if not phone and not uname:
+                raise serializers.ValidationError("موبایل یا نام کاربری الزامی است.")
+            if not attrs.get("password"):
+                raise serializers.ValidationError({"password": "رمز عبور الزامی است."})
+            if phone:
+                phone = normalize_phone(phone)  # ValidationError فیلد phone_number
+                if User.objects.filter(phone_number=phone).exists():
+                    raise serializers.ValidationError({"phone_number": "این شماره موبایل قبلاً ثبت شده است."})
+            if uname and User.objects.filter(username=uname).exists():
+                raise serializers.ValidationError({"username": "این نام کاربری قبلاً ثبت شده است."})
+            try:
+                validate_password(attrs["password"])
+            except DjangoValidationError as e:
+                raise serializers.ValidationError({"password": list(e.messages)})
+            attrs["phone_number"], attrs["username"] = phone or None, uname or None
+        return attrs
+
+    def create(self, validated_data):
+        from django.db import transaction
+        from users.models import User
+
+        account = {k: validated_data.pop(k, None) for k in ("password", "phone_number", "username", "full_name", "gender")}
+        with transaction.atomic():
+            if not validated_data.get("user"):
+                validated_data["user"] = User.objects.create_user(
+                    phone_number=account["phone_number"], username=account["username"],
+                    password=account["password"], full_name=account["full_name"] or "",
+                    gender=account["gender"] or "male", is_staff_user=True,
+                )
+            return super().create(validated_data)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["username"] = instance.user.username  # سازگاری با کلاینت‌های قبلی (read)
+        return data
 
     def get_permission_codes(self, obj):
         return list(obj.permissions.values_list("code", flat=True))

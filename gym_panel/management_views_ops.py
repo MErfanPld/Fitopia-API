@@ -85,9 +85,8 @@ class EmployeeListCreateView(generics.ListCreateAPIView):
         _guard_employee_change(
             self.request, gym.id, new_role=serializer.validated_data.get("role")
         )
-        if GymStaffAccess.objects.filter(
-            gym=gym, user=serializer.validated_data["user"]
-        ).exists():
+        existing_user = serializer.validated_data.get("user")
+        if existing_user and GymStaffAccess.objects.filter(gym=gym, user=existing_user).exists():
             raise ValidationError({"user": "این کاربر قبلاً برای این باشگاه ثبت شده است."})
         access = serializer.save(gym=gym)
         user = access.user

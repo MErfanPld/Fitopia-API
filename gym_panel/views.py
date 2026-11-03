@@ -106,7 +106,7 @@ class GymPanelLoginView(GenericAPIView):
 
         accesses = GymStaffAccess.objects.filter(
             user=user, is_active=True
-        ).select_related("gym")
+        ).select_related("gym").prefetch_related("permissions")
 
         return Response({
             "tokens": get_tokens(user),
@@ -123,7 +123,7 @@ class MyGymsView(generics.ListAPIView):
     def get_queryset(self):
         return GymStaffAccess.objects.filter(
             user=self.request.user, is_active=True
-        ).select_related("gym")
+        ).select_related("gym").prefetch_related("permissions")
 
 
 # =========================
