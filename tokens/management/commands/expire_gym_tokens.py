@@ -36,6 +36,9 @@ class Command(BaseCommand):
                     token.status = "expired"
                     token.save(update_fields=["status"])
                     code = token.token_code
+                    from realtime.events import publish_token_expired
+
+                    publish_token_expired(token, reason="timeout")
                 delete_token(code)  # خطای Redis نباید وضعیت DB را برگرداند
                 done += 1
             except Exception:  # noqa: BLE001

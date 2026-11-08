@@ -63,7 +63,7 @@ class AuthenticationTests(TestCase):
         response = self.client.post(
             "/api/accounts/register/",
             {
-                "otp_code": "11111","password": "StrongPass123", "gender": "female"},
+                "otp_code": "11111","password": "StrongPass123", "gender": "female", "full_name": "کاربر تست"},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -79,7 +79,7 @@ class AuthenticationTests(TestCase):
             {
                 "otp_code": "11111",
                 "phone_number": "09121111112",
-                "gender": "male",
+                "gender": "male", "full_name": "کاربر تست",
                 "password": "StrongPass123",
             },
             format="json",

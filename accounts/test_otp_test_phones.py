@@ -34,19 +34,19 @@ class OTPTestPhonesTests(TestCase):
     def test_listed_phone_can_register_with_test_code(self):
         self.assertEqual(send(self.c, LISTED, "register").status_code, 200)
         r = self.c.post("/api/accounts/register/", {
-            "phone_number": LISTED, "otp_code": "11111", "gender": "male"}, format="json")
+            "phone_number": LISTED, "otp_code": "11111", "gender": "male", "full_name": "کاربر تست"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
 
     def test_listed_phone_formats_are_normalised(self):
         self.assertEqual(send(self.c, "+989120002222", "register").status_code, 200)
         r = self.c.post("/api/accounts/register/", {
-            "phone_number": "۰۹۱۲۰۰۰۲۲۲۲", "otp_code": "11111", "gender": "male"}, format="json")
+            "phone_number": "۰۹۱۲۰۰۰۲۲۲۲", "otp_code": "11111", "gender": "male", "full_name": "کاربر تست"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
 
     def test_wrong_code_still_rejected(self):
         send(self.c, LISTED, "register")
         r = self.c.post("/api/accounts/register/", {
-            "phone_number": LISTED, "otp_code": "22222", "gender": "male"}, format="json")
+            "phone_number": LISTED, "otp_code": "22222", "gender": "male", "full_name": "کاربر تست"}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("otp_code", r.json())
 
@@ -56,7 +56,7 @@ class OTPTestPhonesTests(TestCase):
         # no usable OTP may be left behind
         self.assertFalse(PhoneOTP.objects.filter(phone_number="09125550000", consumed_at__isnull=True).exists())
         r = self.c.post("/api/accounts/register/", {
-            "phone_number": "09125550000", "otp_code": "11111", "gender": "male"}, format="json")
+            "phone_number": "09125550000", "otp_code": "11111", "gender": "male", "full_name": "کاربر تست"}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertFalse(User.objects.filter(phone_number="09125550000").exists())
 

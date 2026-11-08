@@ -121,6 +121,9 @@ class RequestGymTokenView(views.APIView):
                 gym_id=gym_id,
                 valid_until=default_valid_until(),
             )
+            from realtime.events import publish_token_created
+
+            publish_token_created(token)
 
         return Response(
             GymTokenSerializer(token).data,
@@ -248,6 +251,9 @@ class ValidateGymTokenView(views.APIView):
 
         consumed = token.use()
         if not consumed:
+            from realtime.events import publish_token_rejected
+
+            publish_token_rejected(token, reason="not_eligible")
             if was_universal:
                 GymToken.objects.filter(pk=token.pk, status="active").update(
                     gym_id=None

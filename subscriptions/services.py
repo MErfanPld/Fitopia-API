@@ -75,6 +75,9 @@ def merge_purchase_into_active(user, plan, paid_amount, discount_applied):
         subscription.save()
 
         stacked_from = [s.id for s in actives]
+        from realtime.events import publish_subscription_changed
+
+        publish_subscription_changed(user.id, reason="purchase")
         return subscription, stacked_from
 
 

@@ -51,7 +51,7 @@ class MelipayamakBackendTests(TestCase):
         self.assertEqual(len(code), 5)
         # کد ارسالی با ثبت‌نام تایید می‌شود و در پاسخ API نیامده
         self.assertNotIn(code, r.content.decode())
-        r2 = self.c.post("/api/accounts/register/", {"phone_number": "09121234567", "otp_code": code, "gender": "male"}, format="json")
+        r2 = self.c.post("/api/accounts/register/", {"phone_number": "09121234567", "otp_code": code, "gender": "male", "full_name": "کاربر تست"}, format="json")
         self.assertEqual(r2.status_code, 201, r2.data)
 
     def test_gateway_rejection_is_503_and_code_invalidated(self):

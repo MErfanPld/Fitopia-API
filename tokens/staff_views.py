@@ -264,6 +264,9 @@ class GymTokenAdmitView(views.APIView):
 
         consumed = token.use()
         if not consumed:
+            from realtime.events import publish_token_rejected
+
+            publish_token_rejected(token, reason="not_eligible")
             if was_universal:
                 # اتصال بلیت سراسری به این باشگاه را در صورت شکست برگردان
                 GymToken.objects.filter(pk=token.pk, status="active").update(

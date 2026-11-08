@@ -176,6 +176,13 @@ class GymToken(models.Model):
 
             delete_token(locked.token_code)
 
+            # اعلان بلادرنگ (بعد از commit): تایید، کسر اعتبار، شروع قفل ۴ ساعته
+            from realtime.events import publish_token_approved
+
+            publish_token_approved(
+                locked, cooldown_until=locked.used_at + timedelta(hours=TOKEN_COOLDOWN_HOURS)
+            )
+
             from gym_panel.models import GymVisit, GymCustomer
 
             price = 0
@@ -213,6 +220,9 @@ class GymToken(models.Model):
             self.status = "expired"
             self.save(update_fields=["status"])
             delete_token(self.token_code)
+            from realtime.events import publish_token_expired
+
+            publish_token_expired(self, reason="expired")
 
     def generate_qr_base64(self):
         import qrcode

@@ -5,12 +5,13 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from rest_framework import generics, status
+from rest_framework.exceptions import NotAuthenticated, NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema, OpenApiParameter
+from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
 
 from .models import SportCategory, Sport, Gym, GymPrice, GymCoach
 from .serializers import (
@@ -51,32 +52,63 @@ class SportListView(generics.ListAPIView):
 # GYM LIST
 # =========================================================
 
+@extend_schema_view(
+    get=extend_schema(
+        summary="لیست باشگاه‌ها (با فیلتر)",
+        parameters=[
+            OpenApiParameter("plan", OpenApiTypes.INT, description="فقط باشگاه‌های این پلن (پلن فعال؛ نیازمند احراز هویت). نامعتبر ⇒ ۴۰۰، ناموجود/غیرفعال ⇒ ۴۰۴"),
+            OpenApiParameter("access", OpenApiTypes.STR, enum=["mine"], description="mine = باشگاه‌های اشتراک فعال کاربر"),
+            OpenApiParameter("gender", OpenApiTypes.STR, enum=["women", "men", "both"]),
+            OpenApiParameter("is_open", OpenApiTypes.BOOL),
+            OpenApiParameter("page", OpenApiTypes.INT, description="فعال‌سازی صفحه‌بندی (اختیاری)"),
+            OpenApiParameter("page_size", OpenApiTypes.INT, description="حداکثر ۱۰۰"),
+        ],
+    )
+)
 class GymListView(generics.ListAPIView):
     pagination_class = OptionalPageNumberPagination
     authentication_classes = [OptionalJWTAuthentication]
     serializer_class = GymSerializer
 
+    def _plan_from_request(self):
+        raw = self.request.query_params.get("plan")
+        if raw is None:
+            return None
+        if not self.request.user or not self.request.user.is_authenticated:
+            raise NotAuthenticated("برای فیلتر بر اساس پلن باید وارد شوید.")
+        try:
+            plan_id = int(str(raw).strip())
+            if plan_id <= 0:
+                raise ValueError
+        except ValueError:
+            raise ValidationError({"plan": "شناسهٔ پلن باید عدد صحیح مثبت باشد."})
+        from subscriptions.models import Plan
+
+        plan = Plan.objects.filter(pk=plan_id, is_active=True).first()
+        if plan is None:
+            raise NotFound("پلن یافت نشد یا غیرفعال است.")
+        return plan
+
     def get_queryset(self):
-        qs = Gym.objects.all().order_by("id")
-        access = self.request.query_params.get("access")
-        if access == "mine":
+        # prefetch: سریالایزر sports/facilities/peak_windows را می‌خواند (جلوگیری از N+1)
+        qs = Gym.objects.all().prefetch_related("sports", "facilities", "peak_windows").order_by("id")
+        plan = self._plan_from_request()
+        if plan is not None:
+            qs = qs.filter(plans=plan)
+        if self.request.query_params.get("access") == "mine":
             user = self.request.user
             if not user or not user.is_authenticated:
                 return Gym.objects.none()
             sub = (
                 UserSubscription.objects
-                .filter(
-                    user=user,
-                    status="active",
-                    end_date__gt=timezone.now(),
-                )
+                .filter(user=user, status="active", end_date__gt=timezone.now())
                 .select_related("plan")
                 .order_by("-created_at")
                 .first()
             )
             if not sub or not sub.plan_id:
                 return Gym.objects.none()
-            return sub.plan.gyms.all().order_by("id")
+            qs = qs.filter(plans=sub.plan_id)
         gender = self.request.query_params.get("gender")
         if gender in ("women", "men", "both"):
             qs = qs.filter(gender=gender)
@@ -84,7 +116,7 @@ class GymListView(generics.ListAPIView):
         if is_open is not None:
             val = str(is_open).lower() in ("1", "true", "yes")
             qs = qs.filter(is_open=val)
-        return qs
+        return qs.distinct()
 
 
 # =========================================================

@@ -149,6 +149,9 @@ class UserSubscription(models.Model):
             profile, _ = UserDiscountProfile.objects.select_for_update().get_or_create(user_id=locked.user_id)
             profile.add_leftover_tokens(locked.leftover_tokens)
             self.leftover_tokens, self.status = locked.leftover_tokens, "expired"
+            from realtime.events import publish_subscription_changed
+
+            publish_subscription_changed(locked.user_id, reason="expired")
             return True
 
 
@@ -216,10 +219,12 @@ class PaymentTransaction(models.Model):
     STATUS_PENDING = "pending"
     STATUS_PAID = "paid"
     STATUS_FAILED = "failed"
+    STATUS_EXPIRED = "expired"
     STATUS_CHOICES = [
         (STATUS_PENDING, "در انتظار"),
         (STATUS_PAID, "پرداخت‌شده"),
         (STATUS_FAILED, "ناموفق"),
+        (STATUS_EXPIRED, "منقضی"),
     ]
 
     user = models.ForeignKey(
@@ -238,6 +243,10 @@ class PaymentTransaction(models.Model):
         related_name="payment",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(
+        null=True, blank=True, db_index=True,
+        help_text="پس از این زمان تراکنش pending منقضی است و فعال‌سازی انجام نمی‌شود",
+    )
     verified_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -249,6 +258,10 @@ class PaymentTransaction(models.Model):
                 name="unique_payment_idempotency_per_user",
             ),
         ]
+
+    @property
+    def is_expired(self):
+        return bool(self.expires_at and self.expires_at <= timezone.now())
 
     def __str__(self):
         return f"#{self.pk} {self.user_id} {self.amount} {self.status}"

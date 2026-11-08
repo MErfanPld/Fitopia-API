@@ -1,5 +1,5 @@
 """
-زیرساخت امن پرداخت اشتراک (بدون درگاه واقعی).
+زیرساخت امن پرداخت اشتراک (provider قابل تنظیم؛ پیش‌فرض: غیرفعال).
 
 هیچ درگاهی در این پروژه پیاده‌سازی نشده است. `PAYMENT_PROVIDER` به‌صورت پیش‌فرض
 خالی است و تا زمانی که یک provider واقعی ثبت و تنظیم نشود، فعال‌سازی اشتراک
@@ -22,6 +22,10 @@ from .services import merge_purchase_into_active
 
 class PaymentUnavailable(Exception):
     """درگاه پرداخت پیکربندی نشده است."""
+
+
+class GatewayError(Exception):
+    """خطای ارتباط/پاسخ نامعلوم درگاه (timeout، شبکه، پاسخ ناقص). نتیجهٔ پرداخت «نامعلوم» است، نه ناموفق."""
 
 
 @dataclass
@@ -55,12 +59,31 @@ class PaymentProvider:
 PROVIDERS: dict = {}
 
 
+def _build_configured_provider(name: str):
+    """providerهای داخلی؛ فقط با تنظیم کامل env ساخته می‌شوند (هیچ credential ای hardcode نیست)."""
+    if name == "zarinpal":
+        merchant = (getattr(settings, "ZARINPAL_MERCHANT_ID", "") or "").strip()
+        if not merchant:
+            return None
+        from .gateways.zarinpal import ZarinPalProvider
+
+        return ZarinPalProvider(
+            merchant, sandbox=bool(getattr(settings, "ZARINPAL_SANDBOX", False)),
+            timeout=float(getattr(settings, "PAYMENT_GATEWAY_TIMEOUT", 10)),
+        )
+    return None
+
+
 def get_provider() -> PaymentProvider:
     name = getattr(settings, "PAYMENT_PROVIDER", "") or ""
-    provider = PROVIDERS.get(name)
+    provider = PROVIDERS.get(name) or (_build_configured_provider(name) if name else None)
     if not name or provider is None:
         raise PaymentUnavailable("درگاه پرداخت پیکربندی نشده است.")
     return provider
+
+
+def new_expiry():
+    return timezone.now() + timezone.timedelta(minutes=int(getattr(settings, "PAYMENT_PENDING_TTL_MINUTES", 30)))
 
 
 # ── تخفیف (رزرو هنگام شروع پرداخت) ───────────────────────────────────────────
@@ -96,17 +119,33 @@ def activate_subscription(txn: PaymentTransaction) -> UserSubscription:
     return sub
 
 
+def expire_transaction(txn: PaymentTransaction) -> bool:
+    """pending منقضی ⇒ expired + بازگرداندن تخفیف رزروشده (باید داخل atomic با قفل txn باشد)."""
+    if txn.status != PaymentTransaction.STATUS_PENDING:
+        return False
+    txn.status = PaymentTransaction.STATUS_EXPIRED
+    txn.save(update_fields=["status"])
+    release_discount(txn.user, txn.discount_amount)
+    return True
+
+
 def verify_and_activate(txn_id: int) -> PaymentTransaction:
     """
-    idempotent: اگر قبلاً paid شده، همان را برمی‌گرداند و اشتراک تکراری نمی‌سازد.
-    مبلغ تایید‌شدهٔ درگاه باید دقیقاً با txn.amount برابر باشد.
+    ایدمپوتنت، هم‌زمان‌امن و مقاوم به خطای درگاه:
+    - paid/failed/expired ⇒ همان را برمی‌گرداند (اشتراک تکراری نمی‌سازد).
+    - pending منقضی ⇒ expired (بدون فراخوانی درگاه، بدون فعال‌سازی).
+    - خطای ارتباط با درگاه ⇒ GatewayError (تراکنش pending می‌ماند؛ می‌توان دوباره تلاش کرد).
+    - موفقیت فقط وقتی provider.verify موفق باشد و مبلغ دقیقاً برابر txn.amount باشد.
     """
     with transaction.atomic():
         txn = PaymentTransaction.objects.select_for_update(of=("self",)).select_related("plan", "user").get(pk=txn_id)
         if txn.status != PaymentTransaction.STATUS_PENDING:
             return txn
+        if txn.is_expired:
+            expire_transaction(txn)
+            return txn
         provider = get_provider()
-        result = provider.verify(txn)
+        result = provider.verify(txn)  # GatewayError ⇒ rollback، pending می‌ماند
         if result.ok and int(result.amount) == int(txn.amount):
             txn.subscription = activate_subscription(txn)
             txn.status = PaymentTransaction.STATUS_PAID

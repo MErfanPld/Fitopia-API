@@ -43,18 +43,18 @@ class OTPFlowTests(TestCase):
         self.assertFalse(u.has_usable_password())
         # کد یک‌بارمصرف است
         r2 = self.c.post("/api/accounts/register/", {
-            "phone_number": "09120001111", "otp_code": "11111", "gender": "male"},
+            "phone_number": "09120001111", "otp_code": "11111", "gender": "male", "full_name": "کاربر تست"},
             format="json")
         self.assertEqual(r2.status_code, 400)
 
     def test_register_wrong_code_and_missing_send(self):
         r = self.c.post("/api/accounts/register/", {
-            "phone_number": "09120002222", "otp_code": "11111", "gender": "male"},
+            "phone_number": "09120002222", "otp_code": "11111", "gender": "male", "full_name": "کاربر تست"},
             format="json")
         self.assertEqual(r.status_code, 400)  # بدون ارسال کد
         self._send("09120002222", "register")
         r = self.c.post("/api/accounts/register/", {
-            "phone_number": "09120002222", "otp_code": "22222", "gender": "male"},
+            "phone_number": "09120002222", "otp_code": "22222", "gender": "male", "full_name": "کاربر تست"},
             format="json")
         self.assertEqual(r.status_code, 400)
         self.assertFalse(User.objects.filter(phone_number="09120002222").exists())
@@ -62,7 +62,7 @@ class OTPFlowTests(TestCase):
     def test_register_requires_valid_otp_format(self):
         self._send("09120003333", "register")
         r = self.c.post("/api/accounts/register/", {
-            "phone_number": "09120003333", "otp_code": "1111", "gender": "male"},
+            "phone_number": "09120003333", "otp_code": "1111", "gender": "male", "full_name": "کاربر تست"},
             format="json")
         self.assertEqual(r.status_code, 400)
 
@@ -80,7 +80,7 @@ class OTPFlowTests(TestCase):
         self.assertEqual(PhoneOTP.objects.filter(phone_number="09120006666").count(), 1)
         for _ in range(5):
             r = self.c.post("/api/accounts/register/", {
-                "phone_number": "09120006666", "otp_code": "00000", "gender": "male"},
+                "phone_number": "09120006666", "otp_code": "00000", "gender": "male", "full_name": "کاربر تست"},
                 format="json")
             self.assertEqual(r.status_code, 400)
         # پس از ۵ تلاش اشتباه حتی کد درست هم پذیرفته نمی‌شود
@@ -91,7 +91,7 @@ class OTPFlowTests(TestCase):
         otp.code_hash = o._hash("09120006666", "register", real)
         otp.save()
         r = self.c.post("/api/accounts/register/", {
-            "phone_number": "09120006666", "otp_code": real, "gender": "male"},
+            "phone_number": "09120006666", "otp_code": real, "gender": "male", "full_name": "کاربر تست"},
             format="json")
         self.assertEqual(r.status_code, 400)
 
@@ -99,7 +99,7 @@ class OTPFlowTests(TestCase):
         self._send("09120007777", "register")
         PhoneOTP.objects.update(expires_at=timezone.now() - timezone.timedelta(seconds=1))
         r = self.c.post("/api/accounts/register/", {
-            "phone_number": "09120007777", "otp_code": "11111", "gender": "male"},
+            "phone_number": "09120007777", "otp_code": "11111", "gender": "male", "full_name": "کاربر تست"},
             format="json")
         self.assertEqual(r.status_code, 400)
 
@@ -197,7 +197,7 @@ class OTPFlowTests(TestCase):
     def test_user_without_password_can_set_one_via_reset(self):
         self._send("09125550000", "register")
         self.c.post("/api/accounts/register/", {
-            "phone_number": "09125550000", "otp_code": "11111", "gender": "male"},
+            "phone_number": "09125550000", "otp_code": "11111", "gender": "male", "full_name": "کاربر تست"},
             format="json")
         cache.clear()
         PhoneOTP.objects.all().delete()
@@ -226,7 +226,7 @@ class OTPProductionSafetyTests(TestCase):
             self.assertEqual(r.status_code, 503)  # پیامک واقعی نیست؛ تحویل ساختگی گزارش نمی‌شود
             self.assertFalse(PhoneOTP.objects.filter(phone_number="09150000001", consumed_at__isnull=True).exists())
             r = self.c.post("/api/accounts/register/", {
-                "phone_number": "09150000001", "otp_code": "11111", "gender": "male"}, format="json")
+                "phone_number": "09150000001", "otp_code": "11111", "gender": "male", "full_name": "کاربر تست"}, format="json")
             self.assertEqual(r.status_code, 400)
             self.assertFalse(User.objects.filter(phone_number="09150000001").exists())
 
@@ -246,7 +246,7 @@ class OTPProductionSafetyTests(TestCase):
                 self.assertEqual(len(code), 5)
                 self.assertNotEqual(code, "11111")
                 r = self.c.post("/api/accounts/register/", {
-                    "phone_number": "09150000002", "otp_code": code, "gender": "male"}, format="json")
+                    "phone_number": "09150000002", "otp_code": code, "gender": "male", "full_name": "کاربر تست"}, format="json")
                 self.assertEqual(r.status_code, 201, r.data)
             finally:
                 del sms.test_sender

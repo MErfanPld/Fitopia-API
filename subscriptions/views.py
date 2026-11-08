@@ -13,11 +13,16 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 
 from gym.models import Gym
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.http import HttpResponseRedirect
 from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Plan, UserSubscription, UserDiscountProfile, PaymentTransaction
-from .payments import PaymentUnavailable, get_provider, reserve_discount, verify_and_activate
+from .payments import (
+    GatewayError, PaymentUnavailable, expire_transaction, get_provider, new_expiry,
+    reserve_discount, verify_and_activate,
+)
 from .serializers import (
     PlanSerializer,
     PlanDetailSerializer,
@@ -105,9 +110,14 @@ class PurchaseSubscriptionView(views.APIView):
                 )
 
             # تلاش پرداخت در جریانِ همین پلن → تکراری نساز
+            # تراکنش‌های pending منقضی همین کاربر/پلن را ببند (تخفیف رزروشده برگردد)
+            for stale in PaymentTransaction.objects.select_for_update().filter(
+                user=request.user, plan=plan, status=PaymentTransaction.STATUS_PENDING,
+                expires_at__lte=timezone.now(),
+            ):
+                expire_transaction(stale)
             pending = PaymentTransaction.objects.filter(
                 user=request.user, plan=plan, status=PaymentTransaction.STATUS_PENDING,
-                created_at__gte=timezone.now() - timezone.timedelta(minutes=15),
             ).first()
             if pending and not key:
                 return self._existing(pending, plan)
@@ -151,17 +161,26 @@ class PurchaseSubscriptionView(views.APIView):
                 )
             txn = PaymentTransaction.objects.create(
                 user=request.user, plan=plan, amount=final_price, discount_amount=discount,
-                provider=provider.name, idempotency_key=key,
+                provider=provider.name, idempotency_key=key, expires_at=new_expiry(),
             )
             callback = request.build_absolute_uri(
                 f"/api/subscriptions/payments/callback/{provider.name}/"
             )
-            init = provider.initiate(txn, callback)
+            try:
+                init = provider.initiate(txn, callback)
+            except GatewayError:
+                # درگاه جلسه نساخت: هیچ تراکنش/تخفیفی باقی نماند
+                transaction.set_rollback(True)
+                return Response(
+                    {"detail": "ارتباط با درگاه پرداخت برقرار نشد؛ بعداً تلاش کنید.", "code": "gateway_error"},
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
             txn.authority = init.authority
             txn.save(update_fields=["authority"])
             return Response(
                 {"payment_id": txn.pk, "status": txn.status, "amount": txn.amount,
-                 "redirect_url": init.redirect_url, "payment_required": True},
+                 "redirect_url": init.redirect_url, "payment_required": True,
+                 "expires_at": txn.expires_at},
                 status=status.HTTP_202_ACCEPTED,
             )
 
@@ -173,6 +192,21 @@ class PurchaseSubscriptionView(views.APIView):
         return Response(body, status=status.HTTP_202_ACCEPTED if txn.status == "pending" else 200)
 
 
+_PAYMENT_STATE = inline_serializer(
+    name="PaymentState",
+    fields={
+        "payment_id": drf_serializers.IntegerField(),
+        "status": drf_serializers.ChoiceField(choices=["pending", "paid", "failed", "expired"]),
+        "detail": drf_serializers.CharField(required=False),
+    },
+)
+
+
+@extend_schema(
+    responses={200: _PAYMENT_STATE, 202: _PAYMENT_STATE, 402: _PAYMENT_STATE, 410: _PAYMENT_STATE, 503: _PAYMENT_STATE},
+    summary="بازگشت از درگاه (فقط verify سرور-به-سرور؛ Status مرورگر نادیده)",
+    description="GET|POST. با PAYMENT_RESULT_REDIRECT_URL، GET به فرانت ریدایرکت می‌شود. 200 پرداخت موفق/اشتراک فعال؛ 402 ناموفق؛ 410 منقضی؛ 202/503 نتیجه نامعلوم (دوباره تلاش).",
+)
 class PaymentCallbackView(views.APIView):
     """
     بازگشت از درگاه. هیچ پارامتر وضعیتی از کلاینت/درگاه پذیرفته نمی‌شود؛ فقط
@@ -191,6 +225,13 @@ class PaymentCallbackView(views.APIView):
     def post(self, request, provider_name):
         return self._handle(request, provider_name)
 
+    RESULT_STATUS = {
+        PaymentTransaction.STATUS_PAID: ("success", 200),
+        PaymentTransaction.STATUS_FAILED: ("failed", 402),
+        PaymentTransaction.STATUS_EXPIRED: ("expired", 410),
+        PaymentTransaction.STATUS_PENDING: ("pending", 202),
+    }
+
     def _handle(self, request, provider_name):
         try:
             provider = get_provider()
@@ -202,11 +243,31 @@ class PaymentCallbackView(views.APIView):
         txn = PaymentTransaction.objects.filter(authority=authority, provider=provider.name).first() if authority else None
         if not txn:
             return Response({"detail": "تراکنش یافت نشد."}, status=404)
-        txn = verify_and_activate(txn.pk)
-        code = 200 if txn.status == PaymentTransaction.STATUS_PAID else 402
-        return Response({"payment_id": txn.pk, "status": txn.status}, status=code)
+        try:
+            # پارامترهای وضعیت کلاینت/مرورگر (مثل Status=OK) عمداً نادیده‌اند؛ فقط verify سرور-به-سرور
+            txn = verify_and_activate(txn.pk)
+        except GatewayError:
+            txn.refresh_from_db()
+            return self._respond(request, txn, "pending", 503, detail="تایید پرداخت با درگاه ممکن نشد؛ دوباره تلاش می‌شود.")
+        label, code = self.RESULT_STATUS.get(txn.status, ("pending", 202))
+        return self._respond(request, txn, label, code)
+
+    def _respond(self, request, txn, label, code, detail=None):
+        redirect_to = getattr(settings, "PAYMENT_RESULT_REDIRECT_URL", "")
+        if redirect_to and request.method == "GET":
+            from urllib.parse import urlencode
+            sep = "&" if "?" in redirect_to else "?"
+            return HttpResponseRedirect(f"{redirect_to}{sep}{urlencode({'status': label, 'payment_id': txn.pk})}")
+        body = {"payment_id": txn.pk, "status": txn.status}
+        if detail:
+            body["detail"] = detail
+        return Response(body, status=code)
 
 
+@extend_schema(responses=inline_serializer(name="PaymentStatus", fields={
+    "payment_id": drf_serializers.IntegerField(), "status": drf_serializers.CharField(),
+    "amount": drf_serializers.IntegerField(), "subscription_id": drf_serializers.IntegerField(allow_null=True),
+    "expires_at": drf_serializers.DateTimeField(allow_null=True)}), summary="وضعیت تراکنش (فقط مالک)")
 class PaymentStatusView(views.APIView):
     permission_classes = [IsAuthenticated]
 
@@ -214,7 +275,7 @@ class PaymentStatusView(views.APIView):
         txn = get_object_or_404(PaymentTransaction, pk=pk, user=request.user)
         return Response({
             "payment_id": txn.pk, "status": txn.status, "amount": txn.amount,
-            "subscription_id": txn.subscription_id,
+            "subscription_id": txn.subscription_id, "expires_at": txn.expires_at,
         })
 
 

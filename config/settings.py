@@ -88,6 +88,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "channels",
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
@@ -102,6 +103,7 @@ INSTALLED_APPS = [
     "gym_panel.apps.GymPanelConfig",
     "coach_panel.apps.CoachPanelConfig",
     "platform_admin.apps.PlatformAdminConfig",
+    "realtime.apps.RealtimeConfig",
 ]
 
 MIDDLEWARE = [
@@ -148,6 +150,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
 
 _sqlite_name = os.environ.get("SQLITE_PATH") or str(BASE_DIR / "db.sqlite3")
 if os.environ.get("DJANGO_DB_ENGINE", "sqlite").lower() in ("postgres", "postgresql"):
@@ -244,6 +247,7 @@ REST_FRAMEWORK = {
         "auth_refresh": os.environ.get("THROTTLE_AUTH_REFRESH", "120/hour"),
         "review_create": os.environ.get("THROTTLE_REVIEW_CREATE", "20/day"),
         "payment_callback": os.environ.get("THROTTLE_PAYMENT_CALLBACK", "60/min"),
+        "realtime_ticket": os.environ.get("THROTTLE_REALTIME_TICKET", "30/min"),
         "otp_send": os.environ.get("THROTTLE_OTP_SEND", "20/hour"),
         "token_scan": os.environ.get("THROTTLE_TOKEN_SCAN", "120/min"),
     },
@@ -289,6 +293,13 @@ SMS_BACKEND = os.environ.get("SMS_BACKEND") or (
 # درگاه پرداخت: خالی = غیرفعال (خرید پولی ⇒ 503). فقط نام providerِ ثبت‌شده در
 # subscriptions/payments.py::PROVIDERS. هیچ درگاهی پیش‌فرض پیاده‌سازی نشده است.
 PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "").strip()
+PAYMENT_PENDING_TTL_MINUTES = int(os.environ.get("PAYMENT_PENDING_TTL_MINUTES", "30"))
+PAYMENT_GATEWAY_TIMEOUT = float(os.environ.get("PAYMENT_GATEWAY_TIMEOUT", "10"))
+# پس از بازگشت از درگاه، مرورگر به این آدرس (فرانت) با ?status=success|failed|pending|expired&payment_id= هدایت می‌شود (اختیاری)
+PAYMENT_RESULT_REDIRECT_URL = os.environ.get("PAYMENT_RESULT_REDIRECT_URL", "").strip()
+# ZarinPal (فقط اگر PAYMENT_PROVIDER=zarinpal): merchant id را فقط در env بگذارید
+ZARINPAL_MERCHANT_ID = os.environ.get("ZARINPAL_MERCHANT_ID", "").strip()
+ZARINPAL_SANDBOX = os.environ.get("ZARINPAL_SANDBOX", "false").lower() in ("1", "true", "yes")
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 REDIS_OPTIONAL = os.environ.get("REDIS_OPTIONAL", "true").lower() in (
@@ -344,3 +355,19 @@ LOGGING = {
         },
     },
 }
+
+
+# ── Realtime (Django Channels) ────────────────────────────────
+# redis: پیش‌فرض production (پردازهٔ gunicorn و daphne رویداد را از طریق Redis رد و بدل می‌کنند)
+# memory: پیش‌فرض توسعه/تست (فقط درون یک پردازه)
+REALTIME_BACKEND = os.environ.get("REALTIME_BACKEND") or ("memory" if (DEBUG or TESTING) else "redis")
+CHANNEL_REDIS_URL = os.environ.get("CHANNEL_REDIS_URL") or REDIS_URL
+if REALTIME_BACKEND == "redis":
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [CHANNEL_REDIS_URL], "capacity": 500, "expiry": 30},
+        }
+    }
+else:
+    CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}

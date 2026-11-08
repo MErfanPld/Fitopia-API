@@ -420,6 +420,9 @@ def subscription_cancel(request, pk):
     if sub.status == "active":
         sub.status = "cancelled"
         sub.save(update_fields=["status"])
+        from realtime.events import publish_subscription_changed
+
+        publish_subscription_changed(sub.user_id, reason="cancelled")
         messages.warning(request, "اشتراک لغو شد.")
     else:
         messages.info(request, "این اشتراک فعال نیست.")

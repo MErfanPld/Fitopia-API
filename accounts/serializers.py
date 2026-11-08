@@ -15,6 +15,16 @@ class RegisterSerializer(serializers.ModelSerializer):
     """ثبت‌نام با شماره موبایل + کد پیامکی ۵رقمی. رمز عبور اختیاری است."""
 
     phone_number = serializers.CharField(max_length=15)
+    full_name = serializers.CharField(
+        max_length=255, trim_whitespace=True, allow_blank=False, required=True,
+        error_messages={
+            "required": "نام و نام خانوادگی الزامی است.",
+            "blank": "نام و نام خانوادگی نمی‌تواند خالی باشد.",
+            "null": "نام و نام خانوادگی الزامی است.",
+            "invalid": "نام و نام خانوادگی باید متن باشد.",
+            "max_length": "نام و نام خانوادگی حداکثر ۲۵۵ نویسه است.",
+        },
+    )
     otp_code = serializers.CharField(write_only=True, help_text="کد ۵رقمی پیامک")
     password = serializers.CharField(
         write_only=True, required=False, allow_blank=True, min_length=8
@@ -42,6 +52,12 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("این شماره موبایل قبلاً ثبت شده است.")
         return phone
 
+    def validate_full_name(self, value):
+        value = " ".join(str(value).split())  # فاصله‌های اضافی/خط جدید یکدست
+        if not value:
+            raise serializers.ValidationError("نام و نام خانوادگی نمی‌تواند خالی باشد.")
+        return value
+
     def validate_username(self, value):
         if value and User.objects.filter(username=value).exists():
             raise serializers.ValidationError("این نام کاربری قبلاً ثبت شده است.")
@@ -61,7 +77,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         return User.objects.create_user(
             phone_number=validated_data["phone_number"],
             username=validated_data.get("username"),
-            full_name=validated_data.get("full_name", ""),
+            full_name=validated_data["full_name"],
             gender=validated_data["gender"],
             password=validated_data.get("password") or None,
         )
@@ -160,6 +176,13 @@ class UserProfileUpdateSerializer(serializers.ModelSerializer):
             "birth_date",
             "avatar",
         )
+
+    def validate_full_name(self, value):
+        # برای کاربران قدیمی بدون نام، PATCH بدون این فیلد مجاز می‌ماند؛ ولی ارسال مقدار خالی مجاز نیست
+        value = " ".join(str(value).split())
+        if not value:
+            raise serializers.ValidationError("نام و نام خانوادگی نمی‌تواند خالی باشد.")
+        return value
 
     def validate_avatar(self, value):
         if value and getattr(value, "size", 0) > MAX_AVATAR_BYTES:

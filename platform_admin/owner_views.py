@@ -95,6 +95,9 @@ def subscription_grant(request):
             paid_amount=form.cleaned_data["paid_amount"], status="active",
         )
         sub.save()
+        from realtime.events import publish_subscription_changed
+
+        publish_subscription_changed(sub.user_id, reason="admin_grant")
         messages.success(request, f"اشتراک «{sub.plan.name}» برای {form.user} ثبت شد.")
         return redirect("platform_admin:user_detail", pk=form.user.pk)
     return render(request, "platform_admin/generic_form.html", {
