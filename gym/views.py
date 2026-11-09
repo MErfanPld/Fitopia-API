@@ -471,26 +471,55 @@ class GymSportsAccessView(APIView):
                 .exists()
             )
 
+        from tokens.models import CREDITS_PER_ENTRY
+        from subscriptions.models import Plan, UserSubscription
+
+        authed = bool(request.user and request.user.is_authenticated)
+        credits = None
+        if active_sub:
+            credits = {
+                "total": active_sub.tokens_total,
+                "used": active_sub.tokens_used,
+                "remaining": active_sub.tokens_remaining,
+            }
+
+        # دلیل نبود دسترسی (منبع حقیقت سمت سرور)
+        if not authed:
+            access_reason = "login_required"
+        elif active_sub and belongs_to_gym and active_sub.tokens_remaining > 0:
+            access_reason = "ok"
+        elif active_sub and not belongs_to_gym:
+            access_reason = "gym_not_in_plan"
+        elif active_sub:
+            access_reason = "no_credits"
+        elif UserSubscription.objects.filter(user=request.user).exists():
+            access_reason = "expired_subscription"
+        else:
+            access_reason = "no_subscription"
+
         sports_list = []
-
-        sports_qs = (
-            gym.sports.all()
-        )
-
-        for sport in sports_qs:
-
-            has_access = bool(
-                active_sub
-                and belongs_to_gym
-            )
-
+        for sport in gym.sports.all():
             sports_list.append(
                 {
                     "id": sport.id,
                     "name": sport.name,
-                    "has_access": has_access,
+                    "has_access": bool(active_sub and belongs_to_gym),
+                    "credits_per_session": CREDITS_PER_ENTRY,
                 }
             )
+
+        # اشتراک‌هایی که این باشگاه را پوشش می‌دهند (قیمت و اعتبار از مدل Plan؛ پلن‌های غیرفعال/بی‌ربط نمایش داده نمی‌شوند)
+        gym_plans = [
+            {
+                "id": p.id,
+                "name": p.name,
+                "price": p.price,
+                "token_count": p.token_count,
+                "duration_days": p.duration_days,
+                "gyms_count": p.gyms.count(),
+            }
+            for p in Plan.objects.filter(is_active=True, gyms=gym).prefetch_related("gyms").order_by("order", "price").distinct()
+        ]
 
         subscription_info = None
 
@@ -533,6 +562,9 @@ class GymSportsAccessView(APIView):
                 "subscription": (
                     subscription_info
                 ),
+                "credits": credits,
+                "access_reason": access_reason,
+                "gym_plans": gym_plans,
             },
             status=status.HTTP_200_OK
         )

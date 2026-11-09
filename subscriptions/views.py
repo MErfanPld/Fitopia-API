@@ -20,7 +20,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Plan, UserSubscription, UserDiscountProfile, PaymentTransaction
 from .payments import (
-    GatewayError, PaymentUnavailable, expire_transaction, get_provider, new_expiry,
+    GatewayError, PaymentUnavailable, cancel_transaction, expire_transaction, get_provider, new_expiry,
     reserve_discount, verify_and_activate,
 )
 from .serializers import (
@@ -48,7 +48,15 @@ class PlanListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Plan.objects.filter(is_active=True).prefetch_related("gyms")
+        qs = Plan.objects.filter(is_active=True).prefetch_related("gyms")
+        gym = self.request.query_params.get("gym")
+        if gym not in (None, ""):
+            if not str(gym).isdigit() or int(gym) <= 0:
+                from rest_framework.exceptions import ValidationError
+
+                raise ValidationError({"gym": "شناسهٔ باشگاه نامعتبر است."})
+            qs = qs.filter(gyms__id=int(gym)).distinct()
+        return qs.order_by("order", "price")
 
 
 class PlanDetailView(generics.RetrieveAPIView):
@@ -162,6 +170,7 @@ class PurchaseSubscriptionView(views.APIView):
             txn = PaymentTransaction.objects.create(
                 user=request.user, plan=plan, amount=final_price, discount_amount=discount,
                 provider=provider.name, idempotency_key=key, expires_at=new_expiry(),
+                is_test=provider.name == "test",
             )
             callback = request.build_absolute_uri(
                 f"/api/subscriptions/payments/callback/{provider.name}/"
@@ -180,12 +189,12 @@ class PurchaseSubscriptionView(views.APIView):
             return Response(
                 {"payment_id": txn.pk, "status": txn.status, "amount": txn.amount,
                  "redirect_url": init.redirect_url, "payment_required": True,
-                 "expires_at": txn.expires_at},
+                 "expires_at": txn.expires_at, "is_test": txn.is_test},
                 status=status.HTTP_202_ACCEPTED,
             )
 
     def _existing(self, txn, plan):
-        body = {"payment_id": txn.pk, "status": txn.status, "amount": txn.amount}
+        body = {"payment_id": txn.pk, "status": txn.status, "amount": txn.amount, "is_test": txn.is_test}
         if txn.status == PaymentTransaction.STATUS_PAID and txn.subscription_id:
             body["subscription"] = UserSubscriptionSerializer(txn.subscription).data
             return Response(body, status=status.HTTP_200_OK)
@@ -229,6 +238,7 @@ class PaymentCallbackView(views.APIView):
         PaymentTransaction.STATUS_PAID: ("success", 200),
         PaymentTransaction.STATUS_FAILED: ("failed", 402),
         PaymentTransaction.STATUS_EXPIRED: ("expired", 410),
+        PaymentTransaction.STATUS_CANCELLED: ("cancelled", 402),
         PaymentTransaction.STATUS_PENDING: ("pending", 202),
     }
 
@@ -268,15 +278,83 @@ class PaymentCallbackView(views.APIView):
     "payment_id": drf_serializers.IntegerField(), "status": drf_serializers.CharField(),
     "amount": drf_serializers.IntegerField(), "subscription_id": drf_serializers.IntegerField(allow_null=True),
     "expires_at": drf_serializers.DateTimeField(allow_null=True)}), summary="وضعیت تراکنش (فقط مالک)")
+def _payment_body(txn):
+    return {
+        "payment_id": txn.pk, "status": txn.status, "amount": txn.amount,
+        "subscription_id": txn.subscription_id, "expires_at": txn.expires_at,
+        "is_test": txn.is_test, "plan_id": txn.plan_id, "plan_name": txn.plan.name,
+        "created_at": txn.created_at, "verified_at": txn.verified_at,
+    }
+
+
 class PaymentStatusView(views.APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
-        txn = get_object_or_404(PaymentTransaction, pk=pk, user=request.user)
-        return Response({
-            "payment_id": txn.pk, "status": txn.status, "amount": txn.amount,
-            "subscription_id": txn.subscription_id, "expires_at": txn.expires_at,
-        })
+        txn = get_object_or_404(PaymentTransaction.objects.select_related("plan"), pk=pk, user=request.user)
+        return Response(_payment_body(txn))
+
+
+class PaymentListView(generics.ListAPIView):
+    """تاریخچهٔ تراکنش‌های خریدِ کاربر (شامل آزمایشی با is_test=true)."""
+    permission_classes = [IsAuthenticated]
+    pagination_class = OptionalPageNumberPagination
+
+    def get_queryset(self):
+        return PaymentTransaction.objects.filter(user=self.request.user).select_related("plan").order_by("-created_at")
+
+    def list(self, request, *args, **kwargs):
+        page = self.paginate_queryset(self.get_queryset())
+        rows = [_payment_body(t) for t in (page if page is not None else self.get_queryset())]
+        return self.get_paginated_response(rows) if page is not None else Response(rows)
+
+
+class TestPaymentCompleteView(views.APIView):
+    """
+    پرداخت آزمایشی (فقط PAYMENT_MODE=test): مالک تراکنش تصمیم «approve | fail | cancel» را اعلام می‌کند؛
+    خودِ بک‌اند تصمیم را ثبت و با همان مسیر verify_and_activate اشتراک را (فقط برای approve) فعال می‌کند.
+    در حالت production یا بدون test mode ⇒ 404. هرگز برای تراکنش غیرآزمایشی کار نمی‌کند.
+    """
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "payment_callback"
+
+    @extend_schema(
+        request=inline_serializer(name="TestPaymentAction", fields={"action": drf_serializers.ChoiceField(choices=["approve", "fail", "cancel"])}),
+        summary="تکمیل پرداخت آزمایشی (فقط PAYMENT_MODE=test)",
+    )
+    def post(self, request, pk):
+        from .payments import payment_mode
+
+        if payment_mode() != "test":
+            return Response({"detail": "یافت نشد."}, status=status.HTTP_404_NOT_FOUND)
+        action = request.data.get("action")
+        if action not in ("approve", "fail", "cancel"):
+            return Response({"detail": "action باید approve، fail یا cancel باشد."}, status=400)
+        with transaction.atomic():
+            txn = get_object_or_404(
+                PaymentTransaction.objects.select_for_update(of=("self",)).select_related("plan", "user"),
+                pk=pk, user=request.user, is_test=True,
+            )
+            if txn.status == PaymentTransaction.STATUS_PENDING and not txn.is_expired:
+                if action == "cancel":
+                    txn.test_decision = "cancelled"
+                    txn.save(update_fields=["test_decision"])
+                    cancel_transaction(txn)
+                elif action == "fail":
+                    txn.test_decision = "failed"
+                    txn.save(update_fields=["test_decision"])
+                else:
+                    txn.test_decision = "approved"
+                    txn.save(update_fields=["test_decision"])
+        if action in ("approve", "fail"):
+            try:
+                txn = verify_and_activate(pk)
+            except GatewayError:
+                return Response({"detail": "تایید ممکن نشد."}, status=503)
+        else:
+            txn = PaymentTransaction.objects.select_related("plan").get(pk=pk)
+        return Response(_payment_body(txn))
 
 
 class MySubscriptionView(views.APIView):

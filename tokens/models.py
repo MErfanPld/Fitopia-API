@@ -25,6 +25,10 @@ def generate_five_digit_code() -> str:
     return f"{random.randint(10000, 99999)}"
 
 
+# هر ورودِ تأییدشده در باشگاه دقیقاً این تعداد اعتبار کم می‌کند (برای همهٔ رشته‌ها یکسان)
+CREDITS_PER_ENTRY = 1
+
+
 class GymToken(models.Model):
     STATUS_CHOICES = [
         ("active", "فعال"),
@@ -168,7 +172,7 @@ class GymToken(models.Model):
             locked.save(update_fields=["status", "used_at"])
 
             # کسر اعتبار فقط بعد از تایید باشگاه‌دار
-            sub.tokens_used = (sub.tokens_used or 0) + 1
+            sub.tokens_used = (sub.tokens_used or 0) + CREDITS_PER_ENTRY
             sub.save(update_fields=["tokens_used"])
 
             self.status = locked.status

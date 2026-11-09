@@ -34,6 +34,15 @@ class RegisterSerializer(serializers.ModelSerializer):
         required=True,
         help_text="male | female",
     )
+    birth_date = serializers.DateField(
+        required=True,
+        help_text="YYYY-MM-DD (میلادی)",
+        error_messages={
+            "required": "تاریخ تولد الزامی است.",
+            "null": "تاریخ تولد الزامی است.",
+            "invalid": "تاریخ تولد نامعتبر است (قالب YYYY-MM-DD).",
+        },
+    )
 
     class Meta:
         model = User
@@ -43,8 +52,18 @@ class RegisterSerializer(serializers.ModelSerializer):
             "username",
             "full_name",
             "gender",
+            "birth_date",
             "password",
         ]
+
+    def validate_birth_date(self, value):
+        from django.utils import timezone
+
+        if value > timezone.localdate():
+            raise serializers.ValidationError("تاریخ تولد نمی‌تواند در آینده باشد.")
+        if value.year < 1900:
+            raise serializers.ValidationError("تاریخ تولد نامعتبر است.")
+        return value
 
     def validate_phone_number(self, value):
         phone = normalize_phone(value)
@@ -79,6 +98,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             username=validated_data.get("username"),
             full_name=validated_data["full_name"],
             gender=validated_data["gender"],
+            birth_date=validated_data["birth_date"],
             password=validated_data.get("password") or None,
         )
 
@@ -138,6 +158,10 @@ class LogoutSerializer(serializers.Serializer):
 
 class UserProfileSerializer(serializers.ModelSerializer):
     avatar = PrivateImageField(read_only=True)
+    profile_complete = serializers.SerializerMethodField()
+
+    def get_profile_complete(self, obj):
+        return bool((obj.full_name or "").strip() and obj.gender and obj.birth_date)
 
     class Meta:
         model = User
@@ -149,6 +173,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "gender",
             "birth_date",
             "avatar",
+            "profile_complete",
             "is_staff_user",
             "created_at",
         )

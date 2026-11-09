@@ -14,7 +14,7 @@ class FullNameRequiredTests(TestCase):
 
     def _register(self, phone, **extra):
         self.c.post("/api/accounts/otp/send/", {"phone_number": phone, "purpose": "register"}, format="json")
-        body = {"phone_number": phone, "otp_code": "11111", "gender": "male", **extra}
+        body = {"phone_number": phone, "otp_code": "11111", "gender": "male", "birth_date": "1995-05-05", **extra}
         return self.c.post("/api/accounts/register/", body, format="json")
 
     def test_valid_full_name_is_saved_trimmed_and_normalised(self):
@@ -52,7 +52,7 @@ class FullNameRequiredTests(TestCase):
         r = self._register("09190000040", full_name="")
         self.assertEqual(r.status_code, 400)
         r2 = self.c.post("/api/accounts/register/", {"phone_number": "09190000040", "otp_code": "11111",
-                                                     "gender": "male", "full_name": "نام"}, format="json")
+                                                     "gender": "male", "full_name": "نام", "birth_date": "1995-05-05"}, format="json")
         self.assertEqual(r2.status_code, 201, r2.data)  # کد هنوز معتبر است
 
     def test_other_register_validations_unchanged(self):

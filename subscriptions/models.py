@@ -220,11 +220,13 @@ class PaymentTransaction(models.Model):
     STATUS_PAID = "paid"
     STATUS_FAILED = "failed"
     STATUS_EXPIRED = "expired"
+    STATUS_CANCELLED = "cancelled"
     STATUS_CHOICES = [
         (STATUS_PENDING, "در انتظار"),
         (STATUS_PAID, "پرداخت‌شده"),
         (STATUS_FAILED, "ناموفق"),
         (STATUS_EXPIRED, "منقضی"),
+        (STATUS_CANCELLED, "لغوشده"),
     ]
 
     user = models.ForeignKey(
@@ -235,6 +237,14 @@ class PaymentTransaction(models.Model):
     discount_amount = models.PositiveIntegerField(default=0, verbose_name="تخفیف رزروشده")
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
     provider = models.CharField(max_length=30)
+    is_test = models.BooleanField(
+        default=False, db_index=True,
+        help_text="تراکنش آزمایشی (PAYMENT_MODE=test) — پرداخت بانکی واقعی نیست",
+    )
+    test_decision = models.CharField(
+        max_length=10, blank=True, default="",
+        help_text="تصمیم ثبت‌شده توسط endpoint آزمایشی بک‌اند (approved|failed|cancelled)",
+    )
     authority = models.CharField(max_length=128, null=True, blank=True, unique=True)
     provider_ref = models.CharField(max_length=128, blank=True)
     idempotency_key = models.CharField(max_length=64, null=True, blank=True)

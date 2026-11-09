@@ -11,7 +11,9 @@ urlpatterns = [
     # خرید و مدیریت اشتراک
     path("purchase/", views.PurchaseSubscriptionView.as_view(), name="purchase"),
     path("payments/callback/<str:provider_name>/", views.PaymentCallbackView.as_view(), name="payment-callback"),
+    path("payments/", views.PaymentListView.as_view(), name="payment-list"),
     path("payments/<int:pk>/", views.PaymentStatusView.as_view(), name="payment-status"),
+    path("payments/<int:pk>/test-complete/", views.TestPaymentCompleteView.as_view(), name="payment-test-complete"),
     path("my/", views.MySubscriptionView.as_view(), name="my-subscription"),
     path("history/", views.MySubscriptionHistoryView.as_view(), name="subscription-history"),
 

@@ -293,6 +293,11 @@ SMS_BACKEND = os.environ.get("SMS_BACKEND") or (
 # درگاه پرداخت: خالی = غیرفعال (خرید پولی ⇒ 503). فقط نام providerِ ثبت‌شده در
 # subscriptions/payments.py::PROVIDERS. هیچ درگاهی پیش‌فرض پیاده‌سازی نشده است.
 PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "").strip()
+# PAYMENT_MODE: "test" = پرداخت آزمایشی کنترل‌شده توسط بک‌اند (بدون کسر وجه واقعی، تراکنش‌ها is_test=True)؛
+# "production" = فقط درگاه واقعی (PAYMENT_PROVIDER)، هرگز به test برنمی‌گردد؛ خالی = رفتار قدیمی (فقط PAYMENT_PROVIDER).
+PAYMENT_MODE = os.environ.get("PAYMENT_MODE", "").strip().lower()
+if PAYMENT_MODE not in ("", "test", "production"):
+    raise RuntimeError("PAYMENT_MODE must be '', 'test' or 'production'")
 PAYMENT_PENDING_TTL_MINUTES = int(os.environ.get("PAYMENT_PENDING_TTL_MINUTES", "30"))
 PAYMENT_GATEWAY_TIMEOUT = float(os.environ.get("PAYMENT_GATEWAY_TIMEOUT", "10"))
 # پس از بازگشت از درگاه، مرورگر به این آدرس (فرانت) با ?status=success|failed|pending|expired&payment_id= هدایت می‌شود (اختیاری)

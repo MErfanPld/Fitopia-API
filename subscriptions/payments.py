@@ -74,12 +74,35 @@ def _build_configured_provider(name: str):
     return None
 
 
+def payment_mode() -> str:
+    return (getattr(settings, "PAYMENT_MODE", "") or "").lower()
+
+
 def get_provider() -> PaymentProvider:
+    mode = payment_mode()
+    if mode == "test":
+        from .gateways.test import TestProvider
+
+        return TestProvider()
+    # production (یا حالت قدیمی): فقط درگاه واقعی؛ هرگز بی‌صدا به test سوئیچ نمی‌شود
     name = getattr(settings, "PAYMENT_PROVIDER", "") or ""
+    if name == "test":
+        raise PaymentUnavailable("provider آزمایشی فقط با PAYMENT_MODE=test مجاز است.")
     provider = PROVIDERS.get(name) or (_build_configured_provider(name) if name else None)
     if not name or provider is None:
         raise PaymentUnavailable("درگاه پرداخت پیکربندی نشده است.")
     return provider
+
+
+def cancel_transaction(txn: PaymentTransaction) -> bool:
+    """لغو توسط کاربر (فقط pending) ⇒ cancelled + بازگرداندن تخفیف (داخل atomic با قفل txn)."""
+    if txn.status != PaymentTransaction.STATUS_PENDING:
+        return False
+    txn.status = PaymentTransaction.STATUS_CANCELLED
+    txn.verified_at = timezone.now()
+    txn.save(update_fields=["status", "verified_at"])
+    release_discount(txn.user, txn.discount_amount)
+    return True
 
 
 def new_expiry():
