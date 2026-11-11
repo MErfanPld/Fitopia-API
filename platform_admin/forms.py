@@ -94,6 +94,12 @@ def _format_working_hours(days, open_t, close_t):
 
 
 class GymForm(forms.ModelForm):
+    def clean_popularity_score(self):
+        v = self.cleaned_data.get("popularity_score")
+        if v is None:  # فیلد ارسال نشده: مقدار قبلی (ویرایش) یا ۰ (ساخت)
+            return (self.instance.popularity_score if self.instance and self.instance.pk else 0) or 0
+        return v
+
     location_input = forms.CharField(
         required=False,
         label="موقعیت روی نقشه (لینک یا مختصات)",
@@ -260,6 +266,8 @@ class GymForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # popularity_score در قالب فرم رندر نمی‌شود؛ نباید اجباری باشد (وگرنه فرم همیشه نامعتبر و باشگاه ساخته نمی‌شود)
+        self.fields["popularity_score"].required = False
         is_create = self.instance.pk is None
 
         for name in ["name", "address", "phone", "working_hours", "gender"]:

@@ -36,6 +36,14 @@
 {% if form.non_field_errors %}
 <div class="alert alert-danger">{{ form.non_field_errors }}</div>
 {% endif %}
+{% if form.errors %}
+<div class="alert alert-danger" role="alert">
+  <strong>باشگاه ذخیره نشد.</strong> موارد زیر را اصلاح کنید:
+  <ul class="mb-0 mt-2">
+    {% for field in form %}{% for e in field.errors %}<li>{{ field.label }}: {{ e }}</li>{% endfor %}{% endfor %}
+  </ul>
+</div>
+{% endif %}
 
 <form method="post" enctype="multipart/form-data" id="gym-form">{% csrf_token %}
 
