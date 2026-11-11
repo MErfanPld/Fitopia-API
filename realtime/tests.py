@@ -293,3 +293,23 @@ class EventFlowTests(RealtimeBase):
         for secret in (token.token_code, "phone", "password", "qr_code"):
             self.assertNotIn(secret, blob)
         await comm.disconnect()
+
+
+from django.test import TestCase as _TC, override_settings as _ov
+from rest_framework.test import APIClient as _C
+
+
+class RealtimeEnabledFlagTests(_TC):
+    def setUp(self):
+        from users.models import User
+        self.c = _C(); self.c.force_authenticate(User.objects.create_user(phone_number="09260000001", password="StrongPass123", gender="male"))
+
+    @_ov(REALTIME_ENABLED=False)
+    def test_disabled_returns_no_ticket(self):
+        r = self.c.post("/api/realtime/ticket/")
+        self.assertEqual((r.status_code, r.data), (200, {"enabled": False}))
+
+    @_ov(REALTIME_ENABLED=True)
+    def test_enabled_returns_ticket(self):
+        r = self.c.post("/api/realtime/ticket/")
+        self.assertTrue(r.data["enabled"]); self.assertIn("ticket", r.data)

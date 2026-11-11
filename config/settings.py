@@ -374,6 +374,9 @@ LOGGING = {
 # ── Realtime (Django Channels) ────────────────────────────────
 # redis: پیش‌فرض production (پردازهٔ gunicorn و daphne رویداد را از طریق Redis رد و بدل می‌کنند)
 # memory: پیش‌فرض توسعه/تست (فقط درون یک پردازه)
+# REALTIME_ENABLED: فقط وقتی daphne + Nginx /ws/ روی سرور آماده است true کنید. تا آن موقع ticket صادر نمی‌شود
+# و کلاینت اصلاً به WebSocket وصل نمی‌شود (بدون خطای کنسول؛ polling جایگزین است).
+REALTIME_ENABLED = os.environ.get("REALTIME_ENABLED", "true" if (DEBUG or TESTING) else "false").lower() in ("1", "true", "yes")
 REALTIME_BACKEND = os.environ.get("REALTIME_BACKEND") or ("memory" if (DEBUG or TESTING) else "redis")
 CHANNEL_REDIS_URL = os.environ.get("CHANNEL_REDIS_URL") or REDIS_URL
 if REALTIME_BACKEND == "redis":

@@ -5,6 +5,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from django.conf import settings
+
 from .auth import TICKET_TTL, make_ticket
 
 
@@ -18,10 +20,14 @@ class RealtimeTicketView(APIView):
     @extend_schema(
         request=None,
         responses=inline_serializer("RealtimeTicket", {
-            "ticket": serializers.CharField(), "expires_in": serializers.IntegerField(),
-            "url": serializers.CharField(),
+            "enabled": serializers.BooleanField(),
+            "ticket": serializers.CharField(required=False), "expires_in": serializers.IntegerField(required=False),
+            "url": serializers.CharField(required=False),
         }),
         summary="دریافت ticket اتصال WebSocket (wss://<host>/ws/user/?ticket=…)",
     )
     def post(self, request):
-        return Response({"ticket": make_ticket(request.user), "expires_in": TICKET_TTL, "url": "/ws/user/"})
+        if not getattr(settings, "REALTIME_ENABLED", False):
+            # WebSocket روی این استقرار فعال نیست: کلاینت نباید تلاش به اتصال کند
+            return Response({"enabled": False})
+        return Response({"enabled": True, "ticket": make_ticket(request.user), "expires_in": TICKET_TTL, "url": "/ws/user/"})
