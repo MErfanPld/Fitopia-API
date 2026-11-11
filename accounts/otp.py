@@ -13,6 +13,7 @@ import logging
 
 from rest_framework.exceptions import APIException, Throttled, ValidationError
 
+from . import otp_store
 from .models import PhoneOTP
 from .sms import SMSNotConfigured, send_sms
 
@@ -113,8 +114,33 @@ def _new_code(phone):
     return "".join(secrets.choice("0123456789") for _ in range(OTP_LENGTH))
 
 
+def _send(phone, purpose, code, on_fail):
+    if _fixed_code(phone):
+        return
+    try:
+        send_sms(phone, f"کد تایید فیتوپیا: {code}", code=code, purpose=purpose)
+    except SMSNotConfigured:
+        logger.error("SMS backend not configured (set FARAZSMS_* or MELIPAYAMAK_* env)")
+        on_fail()  # ارسال نشد: کد باطل و cooldown اعمال نشود
+        raise ServiceUnavailable("سرویس پیامک پیکربندی نشده است.")
+    except Exception:
+        logger.exception("SMS delivery failed")
+        on_fail()
+        raise ServiceUnavailable("ارسال پیامک ناموفق بود؛ بعداً تلاش کنید.")
+
+
 def issue_otp(phone, purpose):
-    """صدور کد جدید و ارسال پیامک؛ کدهای قبلیِ مصرف‌نشده باطل می‌شوند."""
+    """صدور کد جدید و ارسال پیامک؛ کدهای قبلیِ مصرف‌نشده باطل می‌شوند.
+    OTP_STORE=redis ⇒ فقط Redis (بدون نوشتن در دیتابیس)؛ اگر Redis در دسترس نباشد ⇒ جدول PhoneOTP."""
+    wait = otp_store.cooldown_remaining(purpose, phone)
+    if wait is not None:
+        if wait > 0:
+            raise Throttled(wait=wait, detail="لطفاً کمی بعد دوباره کد بگیرید.")
+        code = _new_code(phone)
+        if otp_store.put(purpose, phone, _hash(phone, purpose, code), _ttl(), _cooldown()):
+            _send(phone, purpose, code, lambda: otp_store.discard(purpose, phone))
+            return
+        # Redis بین دو فراخوانی از دسترس خارج شد ⇒ مسیر دیتابیس
     now = timezone.now()
     last = PhoneOTP.objects.filter(phone_number=phone, purpose=purpose).first()
     if last and (now - last.created_at).total_seconds() < _cooldown():
@@ -131,17 +157,7 @@ def issue_otp(phone, purpose):
             code_hash=_hash(phone, purpose, code),
             expires_at=now + timedelta(seconds=_ttl()),
         )
-    if not _fixed_code(phone):
-        try:
-            send_sms(phone, f"کد تایید فیتوپیا: {code}", code=code, purpose=purpose)
-        except SMSNotConfigured:
-            logger.error("SMS backend not configured (set MELIPAYAMAK_API_KEY and MELIPAYAMAK_FROM)")
-            created.delete()  # ارسال نشد: کد باطل و cooldown اعمال نشود
-            raise ServiceUnavailable("سرویس پیامک پیکربندی نشده است.")
-        except Exception:
-            logger.exception("SMS delivery failed")
-            created.delete()  # ارسال نشد: کد باطل و cooldown اعمال نشود
-            raise ServiceUnavailable("ارسال پیامک ناموفق بود؛ بعداً تلاش کنید.")
+    _send(phone, purpose, code, created.delete)
 
 
 def verify_otp(phone, purpose, code):
@@ -149,6 +165,10 @@ def verify_otp(phone, purpose, code):
     code = str(code or "").strip().translate(_PERSIAN)
     if not (code.isdigit() and len(code) == OTP_LENGTH):
         raise ValidationError({"otp_code": INVALID_MSG})
+    # اول Redis (اتمیک با Lua)؛ اگر آنجا تأیید نشد، مسیر دیتابیس هم بررسی می‌شود
+    # (کدی که هنگام قطعی Redis در دیتابیس صادر شده باید قابل استفاده بماند).
+    if otp_store.verify(purpose, phone, _hash(phone, purpose, code), _max_attempts()):
+        return
     now = timezone.now()
     with transaction.atomic():
         otp = (

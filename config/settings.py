@@ -265,6 +265,9 @@ SPECTACULAR_SETTINGS = {
 # OTP_DEV_FIXED_CODE صراحتاً در env ست شده باشد. در production (DEBUG=false)
 # وجود این متغیر باعث خطای راه‌اندازی می‌شود؛ هیچ پیش‌فرض ثابتی در کد نیست.
 TESTING = "test" in sys.argv[:2]
+# OTP_STORE: redis = کدها فقط در Redis با TTL (پیش‌فرض production)؛ db = جدول PhoneOTP (پیش‌فرض DEBUG/تست).
+# اگر Redis در دسترس نباشد خودکار به db برمی‌گردد.
+OTP_STORE = (os.environ.get("OTP_STORE") or ("db" if (DEBUG or TESTING) else "redis")).strip().lower()
 OTP_DEV_CODE_ALLOWED = DEBUG or TESTING
 OTP_DEV_FIXED_CODE = os.environ.get("OTP_DEV_FIXED_CODE", "").strip() or ("11111" if TESTING else "")
 if OTP_DEV_FIXED_CODE and not OTP_DEV_CODE_ALLOWED:
