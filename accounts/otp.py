@@ -133,7 +133,7 @@ def issue_otp(phone, purpose):
         )
     if not _fixed_code(phone):
         try:
-            send_sms(phone, f"کد تایید فیتوپیا: {code}", code=code)
+            send_sms(phone, f"کد تایید فیتوپیا: {code}", code=code, purpose=purpose)
         except SMSNotConfigured:
             logger.error("SMS backend not configured (set MELIPAYAMAK_API_KEY and MELIPAYAMAK_FROM)")
             created.delete()  # ارسال نشد: کد باطل و cooldown اعمال نشود

@@ -15,6 +15,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("phone", nargs="?")
+        parser.add_argument("--reset", action="store_true", help="send with the password-reset pattern")
 
     def handle(self, *args, **opts):
         w = self.stdout.write
@@ -25,6 +26,7 @@ class Command(BaseCommand):
         w(f"MELIPAYAMAK_FROM      = {'set' if settings.MELIPAYAMAK_FROM else 'NOT SET'}")
         w(f"FARAZSMS_API_KEY      = {'set' if settings.FARAZSMS_API_KEY else 'NOT SET'}")
         w(f"FARAZSMS_PATTERN_CODE = {'set' if settings.FARAZSMS_PATTERN_CODE else 'NOT SET'}")
+        w(f"FARAZSMS_PATTERN_RESET= {'set' if settings.FARAZSMS_PATTERN_RESET else 'not set (uses FARAZSMS_PATTERN_CODE)'}")
         w(f"FARAZSMS_LINE_NUMBER  = {'set' if settings.FARAZSMS_LINE_NUMBER else 'NOT SET'}")
         w(f"FARAZSMS_PATTERN_VAR  = {settings.FARAZSMS_PATTERN_VAR}")
         w(f"OTP_TEST_PHONES       = {len(settings.OTP_TEST_PHONES)} number(s)")
@@ -35,7 +37,7 @@ class Command(BaseCommand):
             return
         phone = normalize_phone(opts["phone"])
         try:
-            send_sms(phone, "تست پیامک فیتوپیا", code="12345")
+            send_sms(phone, "تست پیامک فیتوپیا", code="12345", purpose="reset_password" if opts.get("reset") else None)
         except SMSNotConfigured as exc:
             raise CommandError(f"Not configured: {exc}")
         except Exception as exc:  # noqa: BLE001

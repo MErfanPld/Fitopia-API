@@ -67,3 +67,23 @@ class FarazSmsTests(TestCase):
         with mock.patch("urllib.request.urlopen", return_value=Resp({"status": "error"})), self.assertLogs("accounts.sms", "ERROR"):
             r = APIClient().post("/api/accounts/otp/send/", {"phone_number": "09121234568", "purpose": "register"}, format="json")
         self.assertEqual(r.status_code, 503)
+
+    def test_reset_purpose_uses_reset_pattern_else_falls_back(self):
+        ok = Resp({"status": "success", "data": {"id": 1}})
+        with override_settings(FARAZSMS_PATTERN_RESET="pat-reset"), mock.patch("urllib.request.urlopen", return_value=ok) as m:
+            sms.send_sms("09121234567", "x", code="54321", purpose="reset_password")
+            self.assertEqual(json.loads(m.call_args[0][0].data)["code"], "pat-reset")
+            sms.send_sms("09121234567", "x", code="54321", purpose="login")
+            self.assertEqual(json.loads(m.call_args[0][0].data)["code"], "pat1")
+        with mock.patch("urllib.request.urlopen", return_value=ok) as m:
+            sms.send_sms("09121234567", "x", code="54321", purpose="reset_password")
+            self.assertEqual(json.loads(m.call_args[0][0].data)["code"], "pat1", "no reset pattern → main pattern")
+
+    def test_forgot_password_endpoint_sends_reset_pattern(self):
+        from users.models import User
+        User.objects.create_user(phone_number="09121230000", password="StrongPass123", gender="male")
+        ok = Resp({"status": "success", "data": {"id": 1}})
+        with override_settings(FARAZSMS_PATTERN_RESET="pat-reset"), mock.patch("urllib.request.urlopen", return_value=ok) as m:
+            r = APIClient().post("/api/accounts/password/forgot/", {"phone_number": "09121230000"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(json.loads(m.call_args[0][0].data)["code"], "pat-reset")

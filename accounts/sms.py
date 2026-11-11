@@ -82,7 +82,7 @@ def melipayamak_backend(phone_number, message):
     logger.info("Melipayamak SMS accepted for %s", _mask(phone_number))
 
 
-def farazsms_backend(phone_number, message, code=None):
+def farazsms_backend(phone_number, message, code=None, purpose=None):
     """
     فراز اس‌ام‌اس / ایران‌پیامک — ارسال «پترن» (آنی، بدون صف تأیید):
       POST {FARAZSMS_BASE_URL}{FARAZSMS_PATTERN_PATH}   (پیش‌فرض https://api.iranpayamak.com/ws/v1/sms/pattern)
@@ -100,6 +100,9 @@ def farazsms_backend(phone_number, message, code=None):
 
     key = (getattr(settings, "FARAZSMS_API_KEY", "") or "").strip()
     pattern = (getattr(settings, "FARAZSMS_PATTERN_CODE", "") or "").strip()
+    # پترن جدا برای فراموشی رمز (اختیاری)؛ اگر ست نشده باشد همان پترن اصلی استفاده می‌شود
+    if purpose == "reset_password":
+        pattern = (getattr(settings, "FARAZSMS_PATTERN_RESET", "") or "").strip() or pattern
     line = (getattr(settings, "FARAZSMS_LINE_NUMBER", "") or "").strip()
     if not key or not pattern or not line:
         raise SMSNotConfigured("FARAZSMS_API_KEY / FARAZSMS_PATTERN_CODE / FARAZSMS_LINE_NUMBER not set.")
@@ -147,12 +150,15 @@ def farazsms_backend(phone_number, message, code=None):
     logger.info("FarazSMS pattern accepted for %s", _mask(phone_number))
 
 
-def send_sms(phone_number, message, code=None):
-    """`code` (کد OTP خام) فقط به backendهایی داده می‌شود که پارامتر code دارند (ارسال پترن)."""
+def send_sms(phone_number, message, code=None, purpose=None):
+    """`code` (کد OTP خام) و `purpose` فقط به backendهایی داده می‌شوند که آن پارامترها را دارند (ارسال پترن)."""
     import inspect
 
     backend = import_string(getattr(settings, "SMS_BACKEND", "accounts.sms.console_backend"))
-    if code is not None and "code" in inspect.signature(backend).parameters:
-        backend(phone_number, message, code=code)
-    else:
-        backend(phone_number, message)
+    params = inspect.signature(backend).parameters
+    extra = {}
+    if code is not None and "code" in params:
+        extra["code"] = code
+    if purpose is not None and "purpose" in params:
+        extra["purpose"] = purpose
+    backend(phone_number, message, **extra)
