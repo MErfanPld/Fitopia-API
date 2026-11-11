@@ -23,6 +23,10 @@ class Command(BaseCommand):
         w(f"SMS_BACKEND           = {settings.SMS_BACKEND}")
         w(f"MELIPAYAMAK_API_KEY   = {'set' if settings.MELIPAYAMAK_API_KEY else 'NOT SET'}")
         w(f"MELIPAYAMAK_FROM      = {'set' if settings.MELIPAYAMAK_FROM else 'NOT SET'}")
+        w(f"FARAZSMS_API_KEY      = {'set' if settings.FARAZSMS_API_KEY else 'NOT SET'}")
+        w(f"FARAZSMS_PATTERN_CODE = {'set' if settings.FARAZSMS_PATTERN_CODE else 'NOT SET'}")
+        w(f"FARAZSMS_LINE_NUMBER  = {'set' if settings.FARAZSMS_LINE_NUMBER else 'NOT SET'}")
+        w(f"FARAZSMS_PATTERN_VAR  = {settings.FARAZSMS_PATTERN_VAR}")
         w(f"OTP_TEST_PHONES       = {len(settings.OTP_TEST_PHONES)} number(s)")
         if settings.SMS_BACKEND.endswith("console_backend") and not settings.DEBUG:
             raise CommandError("Console backend is active: MELIPAYAMAK_API_KEY is not visible to this process "
@@ -31,11 +35,11 @@ class Command(BaseCommand):
             return
         phone = normalize_phone(opts["phone"])
         try:
-            send_sms(phone, "تست پیامک فیتوپیا")
+            send_sms(phone, "تست پیامک فیتوپیا", code="12345")
         except SMSNotConfigured as exc:
             raise CommandError(f"Not configured: {exc}")
         except Exception as exc:  # noqa: BLE001
-            raise CommandError(f"Send FAILED ({type(exc).__name__}: {exc}) — see log lines starting with 'Melipayamak'.")
+            raise CommandError(f"Send FAILED ({type(exc).__name__}: {exc}) — see log lines starting with 'Melipayamak' / 'FarazSMS'.")
         if settings.SMS_BACKEND.endswith("console_backend"):
             self.stdout.write(self.style.WARNING(
                 "NOTHING WAS SENT: console backend only suppresses messages (dev). "

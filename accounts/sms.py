@@ -82,6 +82,77 @@ def melipayamak_backend(phone_number, message):
     logger.info("Melipayamak SMS accepted for %s", _mask(phone_number))
 
 
-def send_sms(phone_number, message):
+def farazsms_backend(phone_number, message, code=None):
+    """
+    فراز اس‌ام‌اس / ایران‌پیامک — ارسال «پترن» (آنی، بدون صف تأیید):
+      POST {FARAZSMS_BASE_URL}{FARAZSMS_PATTERN_PATH}   (پیش‌فرض https://api.iranpayamak.com/ws/v1/sms/pattern)
+      headers: Api-Key: <key>, Accept/Content-Type: application/json
+      body: {"code": <UID پترن>, "attributes": {<نام متغیر>: <کد>}, "recipient": <موبایل>,
+             "line_number": <خط فرستنده>, "number_format": "english"}
+    env: FARAZSMS_API_KEY، FARAZSMS_PATTERN_CODE، FARAZSMS_LINE_NUMBER (الزامی)،
+         FARAZSMS_PATTERN_VAR (پیش‌فرض code).
+    موفقیت فقط با HTTP 2xx و پاسخ JSON با status=success (یا data.id)؛ وگرنه استثنا (⇒ ۵۰۳).
+    کلید و کد هرگز لاگ نمی‌شوند. متن آزاد (غیرپترن) عمداً پشتیبانی نمی‌شود چون وارد صف تأیید می‌شود.
+    """
+    import json
+    import urllib.error
+    import urllib.request
+
+    key = (getattr(settings, "FARAZSMS_API_KEY", "") or "").strip()
+    pattern = (getattr(settings, "FARAZSMS_PATTERN_CODE", "") or "").strip()
+    line = (getattr(settings, "FARAZSMS_LINE_NUMBER", "") or "").strip()
+    if not key or not pattern or not line:
+        raise SMSNotConfigured("FARAZSMS_API_KEY / FARAZSMS_PATTERN_CODE / FARAZSMS_LINE_NUMBER not set.")
+    if not code:
+        raise SMSNotConfigured("farazsms backend only sends pattern (OTP) messages; no code given.")
+    var = (getattr(settings, "FARAZSMS_PATTERN_VAR", "") or "code").strip()
+    url = getattr(settings, "FARAZSMS_BASE_URL", "https://api.iranpayamak.com").rstrip("/") + getattr(
+        settings, "FARAZSMS_PATTERN_PATH", "/ws/v1/sms/pattern")
+    if not url.startswith("https://"):
+        raise SMSNotConfigured("FARAZSMS_BASE_URL must be https.")
+    body = json.dumps({
+        "code": pattern, "attributes": {var: str(code)}, "recipient": phone_number,
+        "line_number": line, "number_format": "english",
+    }).encode()
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Api-Key": key, "Content-Type": "application/json", "Accept": "application/json",
+    })
+    timeout = float(getattr(settings, "SMS_TIMEOUT_SECONDS", 8))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 — فقط https
+            raw = resp.read().decode("utf-8", "replace")
+            http_status = resp.status
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = str(json.loads(exc.read().decode("utf-8", "replace")).get("message", ""))[:120]
+        except Exception:  # noqa: BLE001
+            detail = ""
+        logger.error("FarazSMS HTTP %s for %s (%s)", exc.code, _mask(phone_number), detail)
+        raise RuntimeError(f"farazsms http {exc.code}: {detail}".strip(": ")) from None
+    except Exception as exc:  # noqa: BLE001
+        logger.error("FarazSMS request failed (%s) for %s", type(exc).__name__, _mask(phone_number))
+        raise RuntimeError("farazsms network error") from None
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = {}
+    inner = data.get("data") if isinstance(data, dict) else None
+    ok = isinstance(data, dict) and (
+        str(data.get("status", "")).lower() == "success" or (isinstance(inner, dict) and inner.get("id"))
+    )
+    if not (200 <= http_status < 300 and ok):
+        logger.error("FarazSMS rejected SMS for %s (status=%r)", _mask(phone_number), str(data.get("status", ""))[:40] if isinstance(data, dict) else "")
+        raise RuntimeError("farazsms rejected")
+    logger.info("FarazSMS pattern accepted for %s", _mask(phone_number))
+
+
+def send_sms(phone_number, message, code=None):
+    """`code` (کد OTP خام) فقط به backendهایی داده می‌شود که پارامتر code دارند (ارسال پترن)."""
+    import inspect
+
     backend = import_string(getattr(settings, "SMS_BACKEND", "accounts.sms.console_backend"))
-    backend(phone_number, message)
+    if code is not None and "code" in inspect.signature(backend).parameters:
+        backend(phone_number, message, code=code)
+    else:
+        backend(phone_number, message)

@@ -286,8 +286,17 @@ OTP_MAX_ATTEMPTS = int(os.environ.get("OTP_MAX_ATTEMPTS", "5"))
 MELIPAYAMAK_API_KEY = os.environ.get("MELIPAYAMAK_API_KEY", "").strip()
 MELIPAYAMAK_FROM = os.environ.get("MELIPAYAMAK_FROM", "").strip()
 SMS_TIMEOUT_SECONDS = float(os.environ.get("SMS_TIMEOUT_SECONDS", "8"))
+# فراز اس‌ام‌اس / ایران‌پیامک (ارسال پترن OTP): با ست‌شدن FARAZSMS_API_KEY خودکار انتخاب می‌شود (اولویت بر ملی‌پیامک)
+FARAZSMS_API_KEY = os.environ.get("FARAZSMS_API_KEY", "").strip()
+FARAZSMS_PATTERN_CODE = os.environ.get("FARAZSMS_PATTERN_CODE", "").strip()
+FARAZSMS_PATTERN_VAR = os.environ.get("FARAZSMS_PATTERN_VAR", "code").strip() or "code"
+FARAZSMS_LINE_NUMBER = os.environ.get("FARAZSMS_LINE_NUMBER", "").strip()
+FARAZSMS_BASE_URL = os.environ.get("FARAZSMS_BASE_URL", "https://api.iranpayamak.com").strip()
+FARAZSMS_PATTERN_PATH = os.environ.get("FARAZSMS_PATTERN_PATH", "/ws/v1/sms/pattern").strip()
+
 SMS_BACKEND = os.environ.get("SMS_BACKEND") or (
-    "accounts.sms.melipayamak_backend" if MELIPAYAMAK_API_KEY else "accounts.sms.console_backend"
+    "accounts.sms.farazsms_backend" if FARAZSMS_API_KEY
+    else "accounts.sms.melipayamak_backend" if MELIPAYAMAK_API_KEY else "accounts.sms.console_backend"
 )
 
 # درگاه پرداخت: خالی = غیرفعال (خرید پولی ⇒ 503). فقط نام providerِ ثبت‌شده در
