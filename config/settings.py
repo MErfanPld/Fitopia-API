@@ -104,6 +104,7 @@ INSTALLED_APPS = [
     "coach_panel.apps.CoachPanelConfig",
     "platform_admin.apps.PlatformAdminConfig",
     "realtime.apps.RealtimeConfig",
+    "landing.apps.LandingConfig",
 ]
 
 MIDDLEWARE = [
@@ -249,6 +250,7 @@ REST_FRAMEWORK = {
         "review_create": os.environ.get("THROTTLE_REVIEW_CREATE", "20/day"),
         "payment_callback": os.environ.get("THROTTLE_PAYMENT_CALLBACK", "60/min"),
         "realtime_ticket": os.environ.get("THROTTLE_REALTIME_TICKET", "30/min"),
+        "landing_request": os.environ.get("THROTTLE_LANDING_REQUEST", "10/hour"),
         "support_ticket": os.environ.get("THROTTLE_SUPPORT_TICKET", "10/day"),
         "otp_send": os.environ.get("THROTTLE_OTP_SEND", "20/hour"),
         "token_scan": os.environ.get("THROTTLE_TOKEN_SCAN", "120/min"),

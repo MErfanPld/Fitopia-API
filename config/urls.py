@@ -30,6 +30,7 @@ urlpatterns = [
     path("api/coach-panel/", include("coach_panel.urls")),
     path("api/tokens/", include("tokens.urls")),
     path("api/realtime/", include("realtime.urls")),
+    path("api/landing/", include("landing.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         "api/swagger/",
