@@ -31,3 +31,49 @@ class GymCreateRegressionTests(TestCase):
         # نامعتبر ⇒ خلاصهٔ خطا با نام فیلد نمایش داده شود
         r = self.client.post("/panel/gyms/new/", {"name": ""})
         self.assertContains(r, "باشگاه ذخیره نشد.")
+
+
+class LandingPanelTests(TestCase):
+    def setUp(self):
+        from users.models import User
+        self.admin = User.objects.create_superuser(phone_number="09990000010", password="StrongPass123")
+        self.user = User.objects.create_user(phone_number="09990000011", password="StrongPass123", gender="male", full_name="کاربر اپ")
+        self.client.force_login(self.admin)
+
+    def test_all_pages_render_and_anonymous_is_blocked(self):
+        from django.test import Client
+        urls = ["/panel/landing/settings/", "/panel/landing/testimonials/", "/panel/landing/testimonials/new/",
+                "/panel/landing/partners/", "/panel/landing/partners/new/", "/panel/landing/requests/", "/panel/support/"]
+        for u in urls:
+            self.assertEqual(self.client.get(u).status_code, 200, u)
+            self.assertIn(Client().get(u).status_code, (302, 403), u)
+
+    def test_settings_testimonial_partner_crud(self):
+        from landing.models import LandingSettings, Partner, Testimonial
+        r = self.client.post("/panel/landing/settings/", {"contact_phone": "02112345678", "show_stats": "on", "stat_users": "1500", "show_partner_gyms_auto": "on"})
+        self.assertEqual(r.status_code, 302)
+        s = LandingSettings.load()
+        self.assertEqual((s.contact_phone, s.show_stats, s.stat_users), ("02112345678", True, 1500))
+        self.client.post("/panel/landing/testimonials/new/", {"name": "علی", "role": "عضو", "text": "عالی", "is_active": "on", "order": "1"})
+        t = Testimonial.objects.get()
+        self.client.post(f"/panel/landing/testimonials/{t.pk}/", {"name": "علی رضایی", "role": "عضو", "text": "عالی", "order": "1"})
+        t.refresh_from_db(); self.assertEqual((t.name, t.is_active), ("علی رضایی", False))
+        self.client.post("/panel/landing/partners/new/", {"name": "باشگاه الف", "is_active": "on", "order": "0"})
+        p = Partner.objects.get()
+        self.client.post(f"/panel/landing/partners/{p.pk}/delete/")
+        self.assertEqual(Partner.objects.count(), 0)
+        self.assertEqual(self.client.get("/api/landing/").json()["contact"]["phone"], "02112345678")
+
+    def test_partnership_request_status_and_support_reply(self):
+        from accounts.models import SupportTicket
+        from landing.models import GymPartnershipRequest
+        g = GymPartnershipRequest.objects.create(gym_name="آیرون", owner_name="رضا", phone="09121112222")
+        self.assertContains(self.client.get("/panel/landing/requests/"), "آیرون")
+        self.assertContains(self.client.get(f"/panel/landing/requests/{g.pk}/"), "09121112222")
+        self.client.post(f"/panel/landing/requests/{g.pk}/", {"status": "contacted", "admin_note": "تماس گرفته شد"})
+        g.refresh_from_db(); self.assertEqual((g.status, g.gym_name), ("contacted", "آیرون"))
+        t = SupportTicket.objects.create(user=self.user, subject="مشکل", message="نمی‌شود")
+        self.assertContains(self.client.get("/panel/support/"), "مشکل")
+        self.client.post(f"/panel/support/{t.pk}/", {"admin_reply": "بررسی شد", "status": "open"})
+        t.refresh_from_db()
+        self.assertEqual((t.status, t.admin_reply), ("answered", "بررسی شد")); self.assertIsNotNone(t.replied_at)

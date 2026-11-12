@@ -7,6 +7,15 @@
   <div class="page-actions"><a href="{% url back_url %}" class="btn btn-soft"><i class="bi bi-arrow-right"></i> بازگشت</a></div>
 </div>
 <div class="form-card">
+  {% if info_rows %}
+  <div class="form-section mb-3">
+    {% for label, value in info_rows %}
+    <div class="d-flex gap-3 py-2" style="border-bottom:1px solid var(--fp-border, rgba(255,255,255,.08))">
+      <strong style="min-width:110px;color:var(--fp-muted)">{{ label }}</strong><span style="white-space:pre-line">{{ value }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
   <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
     <div class="form-section">

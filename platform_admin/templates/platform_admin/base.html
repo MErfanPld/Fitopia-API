@@ -445,7 +445,26 @@
       <i class="bi bi-chat-square-text"></i> نظرات کاربران
     </a>
 
+    <div class="nav-section">سایت لندینگ</div>
+    <a href="{% url 'platform_admin:landing_settings' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'landing_settings' %}active{% endif %}">
+      <i class="bi bi-sliders"></i> تنظیمات لندینگ
+    </a>
+    <a href="{% url 'platform_admin:partnership_requests' %}" class="nav-link-fp {% if 'partnership' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-building-add"></i> درخواست‌های ثبت باشگاه
+      {% if nav_new_partnerships %}<span class="nav-badge">{{ nav_new_partnerships }}</span>{% endif %}
+    </a>
+    <a href="{% url 'platform_admin:testimonial_list' %}" class="nav-link-fp {% if 'testimonial' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-chat-quote"></i> نظرات لندینگ
+    </a>
+    <a href="{% url 'platform_admin:partner_list' %}" class="nav-link-fp {% if 'partner_' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-building-check"></i> باشگاه‌های همکار
+    </a>
+
     <div class="nav-section">پشتیبانی</div>
+    <a href="{% url 'platform_admin:support_tickets' %}" class="nav-link-fp {% if 'support' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-life-preserver"></i> تیکت‌های کاربران اپ
+      {% if nav_open_support %}<span class="nav-badge">{{ nav_open_support }}</span>{% endif %}
+    </a>
     <a href="{% url 'platform_admin:tickets_list' %}" class="nav-link-fp {% if 'ticket' in request.resolver_match.url_name %}active{% endif %}">
       <i class="bi bi-ticket-detailed"></i> تیکت‌ها
       {% if nav_pending_tickets %}<span class="nav-badge">{{ nav_pending_tickets }}</span>{% endif %}

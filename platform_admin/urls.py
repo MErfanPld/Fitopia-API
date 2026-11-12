@@ -3,6 +3,7 @@ from django.urls import path
 from . import views
 from . import crud_views
 from . import owner_views
+from . import landing_views as lv
 
 app_name = "platform_admin"
 
@@ -65,6 +66,20 @@ urlpatterns = [
 
     path("reviews/", owner_views.reviews_list, name="reviews_list"),
     path("reviews/<int:pk>/delete/", owner_views.review_delete, name="review_delete"),
+
+    path("landing/settings/", lv.landing_settings, name="landing_settings"),
+    path("landing/testimonials/", lv.testimonial_list, name="testimonial_list"),
+    path("landing/testimonials/new/", lv.testimonial_create, name="testimonial_create"),
+    path("landing/testimonials/<int:pk>/", lv.testimonial_edit, name="testimonial_edit"),
+    path("landing/testimonials/<int:pk>/delete/", lv.testimonial_delete, name="testimonial_delete"),
+    path("landing/partners/", lv.partner_list, name="partner_list"),
+    path("landing/partners/new/", lv.partner_create, name="partner_create"),
+    path("landing/partners/<int:pk>/", lv.partner_edit, name="partner_edit"),
+    path("landing/partners/<int:pk>/delete/", lv.partner_delete, name="partner_delete"),
+    path("landing/requests/", lv.partnership_requests, name="partnership_requests"),
+    path("landing/requests/<int:pk>/", lv.partnership_request_edit, name="partnership_request_edit"),
+    path("support/", lv.support_tickets, name="support_tickets"),
+    path("support/<int:pk>/", lv.support_ticket_reply, name="support_ticket_reply"),
 
     path("reports/", owner_views.reports, name="reports"),
     path("tickets/", views.tickets_list, name="tickets_list"),

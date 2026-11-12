@@ -1,0 +1,30 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block header_title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2><i class="bi bi-{{ icon }}"></i> {{ title }}</h2><div class="sub">{{ sub }}</div></div>
+  {% if create_url %}<div class="page-actions"><a href="{% url create_url %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> افزودن</a></div>{% endif %}
+</div>
+<div class="filter-bar"><span class="result-count">{{ page_obj.paginator.count }} مورد</span></div>
+<div class="table-wrap">
+  <div class="table-scroll">
+    <table class="table-modern stack">
+      <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}<th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          {% for cell in r.cells %}<td style="max-width:360px;white-space:normal">{{ cell }}</td>{% endfor %}
+          <td class="actions"><div class="row-actions">
+            <a href="{% url r.edit_url r.pk %}" class="btn btn-soft btn-sm"><i class="bi bi-pencil"></i> مشاهده / ویرایش</a>
+          </div></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="{{ columns|length|add:1 }}">{% include "platform_admin/_empty.html" with icon=icon text="موردی ثبت نشده" %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "platform_admin/_pagination.html" %}
+{% endblock %}

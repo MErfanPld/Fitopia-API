@@ -9,5 +9,19 @@ def panel_badges(request):
     from gym_panel.models import GymChangeRequest
     return {
         "nav_pending_tickets": GymChangeRequest.objects.filter(status="pending").count(),
+        "nav_open_support": _count_open_support(),
+        "nav_new_partnerships": _count_new_partnerships(),
         "nav_today": timezone.localdate(),
     }
+
+
+def _count_open_support():
+    from accounts.models import SupportTicket
+
+    return SupportTicket.objects.filter(status="open").count()
+
+
+def _count_new_partnerships():
+    from landing.models import GymPartnershipRequest
+
+    return GymPartnershipRequest.objects.filter(status="new").count()
