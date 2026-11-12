@@ -73,6 +73,11 @@ class GymSerializer(serializers.ModelSerializer):
     facilities = GymFacilitySerializer(many=True, read_only=True)
     contact_phone = serializers.ReadOnlyField()
     is_peak_now = serializers.SerializerMethodField()
+    is_open_now = serializers.SerializerMethodField()
+
+    def get_is_open_now(self, obj):
+        """true/false از روی ساعات کاری و کلید دستی؛ null وقتی ساعات کاری نامشخص است."""
+        return obj.is_open_now()
 
     class Meta:
         model = Gym
@@ -110,6 +115,10 @@ class GymDetailSerializer(serializers.ModelSerializer):
     contact_phone = serializers.ReadOnlyField()
 
     is_peak_now = serializers.SerializerMethodField()
+    is_open_now = serializers.SerializerMethodField()
+
+    def get_is_open_now(self, obj):
+        return obj.is_open_now()
 
     class Meta:
         model = Gym
@@ -136,6 +145,10 @@ class GymDetailSerializer(serializers.ModelSerializer):
             "popularity_score",
             "gender",
             "is_open",
+            "is_open_now",
+            "work_days",
+            "open_time",
+            "close_time",
             "peak_windows",
             "is_peak_now",
             "average_rating",

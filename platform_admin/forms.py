@@ -312,9 +312,15 @@ class GymForm(forms.ModelForm):
                 f"{self.instance.latitude}, {self.instance.longitude}"
             )
 
-        # پیش‌فرض روزهای کاری: شنبه تا پنجشنبه
+        # پیش‌فرض روزهای کاری: شنبه تا پنجشنبه؛ در ویرایش از مقادیر ذخیره‌شده (یا متن قدیمی) پر می‌شود
         if not self.is_bound:
-            self.fields["work_days"].initial = ["6", "0", "1", "2", "3", "4"]
+            sched = self.instance.working_schedule() if self.instance.pk else None
+            if sched:
+                self.fields["work_days"].initial = sorted(sched[0])
+                self.fields["work_open_time"].initial = sched[1]
+                self.fields["work_close_time"].initial = sched[2]
+            else:
+                self.fields["work_days"].initial = ["6", "0", "1", "2", "3", "4"]
 
     def clean_name(self):
         name = (self.cleaned_data.get("name") or "").strip()
@@ -380,6 +386,9 @@ class GymForm(forms.ModelForm):
         days = cleaned.get("work_days") or []
         if open_t and close_t:
             cleaned["working_hours"] = _format_working_hours(days, open_t, close_t)
+            # ذخیرهٔ ساخت‌یافته برای محاسبهٔ «الان باز است»
+            self.instance.work_days = ",".join(str(d) for d in days)
+            self.instance.open_time, self.instance.close_time = open_t, close_t
         elif not (cleaned.get("working_hours") or "").strip():
             self.add_error(
                 "work_open_time",

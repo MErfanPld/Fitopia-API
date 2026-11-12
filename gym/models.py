@@ -93,6 +93,10 @@ class Gym(models.Model):
     GENDER_CHOICES = [("women", "بانوان"), ("men", "آقایان"), ("both", "آقایان و بانوان")]
     gender = models.CharField(max_length=10, choices=GENDER_CHOICES, default="both", verbose_name="جنسیت باشگاه", help_text="women | men | both")
     is_open = models.BooleanField(default=True, verbose_name="باز است", help_text="وضعیت فعلی باز/بسته بودن باشگاه")
+    # ساعات کاری ساخت‌یافته (برای محاسبهٔ «الان باز است»). کد روزها مثل فرم پنل: 6=شنبه، 0=یکشنبه … 5=جمعه
+    work_days = models.CharField(max_length=20, blank=True, default="", verbose_name="روزهای کاری (کد)")
+    open_time = models.TimeField(null=True, blank=True, verbose_name="ساعت شروع کار")
+    close_time = models.TimeField(null=True, blank=True, verbose_name="ساعت پایان کار")
 
     # قیمت توافقی با پلتفرم (برای تسویه با باشگاه)
     agreed_visit_price = models.PositiveIntegerField(
@@ -129,6 +133,60 @@ class Gym(models.Model):
         ):
             return self.phone_secondary
         return self.phone
+
+    _DAY_CODES = {"شنبه": "6", "یکشنبه": "0", "دوشنبه": "1", "سه‌شنبه": "2", "چهارشنبه": "3", "پنجشنبه": "4", "جمعه": "5"}
+
+    def working_schedule(self):
+        """(set کد روزها, open, close) یا None. اول فیلدهای ساخت‌یافته؛ برای باشگاه‌های قدیمی از متن working_hours استخراج می‌شود."""
+        import re
+        from datetime import time as _t
+
+        if self.open_time and self.close_time:
+            days = {d for d in (self.work_days or "").split(",") if d != ""} or set("0123456")
+            return days, self.open_time, self.close_time
+        text = self.working_hours or ""
+        m = re.search(r"(\d{1,2}):(\d{2})\s*تا\s*(\d{1,2}):(\d{2})", text.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")))
+        if not m:
+            return None
+        try:
+            ot, ct = _t(int(m[1]), int(m[2])), _t(int(m[3]), int(m[4]))
+        except ValueError:
+            return None
+        if "شنبه تا پنجشنبه" in text:
+            days = set("601234")
+        elif "شنبه تا چهارشنبه" in text:
+            days = set("60123")
+        elif "همه روزها" in text:
+            days = set("0123456")
+        else:
+            # نام‌های بلندتر اول تا «شنبه» داخل «یکشنبه» دوبار شمرده نشود
+            rest, days = text, set()
+            for name in sorted(self._DAY_CODES, key=len, reverse=True):
+                if name in rest:
+                    days.add(self._DAY_CODES[name])
+                    rest = rest.replace(name, " ")
+            days = days or set("0123456")
+        return days, ot, ct
+
+    def is_open_now(self, at=None):
+        """True/False بر اساس کلید دستی is_open و ساعات کاری (به وقت TIME_ZONE)؛ None یعنی ساعات کاری نامشخص است."""
+        if not self.is_open:
+            return False
+        sched = self.working_schedule()
+        if sched is None:
+            return None
+        days, ot, ct = sched
+        local = timezone.localtime(at) if at else timezone.localtime()
+        code = lambda d: str((d.weekday() + 1) % 7)  # noqa: E731 — Mon=0 → "1", Sat=5 → "6", Sun=6 → "0"
+        now_t = local.time()
+        if ot <= ct:
+            return code(local) in days and ot <= now_t < ct
+        # شیفت شبانه (مثلاً 18:00 تا 02:00): بخش بعد از نیمه‌شب متعلق به روز کاریِ قبل است
+        if now_t >= ot:
+            return code(local) in days
+        if now_t < ct:
+            return code(local - timezone.timedelta(days=1)) in days
+        return False
 
     def is_peak_now(self, at=None):
         """آیا الان (یا زمان داده‌شده) در بازه شلوغی باشگاه است؟"""

@@ -51,6 +51,7 @@ class Plan(models.Model):
 class UserSubscription(models.Model):
     STATUS_CHOICES = [
         ("active", "فعال"),
+        ("reserved", "رزروشده"),
         ("expired", "منقضی‌شده"),
         ("cancelled", "لغو‌شده"),
     ]

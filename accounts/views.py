@@ -41,23 +41,16 @@ REMEMBER_ME_DAYS = 10
 def get_tokens(user, remember_me=False):
     """
     صدور JWT.
-    remember_me=True → access و refresh هر دو ۱۰ روز.
-    در غیر این صورت از تنظیمات SIMPLE_JWT.
+    طول عمر از تنظیمات SIMPLE_JWT (پیش‌فرض: access ۱۰ دقیقه، refresh ۳۶ ساعت).
     """
     refresh = RefreshToken.for_user(user)
     access = refresh.access_token
 
-    if remember_me:
-        lifetime = timedelta(days=REMEMBER_ME_DAYS)
-        refresh.set_exp(lifetime=lifetime)
-        access.set_exp(lifetime=lifetime)
-        access_days = REMEMBER_ME_DAYS
-        refresh_days = REMEMBER_ME_DAYS
-    else:
-        access_lifetime = jwt_settings.ACCESS_TOKEN_LIFETIME
-        refresh_lifetime = jwt_settings.REFRESH_TOKEN_LIFETIME
-        access_days = int(access_lifetime.total_seconds() // 86400) or 1
-        refresh_days = int(refresh_lifetime.total_seconds() // 86400) or 7
+    # طول عمر همیشه از SIMPLE_JWT (access کوتاه + refresh)؛ remember_me دیگر توکن بلندمدت صادر نمی‌کند
+    access_lifetime = jwt_settings.ACCESS_TOKEN_LIFETIME
+    refresh_lifetime = jwt_settings.REFRESH_TOKEN_LIFETIME
+    access_days = int(access_lifetime.total_seconds() // 86400) or 1
+    refresh_days = int(refresh_lifetime.total_seconds() // 86400) or 1
 
     return {
         "refresh": str(refresh),
@@ -65,6 +58,8 @@ def get_tokens(user, remember_me=False):
         "remember_me": bool(remember_me),
         "access_lifetime_days": access_days,
         "refresh_lifetime_days": refresh_days,
+        "access_expires_in": int(access_lifetime.total_seconds()),
+        "refresh_expires_in": int(refresh_lifetime.total_seconds()),
     }
 
 
@@ -339,3 +334,24 @@ class TokenRefreshThrottledView(TokenRefreshView):
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_refresh"
+
+
+class SupportTicketListCreateView(generics.ListCreateAPIView):
+    """تیکت‌های پشتیبانیِ خودِ کاربر (فهرست + ثبت). پاسخ توسط تیم فیتوپیا از پنل ادمین."""
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "support_ticket"
+
+    def get_serializer_class(self):
+        from .serializers import SupportTicketSerializer
+        return SupportTicketSerializer
+
+    def get_queryset(self):
+        from .models import SupportTicket
+        return SupportTicket.objects.filter(user=self.request.user)
+
+    def get_throttles(self):
+        return super().get_throttles() if self.request.method == "POST" else []
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)

@@ -10,6 +10,7 @@ from .views import (
     OTPLoginView,
     PasswordForgotView,
     PasswordResetView,
+    SupportTicketListCreateView,
 )
 
 urlpatterns = [
@@ -22,5 +23,6 @@ urlpatterns = [
     path("password/reset/", PasswordResetView.as_view(), name="password-reset"),
     path("logout/", LogoutView.as_view()),
     path("profile/", UserProfileAPIView.as_view(), name="user-profile"),
+    path("support-tickets/", SupportTicketListCreateView.as_view(), name="support-tickets"),
     path("change-password/", ChangePasswordView.as_view(), name="change-password"),
 ]

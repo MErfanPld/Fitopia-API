@@ -226,8 +226,9 @@ LOGOUT_REDIRECT_URL = "/panel/login/"
 SIMPLE_JWT = {
     # قابل تنظیم با env (پیش‌فرض‌ها بدون تغییر). با وجود endpoint refresh می‌توان access را
     # کوتاه کرد (مثلاً JWT_ACCESS_MINUTES=60) به‌شرط اینکه فرانت‌اند refresh را پیاده کرده باشد.
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("JWT_ACCESS_MINUTES", "1440"))),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.environ.get("JWT_REFRESH_DAYS", "7"))),
+    # پیش‌فرض: access ده دقیقه، refresh سی‌وشش ساعت (JWT_ACCESS_MINUTES / JWT_REFRESH_HOURS در env قابل تغییر است)
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.environ.get("JWT_ACCESS_MINUTES", "10"))),
+    "REFRESH_TOKEN_LIFETIME": timedelta(hours=int(os.environ.get("JWT_REFRESH_HOURS", "36"))),
     "ROTATE_REFRESH_TOKENS": False,
     "BLACKLIST_AFTER_ROTATION": True,
 }
@@ -248,6 +249,7 @@ REST_FRAMEWORK = {
         "review_create": os.environ.get("THROTTLE_REVIEW_CREATE", "20/day"),
         "payment_callback": os.environ.get("THROTTLE_PAYMENT_CALLBACK", "60/min"),
         "realtime_ticket": os.environ.get("THROTTLE_REALTIME_TICKET", "30/min"),
+        "support_ticket": os.environ.get("THROTTLE_SUPPORT_TICKET", "10/day"),
         "otp_send": os.environ.get("THROTTLE_OTP_SEND", "20/hour"),
         "token_scan": os.environ.get("THROTTLE_TOKEN_SCAN", "120/min"),
     },

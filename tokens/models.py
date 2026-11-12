@@ -174,6 +174,13 @@ class GymToken(models.Model):
             # کسر اعتبار فقط بعد از تایید باشگاه‌دار
             sub.tokens_used = (sub.tokens_used or 0) + CREDITS_PER_ENTRY
             sub.save(update_fields=["tokens_used"])
+            if sub.tokens_remaining <= 0:
+                # اعتبار اشتراک جاری تمام شد ⇒ پس از commit، اشتراک رزرو بعدی (در صورت وجود) فعال شود
+                from django.db import transaction as _tx
+                from subscriptions.services import sync_user_subscriptions
+
+                _uid = sub.user_id
+                _tx.on_commit(lambda: sync_user_subscriptions(_uid))
 
             self.status = locked.status
             self.used_at = locked.used_at

@@ -86,14 +86,12 @@ class SubscriptionTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         old.refresh_from_db()
         self.assertEqual(old.status, "active")
-        self.assertEqual(
-            UserSubscription.objects.filter(
-                user=self.user, status="active"
-            ).count(),
-            2,
-        )
+        # خرید دوم «رزرو» می‌شود، نه فعالِ هم‌زمان
+        self.assertEqual(UserSubscription.objects.filter(user=self.user, status="active").count(), 1)
+        self.assertEqual(UserSubscription.objects.filter(user=self.user, status="reserved").count(), 1)
         self.assertIn("stacked_with", response.data)
-        self.assertEqual(response.data["aggregated"]["tokens_remaining"], 15)
+        self.assertEqual(response.data["aggregated"]["tokens_remaining"], 10)  # فقط اشتراک جاری
+        self.assertEqual(response.data["aggregated"]["reserved_count"], 1)
 
     def test_my_subscription_aggregated(self):
         UserSubscription.objects.create(
@@ -112,8 +110,11 @@ class SubscriptionTests(TestCase):
         )
         response = self.client.get("/api/subscriptions/my/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["tokens_remaining"], 15)
-        self.assertEqual(response.data["stacked_count"], 2)
+        # دیگر تجمیع نمی‌شود: فقط اشتراک جاری (قدیمی‌ترین) + یکی رزرو
+        self.assertEqual(response.data["tokens_remaining"], 10)
+        self.assertEqual(response.data["stacked_count"], 1)
+        self.assertEqual(response.data["plan_name"], self.plan.name)
+        self.assertEqual([r["plan_name"] for r in response.data["reserved"]], [self.plan2.name])
 
     def test_my_subscription_none(self):
         response = self.client.get("/api/subscriptions/my/")

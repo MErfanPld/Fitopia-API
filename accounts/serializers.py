@@ -239,3 +239,15 @@ class ChangePasswordSerializer(serializers.Serializer):
         except DjangoValidationError as e:
             raise serializers.ValidationError({"new_password": list(e.messages)})
         return attrs
+
+
+class SupportTicketSerializer(serializers.ModelSerializer):
+    subject = serializers.CharField(max_length=120, trim_whitespace=True, error_messages={"blank": "موضوع را بنویسید.", "required": "موضوع را بنویسید."})
+    message = serializers.CharField(max_length=2000, min_length=5, trim_whitespace=True, error_messages={
+        "blank": "متن پیام را بنویسید.", "required": "متن پیام را بنویسید.", "min_length": "متن پیام خیلی کوتاه است.", "max_length": "متن پیام حداکثر ۲۰۰۰ نویسه است."})
+
+    class Meta:
+        from .models import SupportTicket as _M
+        model = _M
+        fields = ("id", "subject", "message", "status", "admin_reply", "created_at", "replied_at")
+        read_only_fields = ("id", "status", "admin_reply", "created_at", "replied_at")

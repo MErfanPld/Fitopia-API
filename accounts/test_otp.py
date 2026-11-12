@@ -121,7 +121,9 @@ class OTPFlowTests(TestCase):
             format="json")
         self.assertEqual(r.status_code, 200, r.data)
         self.assertIn("access", r.data["tokens"])
-        self.assertEqual(r.data["tokens"]["access_lifetime_days"], 10)
+        # قرارداد جدید: access ده دقیقه و refresh سی‌وشش ساعت، حتی با remember_me
+        self.assertEqual(r.data["tokens"]["access_expires_in"], 600)
+        self.assertEqual(r.data["tokens"]["refresh_expires_in"], 36 * 3600)
 
     def test_login_otp_unknown_phone_is_generic(self):
         r = self._send("09121110000", "login")

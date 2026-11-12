@@ -27,3 +27,25 @@ class PhoneOTP(models.Model):
 
     def __str__(self):
         return f"{self.phone_number} {self.purpose}"
+
+
+class SupportTicket(models.Model):
+    """تیکت پشتیبانیِ کاربر اپ به تیم فیتوپیا (پاسخ از پنل ادمین جنگو)."""
+
+    STATUS_CHOICES = [("open", "باز"), ("answered", "پاسخ داده‌شده"), ("closed", "بسته")]
+
+    user = models.ForeignKey("users.User", on_delete=models.CASCADE, related_name="support_tickets", verbose_name="کاربر")
+    subject = models.CharField(max_length=120, verbose_name="موضوع")
+    message = models.TextField(max_length=2000, verbose_name="متن پیام")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="open", db_index=True, verbose_name="وضعیت")
+    admin_reply = models.TextField(blank=True, verbose_name="پاسخ پشتیبانی")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ثبت")
+    replied_at = models.DateTimeField(null=True, blank=True, verbose_name="تاریخ پاسخ")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "تیکت پشتیبانی کاربر"
+        verbose_name_plural = "تیکت‌های پشتیبانی کاربران"
+
+    def __str__(self):
+        return f"#{self.pk} {self.subject}"

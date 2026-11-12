@@ -77,7 +77,7 @@ def credits_snapshot(user_id) -> dict:
     from subscriptions.services import aggregate_subscription_payload
 
     user = get_user_model().objects.filter(pk=user_id).first()
-    agg = aggregate_subscription_payload(user) if user else None
+    agg = aggregate_subscription_payload(user, sync=False) if user else None
     if not agg:
         return {"tokens_total": 0, "tokens_used": 0, "tokens_remaining": 0, "days_remaining": 0, "has_active": False}
     return {

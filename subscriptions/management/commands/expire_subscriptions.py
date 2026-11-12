@@ -39,6 +39,9 @@ class Command(BaseCommand):
                 sub = UserSubscription.objects.get(pk=pk)
                 if sub.expire():
                     done += 1
+                    from subscriptions.services import sync_user_subscriptions
+
+                    sync_user_subscriptions(sub.user_id)  # رزرو بعدی (در صورت وجود) فعال شود
             except Exception:  # noqa: BLE001 — هر رکورد جدا؛ شکست نباید بقیه را متوقف کند
                 failed += 1
                 logger.exception("expire_subscriptions failed for subscription %s", pk)

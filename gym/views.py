@@ -158,7 +158,9 @@ class TopPopularGymsAPIView(APIView):
 # =========================================================
 
 def _get_active_subscription_for_user(user):
+    from subscriptions.services import sync_user_subscriptions
 
+    sync_user_subscriptions(user)  # صف رزرو: اگر جاری تمام شده، رزرو بعدی فعال شود
     return (
         UserSubscription.objects
         .filter(
