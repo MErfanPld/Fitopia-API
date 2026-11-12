@@ -40,6 +40,7 @@ class LandingApiTests(TestCase):
         bad = self.c.post("/api/landing/partnership-requests/", {"gym_name": "", "owner_name": "", "phone": "123"}, format="json")
         self.assertEqual(bad.status_code, 400)
         self.assertEqual(set(bad.data), {"gym_name", "owner_name", "phone"})
+        self.assertIsInstance(bad.data["phone"][0], str)
 
     def test_client_cannot_set_status(self):
         self.c.post("/api/landing/partnership-requests/", {"gym_name": "g", "owner_name": "o", "phone": "09123456780", "status": "done", "admin_note": "x"}, format="json")

@@ -66,7 +66,10 @@ class PartnershipRequestSerializer(serializers.ModelSerializer):
         fields = ("gym_name", "owner_name", "phone", "city", "address", "message")
 
     def validate_phone(self, value):
-        return normalize_phone(value)  # 09xxxxxxxxx؛ ValidationError با پیام فارسی
+        try:
+            return normalize_phone(value)  # 09xxxxxxxxx
+        except serializers.ValidationError:
+            raise serializers.ValidationError("شماره موبایل معتبر نیست (مثال: 09123456789).")
 
 
 class PartnershipRequestView(APIView):
