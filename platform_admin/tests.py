@@ -77,3 +77,19 @@ class LandingPanelTests(TestCase):
         self.client.post(f"/panel/support/{t.pk}/", {"admin_reply": "بررسی شد", "status": "open"})
         t.refresh_from_db()
         self.assertEqual((t.status, t.admin_reply), ("answered", "بررسی شد")); self.assertIsNotNone(t.replied_at)
+
+
+class EnamadSnippetTests(TestCase):
+    def test_full_html_snippet_is_accepted_and_split(self):
+        from users.models import User
+        from landing.models import LandingSettings
+        self.client.force_login(User.objects.create_superuser(phone_number="09990000020", password="StrongPass123"))
+        code = "3f2RwFBJxnnn7P9crr6mAdKdOUg0dyPD"
+        snippet = (f"<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=8683258&Code={code}'>"
+                   f"<img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=8683258&Code={code}' alt='' "
+                   f"style='cursor:pointer' code='{code}'></a>")
+        r = self.client.post("/panel/landing/settings/", {"enamad_url": snippet, "enamad_image_url": snippet, "show_partner_gyms_auto": "on"})
+        self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["form"].errors)
+        s = LandingSettings.load()
+        self.assertEqual(s.enamad_url, f"https://trustseal.enamad.ir/?id=8683258&Code={code}")
+        self.assertEqual(s.enamad_image_url, f"https://trustseal.enamad.ir/logo.aspx?id=8683258&Code={code}")

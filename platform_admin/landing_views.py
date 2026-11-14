@@ -46,11 +46,54 @@ SETTINGS_FIELDS = ["contact_phone", "contact_email", "address", "instagram_url",
                    "stat_visits", "show_partner_gyms_auto"]
 
 
+import html as _html  # noqa: E402
+import re as _re  # noqa: E402
+
+
+def extract_enamad(value, want):
+    """
+    کد HTML اینماد را هم می‌پذیرد: <a href='…'><img src='…'></a>.
+    want="href" ⇒ لینک تأیید، want="src" ⇒ آدرس تصویر. اگر متن ساده (URL) باشد همان برمی‌گردد.
+    """
+    v = (value or "").strip()
+    if "<" not in v:
+        return v
+    m = _re.search(r"<a\b[^>]*\bhref\s*=\s*['\"]([^'\"]+)['\"]" if want == "href" else r"<img\b[^>]*\bsrc\s*=\s*['\"]([^'\"]+)['\"]", v, _re.I)
+    return _html.unescape(m.group(1)).strip() if m else v
+
+
+class _SettingsForm(_form(LandingSettings, SETTINGS_FIELDS)):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        for name in ("enamad_url", "enamad_image_url"):
+            self.fields[name].widget = forms.Textarea(attrs={**_CTRL, "rows": 2, "dir": "ltr"})
+            self.fields[name].help_text = "می‌توانید کل کد HTML اینماد را همین‌جا بچسبانید؛ لینک لازم خودکار برداشته می‌شود."
+        if self.data:
+            data = self.data.copy()
+            snippet = data.get("enamad_url", "") or data.get("enamad_image_url", "")
+            if "<" in snippet:
+                data["enamad_url"] = extract_enamad(snippet, "href")
+                data["enamad_image_url"] = extract_enamad(snippet, "src")
+            self.data = data
+
+    def _clean_https(self, name):
+        v = self.cleaned_data.get(name) or ""
+        if v and not (v.startswith("https://trustseal.enamad.ir/") or v.startswith("https://")):
+            raise forms.ValidationError("آدرس باید با https شروع شود.")
+        return v
+
+    def clean_enamad_url(self):
+        return self._clean_https("enamad_url")
+
+    def clean_enamad_image_url(self):
+        return self._clean_https("enamad_image_url")
+
+
 @platform_staff_required
 @require_http_methods(["GET", "POST"])
 def landing_settings(request):
     obj = LandingSettings.load()
-    form = _form(LandingSettings, SETTINGS_FIELDS)(request.POST or None, instance=obj)
+    form = _SettingsForm(request.POST or None, instance=obj)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "تنظیمات لندینگ ذخیره شد (حداکثر تا ۵ دقیقه بعد روی سایت دیده می‌شود).")

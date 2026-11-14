@@ -12,8 +12,8 @@ class LandingSettings(models.Model):
     telegram_url = models.URLField(blank=True, verbose_name="تلگرام")
     x_url = models.URLField(blank=True, verbose_name="X (توییتر)")
     linkedin_url = models.URLField(blank=True, verbose_name="لینکدین")
-    enamad_url = models.URLField(blank=True, verbose_name="لینک تأیید نماد اعتماد (اینماد)")
-    enamad_image_url = models.URLField(blank=True, verbose_name="آدرس تصویر نماد اعتماد")
+    enamad_url = models.URLField(max_length=500, blank=True, verbose_name="لینک تأیید نماد اعتماد (اینماد)")
+    enamad_image_url = models.URLField(max_length=500, blank=True, verbose_name="آدرس تصویر نماد اعتماد")
 
     show_stats = models.BooleanField(default=False, verbose_name="نمایش بخش آمار")
     # خالی = عدد واقعی از دیتابیس؛ پر = همین عدد نمایش داده می‌شود
