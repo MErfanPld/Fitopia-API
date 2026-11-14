@@ -93,3 +93,16 @@ class EnamadSnippetTests(TestCase):
         s = LandingSettings.load()
         self.assertEqual(s.enamad_url, f"https://trustseal.enamad.ir/?id=8683258&Code={code}")
         self.assertEqual(s.enamad_image_url, f"https://trustseal.enamad.ir/logo.aspx?id=8683258&Code={code}")
+
+
+    def test_url_in_first_field_and_truncated_snippet_in_second(self):
+        from users.models import User
+        from landing.models import LandingSettings
+        self.client.force_login(User.objects.create_superuser(phone_number="09990000021", password="StrongPass123"))
+        code = "3f2RwFBJxnnn7P9crr6mAdKdOUg0dyPD"
+        link = f"https://trustseal.enamad.ir/?id=8683258&Code={code}"
+        truncated = f"<a referrerpolicy='origin' target='_blank' href='{link}'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?"
+        r = self.client.post("/panel/landing/settings/", {"enamad_url": link, "enamad_image_url": truncated, "show_partner_gyms_auto": "on"})
+        self.assertEqual(r.status_code, 302, r.context and r.context["form"].errors)
+        s = LandingSettings.load()
+        self.assertEqual((s.enamad_url, s.enamad_image_url), (link, f"https://trustseal.enamad.ir/logo.aspx?id=8683258&Code={code}"))

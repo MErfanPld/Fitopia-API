@@ -62,6 +62,16 @@ def extract_enamad(value, want):
     return _html.unescape(m.group(1)).strip() if m else v
 
 
+def enamad_logo_from_link(link):
+    """اینماد: تصویر نماد همیشه logo.aspx با همان id و Code لینک تأیید است (برای کد بریده‌شده/ناقص)."""
+    from urllib.parse import parse_qs, urlencode, urlparse
+
+    q = parse_qs(urlparse(link).query)
+    if "id" in q and "Code" in q:
+        return "https://trustseal.enamad.ir/logo.aspx?" + urlencode({"id": q["id"][0], "Code": q["Code"][0]})
+    return ""
+
+
 class _SettingsForm(_form(LandingSettings, SETTINGS_FIELDS)):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
@@ -70,10 +80,18 @@ class _SettingsForm(_form(LandingSettings, SETTINGS_FIELDS)):
             self.fields[name].help_text = "می‌توانید کل کد HTML اینماد را همین‌جا بچسبانید؛ لینک لازم خودکار برداشته می‌شود."
         if self.data:
             data = self.data.copy()
-            snippet = data.get("enamad_url", "") or data.get("enamad_image_url", "")
-            if "<" in snippet:
-                data["enamad_url"] = extract_enamad(snippet, "href")
-                data["enamad_image_url"] = extract_enamad(snippet, "src")
+            # each field is parsed on its own; either field may hold the whole snippet
+            both = (data.get("enamad_url", "") or "") + " " + (data.get("enamad_image_url", "") or "")
+            href = extract_enamad(both, "href") if "<a" in both.lower() else ""
+            for name, want in (("enamad_url", "href"), ("enamad_image_url", "src")):
+                v = (data.get(name) or "").strip()
+                if "<" in v:
+                    got = extract_enamad(v, want)
+                    data[name] = got if got and "<" not in got else ""
+                if want == "src" and not data.get(name) and href:
+                    data[name] = enamad_logo_from_link(href)
+                if want == "href" and not data.get(name) and href:
+                    data[name] = href
             self.data = data
 
     def _clean_https(self, name):
