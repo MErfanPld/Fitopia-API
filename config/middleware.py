@@ -29,7 +29,7 @@ def _apply_cors(response, request):
         "GET, POST, PUT, PATCH, DELETE, OPTIONS"
     )
     response["Access-Control-Allow-Headers"] = (
-        "Accept, Accept-Language, Authorization, Content-Type, Origin, X-Requested-With"
+        "Accept, Accept-Language, Authorization, Content-Type, Origin, X-Requested-With, Idempotency-Key"
     )
     response["Access-Control-Expose-Headers"] = "Content-Type, Authorization"
     response["Access-Control-Max-Age"] = "86400"

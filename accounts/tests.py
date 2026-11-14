@@ -178,3 +178,26 @@ class AuthenticationTests(TestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
+class CorsIdempotencyHeaderTests(TestCase):
+    def test_unknown_origin_gets_no_cors_grant(self):
+        import django.test
+
+        r = django.test.Client().options("/api/subscriptions/purchase/", HTTP_ORIGIN="https://evil.example",
+                                          HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST")
+        self.assertIsNone(r.headers.get("Access-Control-Allow-Origin"))
+
+    def test_preflight_allows_idempotency_key(self):
+        import django.test
+
+        c = django.test.Client()
+        r = c.options(
+            "/api/subscriptions/purchase/",
+            HTTP_ORIGIN="https://my.fitopia-app.com",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type,idempotency-key,authorization",
+        )
+        self.assertIn(r.status_code, (200, 204))
+        self.assertEqual(r.headers.get("Access-Control-Allow-Origin"), "https://my.fitopia-app.com")
+        self.assertIn("idempotency-key", r.headers.get("Access-Control-Allow-Headers", "").lower())
