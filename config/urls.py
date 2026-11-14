@@ -28,6 +28,7 @@ urlpatterns = [
     path("api/subscriptions/", include("subscriptions.urls")),
     path("api/gym-panel/", include("gym_panel.urls")),
     path("api/coach-panel/", include("coach_panel.urls")),
+    path("api/my-programs/", __import__("coach_panel.student_views", fromlist=["MyProgramsView"]).MyProgramsView.as_view(), name="my-programs"),
     path("api/tokens/", include("tokens.urls")),
     path("api/realtime/", include("realtime.urls")),
     path("api/landing/", include("landing.urls")),

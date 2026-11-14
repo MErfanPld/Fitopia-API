@@ -4,6 +4,7 @@ from . import views as v
 
 urlpatterns = [
     path("me/", v.CoachMeView.as_view(), name="cp-me"),
+    path("my-gyms/", v.CoachMyGymsView.as_view(), name="cp-my-gyms"),
 
     path("gyms/<int:gym_id>/exercises/", v.ExerciseListCreateView.as_view(), name="cp-exercises"),
     path("gyms/<int:gym_id>/exercises/<int:pk>/", v.ExerciseDetailView.as_view(), name="cp-exercise-detail"),

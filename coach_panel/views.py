@@ -436,3 +436,17 @@ class AnalyticsView(views.APIView):
                 coach=coach, created_at__year=year, created_at__month=month
             ).count(),
         })
+
+
+class CoachMyGymsView(views.APIView):
+    """باشگاه‌هایی که کاربر در آن‌ها مربیِ فعال است (برای انتخاب باشگاه در اپ مربی)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from gym.models import Gym, GymCoach
+        from gym_panel.models import GymStaffAccess
+
+        ids = set(GymCoach.objects.filter(user=request.user, is_active=True).values_list("gym_id", flat=True))
+        ids |= set(GymStaffAccess.objects.filter(user=request.user, is_active=True, role="coach").values_list("gym_id", flat=True))
+        gyms = Gym.objects.filter(id__in=ids).order_by("name")
+        return Response([{"id": g.id, "name": g.name} for g in gyms])
