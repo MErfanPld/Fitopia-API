@@ -180,6 +180,10 @@ class AuthenticationTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 
+from django.test import override_settings as _ovs  # noqa: E402
+
+
+@_ovs(CORS_ALLOWED_ORIGINS=["https://my.fitopia-app.com"])
 class CorsIdempotencyHeaderTests(TestCase):
     def test_unknown_origin_gets_no_cors_grant(self):
         import django.test
