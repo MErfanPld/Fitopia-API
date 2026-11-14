@@ -63,7 +63,7 @@ class AutoLinkByPhoneTests(TestCase):
     def test_student_with_customer_phone_is_linked_and_sees_programs(self):
         from gym_panel.models import GymCustomer, GymStaffAccess
         gym = Gym.objects.create(name="ج", address="a", phone="1", latitude=35.7, longitude=51.4)
-        coach_user = User.objects.create_user(phone_number="09310000050", password="StrongPass123", gender="male")
+        coach_user = User.objects.create_user(phone_number="09310000050", password="StrongPass123", gender="male", is_staff_user=True)
         GymStaffAccess.objects.create(user=coach_user, gym=gym, role="coach")
         member = User.objects.create_user(phone_number="09310000051", password="StrongPass123", gender="male")
         stranger = User.objects.create_user(phone_number="09310000052", password="StrongPass123", gender="male")

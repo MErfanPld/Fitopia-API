@@ -90,9 +90,10 @@ class CoachStudentCreateSerializer(CoachStudentLinkValidationMixin, serializers.
     class Meta:
         model = CoachStudent
         fields = [
-            "gym_customer", "fitopia_user", "full_name", "phone",
+            "id", "gym_customer", "fitopia_user", "full_name", "phone",
             "gender", "birth_date", "photo", "notes", "is_active",
         ]
+        read_only_fields = ["id"]
 
 
 class CoachPostSerializer(serializers.ModelSerializer):
