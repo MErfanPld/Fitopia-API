@@ -57,3 +57,23 @@ class CoachMyGymsTests(TestCase):
         GymStaffAccess.objects.create(user=u, gym=g3, role="receptionist")
         c = APIClient(); c.force_authenticate(u)
         self.assertEqual([x["name"] for x in c.get("/api/coach-panel/my-gyms/").data], ["الف", "ب"])
+
+
+class AutoLinkByPhoneTests(TestCase):
+    def test_student_with_customer_phone_is_linked_and_sees_programs(self):
+        from gym_panel.models import GymCustomer, GymStaffAccess
+        gym = Gym.objects.create(name="ج", address="a", phone="1", latitude=35.7, longitude=51.4)
+        coach_user = User.objects.create_user(phone_number="09310000050", password="StrongPass123", gender="male")
+        GymStaffAccess.objects.create(user=coach_user, gym=gym, role="coach")
+        member = User.objects.create_user(phone_number="09310000051", password="StrongPass123", gender="male")
+        stranger = User.objects.create_user(phone_number="09310000052", password="StrongPass123", gender="male")
+        GymCustomer.objects.create(gym=gym, fitopia_user=member, full_name="عضو", phone="09310000051", join_date="2026-01-01")
+        c = APIClient(); c.force_authenticate(coach_user)
+        r = c.post(f"/api/coach-panel/gyms/{gym.id}/students/", {"full_name": "عضو", "phone": "۰۹۳۱۰۰۰۰۰۵۱"}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        st = CoachStudent.objects.get(pk=r.data["id"])
+        self.assertEqual(st.fitopia_user_id, member.id)
+        # a phone of a Fitopia user who is NOT a customer of this gym is not linked
+        r2 = c.post(f"/api/coach-panel/gyms/{gym.id}/students/", {"full_name": "غریبه", "phone": "09310000052"}, format="json")
+        self.assertIsNone(CoachStudent.objects.get(pk=r2.data["id"]).fitopia_user_id)
+        _ = stranger

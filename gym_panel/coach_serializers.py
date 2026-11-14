@@ -49,6 +49,27 @@ class CoachStudentLinkValidationMixin:
             )
         return value
 
+    def validate(self, attrs):
+        """
+        اتصال خودکار شاگرد به حساب فیتوپیا با شمارهٔ موبایل (تا برنامه‌ها در اپ کاربر دیده شوند)؛
+        فقط اگر همان شماره مشتریِ همین باشگاه با حساب فیتوپیا باشد (مثل قانون دستی بالا).
+        """
+        attrs = super().validate(attrs) if hasattr(super(), "validate") else attrs
+        gym_id = self._gym_id()
+        phone = (attrs.get("phone") or "").strip()
+        already = attrs.get("fitopia_user") or getattr(self.instance, "fitopia_user_id", None)
+        if gym_id is not None and phone and not already:
+            from accounts.otp import normalize_phone
+            from gym_panel.models import GymCustomer
+            try:
+                phone = normalize_phone(phone)
+            except Exception:  # noqa: BLE001 — شمارهٔ نامعتبر: فقط اتصال انجام نمی‌شود
+                return attrs
+            cust = GymCustomer.objects.filter(gym_id=gym_id, fitopia_user__phone_number=phone).select_related("fitopia_user").first()
+            if cust:
+                attrs["fitopia_user"] = cust.fitopia_user
+        return attrs
+
 
 class CoachStudentSerializer(CoachStudentLinkValidationMixin, serializers.ModelSerializer):
     photo = PrivateImageField(required=False, allow_null=True)
