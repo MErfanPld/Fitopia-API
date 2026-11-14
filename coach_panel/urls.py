@@ -20,6 +20,11 @@ urlpatterns = [
     path("gyms/<int:gym_id>/feed/<int:pk>/", v.FeedDetailView.as_view(), name="cp-feed-detail"),
     path("gyms/<int:gym_id>/feed/<int:post_id>/like/", v.FeedLikeToggleView.as_view(), name="cp-feed-like"),
     path("gyms/<int:gym_id>/feed/<int:post_id>/comments/", v.FeedCommentListCreateView.as_view(), name="cp-feed-comments"),
+    path("gyms/<int:gym_id>/finance/summary/", v.FinanceSummaryView.as_view(), name="cp-finance-summary"),
+    path("gyms/<int:gym_id>/finance/fees/", v.FeeListCreateView.as_view(), name="cp-fees"),
+    path("gyms/<int:gym_id>/finance/fees/<int:pk>/", v.FeeDetailView.as_view(), name="cp-fee-detail"),
+    path("gyms/<int:gym_id>/finance/payments/", v.PaymentListCreateView.as_view(), name="cp-payments"),
+    path("gyms/<int:gym_id>/finance/payments/<int:pk>/", v.PaymentDetailView.as_view(), name="cp-payment-detail"),
     path("gyms/<int:gym_id>/analytics/", v.AnalyticsView.as_view(), name="cp-analytics"),
 
     # شاگرد / برنامه / آمار از gym_panel.coach

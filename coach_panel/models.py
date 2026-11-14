@@ -130,3 +130,43 @@ class FeedComment(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+# ── مدیریت مالی مربی ─────────────────────────────────────────────
+class CoachFee(models.Model):
+    """مبلغی که شاگرد باید به مربی بپردازد (شهریه، برنامه، جلسهٔ خصوصی…) — تومان."""
+    coach = models.ForeignKey("gym.GymCoach", on_delete=models.CASCADE, related_name="fees", verbose_name="مربی")
+    student = models.ForeignKey("gym_panel.CoachStudent", on_delete=models.CASCADE, related_name="fees", verbose_name="شاگرد")
+    gym = models.ForeignKey("gym.Gym", on_delete=models.CASCADE, related_name="coach_fees", verbose_name="باشگاه")
+    title = models.CharField("عنوان", max_length=120)
+    amount = models.PositiveBigIntegerField("مبلغ (تومان)")
+    due_date = models.DateField("سررسید", null=True, blank=True)
+    note = models.TextField("یادداشت", blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "بدهی شاگرد"
+        verbose_name_plural = "بدهی‌های شاگردان"
+
+    def __str__(self):
+        return f"{self.title} — {self.amount}"
+
+
+class CoachPayment(models.Model):
+    """پرداختی دریافت‌شده از شاگرد — تومان."""
+    METHOD_CHOICES = [("cash", "نقدی"), ("card", "کارت‌به‌کارت"), ("transfer", "واریز بانکی"), ("pos", "کارتخوان"), ("other", "سایر")]
+    coach = models.ForeignKey("gym.GymCoach", on_delete=models.CASCADE, related_name="payments_received", verbose_name="مربی")
+    student = models.ForeignKey("gym_panel.CoachStudent", on_delete=models.CASCADE, related_name="coach_payments", verbose_name="شاگرد")
+    gym = models.ForeignKey("gym.Gym", on_delete=models.CASCADE, related_name="coach_payments", verbose_name="باشگاه")
+    fee = models.ForeignKey(CoachFee, on_delete=models.SET_NULL, null=True, blank=True, related_name="payments", verbose_name="بابت")
+    amount = models.PositiveBigIntegerField("مبلغ (تومان)")
+    paid_at = models.DateField("تاریخ پرداخت")
+    method = models.CharField("روش پرداخت", max_length=16, choices=METHOD_CHOICES, default="cash")
+    note = models.TextField("یادداشت", blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-paid_at", "-created_at"]
+        verbose_name = "پرداخت شاگرد"
+        verbose_name_plural = "پرداخت‌های شاگردان"

@@ -23,6 +23,7 @@ from gym_panel.coach_serializers import (
 from gym_panel.coach_views import _int_param
 from .permissions import IsCoachOnly, ensure_coach
 from .models import (
+    CoachFee, CoachPayment,
     Exercise,
     WorkoutSession,
     PersonalRecord,
@@ -31,6 +32,7 @@ from .models import (
     FeedComment,
 )
 from .serializers import (
+    CoachFeeSerializer, CoachPaymentSerializer,
     ExerciseSerializer,
     WorkoutSessionSerializer,
     WorkoutSessionWriteSerializer,
@@ -450,3 +452,89 @@ class CoachMyGymsView(views.APIView):
         ids |= set(GymStaffAccess.objects.filter(user=request.user, is_active=True, role="coach").values_list("gym_id", flat=True))
         gyms = Gym.objects.filter(id__in=ids).order_by("name")
         return Response([{"id": g.id, "name": g.name} for g in gyms])
+
+
+# ── مدیریت مالی مربی ─────────────────────────────────────────────
+def _check_finance_refs(coach, validated):
+    student = validated.get("student")
+    if student is not None and student.coach_id != coach.id:
+        raise PermissionDenied("شاگرد متعلق به شما نیست.")
+    fee = validated.get("fee")
+    if fee is not None and fee.coach_id != coach.id:
+        raise PermissionDenied("این بدهی متعلق به شما نیست.")
+
+
+class _FinanceBase:
+    permission_classes = [IsAuthenticated, IsGymStaff, IsCoachOnly]
+
+    def get_coach(self):
+        return ensure_coach(self.request.user, self.kwargs["gym_id"])
+
+    def _filter_student(self, qs):
+        sid = _int_param(self.request, "student_id")
+        return qs.filter(student_id=sid) if sid is not None else qs
+
+    def perform_create(self, serializer):
+        coach = self.get_coach()
+        _check_finance_refs(coach, serializer.validated_data)
+        serializer.save(coach=coach, gym=coach.gym)
+
+    def perform_update(self, serializer):
+        _check_finance_refs(self.get_coach(), serializer.validated_data)
+        serializer.save()
+
+
+class FeeListCreateView(_FinanceBase, generics.ListCreateAPIView):
+    serializer_class = CoachFeeSerializer
+
+    def get_queryset(self):
+        qs = CoachFee.objects.filter(coach=self.get_coach()).select_related("student").prefetch_related("payments")
+        return self._filter_student(qs)
+
+
+class FeeDetailView(_FinanceBase, generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = CoachFeeSerializer
+
+    def get_queryset(self):
+        return CoachFee.objects.filter(coach=self.get_coach()).select_related("student").prefetch_related("payments")
+
+
+class PaymentListCreateView(_FinanceBase, generics.ListCreateAPIView):
+    serializer_class = CoachPaymentSerializer
+
+    def get_queryset(self):
+        qs = CoachPayment.objects.filter(coach=self.get_coach()).select_related("student", "fee")
+        return self._filter_student(qs)
+
+
+class PaymentDetailView(_FinanceBase, generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = CoachPaymentSerializer
+
+    def get_queryset(self):
+        return CoachPayment.objects.filter(coach=self.get_coach()).select_related("student", "fee")
+
+
+class FinanceSummaryView(views.APIView):
+    """جمع کل و مانده به تفکیک شاگرد. مانده = بدهی − پرداختی (مثبت یعنی بدهکار)."""
+    permission_classes = [IsAuthenticated, IsGymStaff, IsCoachOnly]
+
+    def get(self, request, gym_id):
+        from django.db.models import Sum
+        coach = ensure_coach(request.user, gym_id)
+        due = dict(CoachFee.objects.filter(coach=coach).values("student").annotate(s=Sum("amount")).values_list("student", "s"))
+        paid = dict(CoachPayment.objects.filter(coach=coach).values("student").annotate(s=Sum("amount")).values_list("student", "s"))
+        now = timezone.localdate()
+        month_paid = CoachPayment.objects.filter(coach=coach, paid_at__year=now.year, paid_at__month=now.month).aggregate(s=Sum("amount"))["s"] or 0
+        rows = []
+        for st in CoachStudent.objects.filter(coach=coach).order_by("full_name"):
+            d, p = int(due.get(st.id) or 0), int(paid.get(st.id) or 0)
+            rows.append({"student": st.id, "student_name": st.full_name, "due": d, "paid": p, "balance": d - p})
+        total_due, total_paid = sum(r["due"] for r in rows), sum(r["paid"] for r in rows)
+        return Response({
+            "total_due": total_due,
+            "total_paid": total_paid,
+            "outstanding": sum(max(r["balance"], 0) for r in rows),
+            "month_paid": int(month_paid),
+            "debtors": sum(1 for r in rows if r["balance"] > 0),
+            "students": rows,
+        })

@@ -112,3 +112,20 @@ class FeedCommentAdmin(admin.ModelAdmin):
     @admin.display(description="متن")
     def text_short(self, obj):
         return (obj.text or "")[:60]
+
+
+from .models import CoachFee, CoachPayment  # noqa: E402
+
+
+@admin.register(CoachFee)
+class CoachFeeAdmin(admin.ModelAdmin):
+    list_display = ("title", "student", "coach", "amount", "due_date", "created_at")
+    list_filter = ("gym",)
+    search_fields = ("title", "student__full_name")
+
+
+@admin.register(CoachPayment)
+class CoachPaymentAdmin(admin.ModelAdmin):
+    list_display = ("student", "coach", "amount", "method", "paid_at")
+    list_filter = ("method", "gym")
+    search_fields = ("student__full_name",)

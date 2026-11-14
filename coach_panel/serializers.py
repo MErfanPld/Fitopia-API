@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from core.private_media import PrivateImageField
 from .models import (
+    CoachFee, CoachPayment,
     Exercise, WorkoutSession, WorkoutSet, PersonalRecord,
     ProgressPhoto, FeedLike, FeedComment,
 )
@@ -121,3 +122,42 @@ class FeedCommentSerializer(serializers.ModelSerializer):
     def get_user_name(self, obj):
         u = obj.user
         return getattr(u, "full_name", None) or getattr(u, "username", None) or str(u.id)
+
+
+class CoachFeeSerializer(serializers.ModelSerializer):
+    student_name = serializers.CharField(source="student.full_name", read_only=True)
+    paid = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CoachFee
+        fields = ["id", "student", "student_name", "title", "amount", "due_date", "note", "paid", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def get_paid(self, obj):
+        return sum(p.amount for p in obj.payments.all())
+
+    def validate_amount(self, v):
+        if v <= 0:
+            raise serializers.ValidationError("مبلغ باید بیشتر از صفر باشد.")
+        return v
+
+
+class CoachPaymentSerializer(serializers.ModelSerializer):
+    student_name = serializers.CharField(source="student.full_name", read_only=True)
+    fee_title = serializers.CharField(source="fee.title", read_only=True, default=None)
+
+    class Meta:
+        model = CoachPayment
+        fields = ["id", "student", "student_name", "fee", "fee_title", "amount", "paid_at", "method", "note", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_amount(self, v):
+        if v <= 0:
+            raise serializers.ValidationError("مبلغ باید بیشتر از صفر باشد.")
+        return v
+
+    def validate(self, attrs):
+        fee, student = attrs.get("fee"), attrs.get("student") or getattr(self.instance, "student", None)
+        if fee is not None and student is not None and fee.student_id != student.id:
+            raise serializers.ValidationError({"fee": "این بدهی متعلق به شاگرد انتخاب‌شده نیست."})
+        return attrs
