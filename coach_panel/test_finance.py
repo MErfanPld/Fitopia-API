@@ -47,3 +47,24 @@ class CoachFinanceTests(TestCase):
         d = o.get(self.base + "fees/").data
         items = d["results"] if isinstance(d, dict) else d
         self.assertEqual(items, [])
+
+
+class CoachAppointmentTests(CoachFinanceTests.__base__):
+    def setUp(self):
+        CoachFinanceTests.setUp(self)
+        self.url = f"/api/coach-panel/gyms/{self.gym.id}/appointments/"
+
+    def test_create_filter_by_day_and_mark_done(self):
+        r = self.c.post(self.url, {"student": self.st.id, "starts_at": "2026-11-16T16:00:00+03:30", "title": "پایین‌تنه"}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        self.c.post(self.url, {"student": self.st2.id, "starts_at": "2026-11-17T10:00:00+03:30"}, format="json")
+        day = self.c.get(self.url + "?date=2026-11-16").data
+        self.assertEqual([a["student_name"] for a in day], ["علی"])
+        r = self.c.patch(f"{self.url}{day[0]['id']}/", {"done": True}, format="json")
+        self.assertTrue(r.data["done"])
+
+    def test_foreign_student_rejected_and_isolated(self):
+        self.assertEqual(self.c.post(self.url, {"student": self.foreign.id, "starts_at": "2026-11-16T16:00:00Z"}, format="json").status_code, 403)
+        self.c.post(self.url, {"student": self.st.id, "starts_at": "2026-11-16T16:00:00Z"}, format="json")
+        o = APIClient(); o.force_authenticate(self.other_coach.user)
+        self.assertEqual(o.get(self.url).data, [])

@@ -23,7 +23,7 @@ from gym_panel.coach_serializers import (
 from gym_panel.coach_views import _int_param
 from .permissions import IsCoachOnly, ensure_coach
 from .models import (
-    CoachFee, CoachPayment,
+    CoachFee, CoachPayment, CoachAppointment,
     Exercise,
     WorkoutSession,
     PersonalRecord,
@@ -32,7 +32,7 @@ from .models import (
     FeedComment,
 )
 from .serializers import (
-    CoachFeeSerializer, CoachPaymentSerializer,
+    CoachFeeSerializer, CoachPaymentSerializer, CoachAppointmentSerializer,
     ExerciseSerializer,
     WorkoutSessionSerializer,
     WorkoutSessionWriteSerializer,
@@ -538,3 +538,29 @@ class FinanceSummaryView(views.APIView):
             "debtors": sum(1 for r in rows if r["balance"] > 0),
             "students": rows,
         })
+
+
+# ── جلسات برنامه‌ریزی‌شده ─────────────────────────────────────────
+class AppointmentListCreateView(_FinanceBase, generics.ListCreateAPIView):
+    """?date=YYYY-MM-DD (روز محلی) یا ?from=&to= ؛ ?student_id="""
+    serializer_class = CoachAppointmentSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = self._filter_student(CoachAppointment.objects.filter(coach=self.get_coach()).select_related("student"))
+        day = parse_date(self.request.query_params.get("date") or "")
+        if day:
+            qs = qs.filter(starts_at__date=day)
+        frm, to = parse_date(self.request.query_params.get("from") or ""), parse_date(self.request.query_params.get("to") or "")
+        if frm:
+            qs = qs.filter(starts_at__date__gte=frm)
+        if to:
+            qs = qs.filter(starts_at__date__lte=to)
+        return qs
+
+
+class AppointmentDetailView(_FinanceBase, generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = CoachAppointmentSerializer
+
+    def get_queryset(self):
+        return CoachAppointment.objects.filter(coach=self.get_coach()).select_related("student")

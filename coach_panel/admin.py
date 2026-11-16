@@ -129,3 +129,12 @@ class CoachPaymentAdmin(admin.ModelAdmin):
     list_display = ("student", "coach", "amount", "method", "paid_at")
     list_filter = ("method", "gym")
     search_fields = ("student__full_name",)
+
+
+from .models import CoachAppointment  # noqa: E402
+
+
+@admin.register(CoachAppointment)
+class CoachAppointmentAdmin(admin.ModelAdmin):
+    list_display = ("student", "coach", "starts_at", "duration_min", "done")
+    list_filter = ("done", "gym")

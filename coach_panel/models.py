@@ -170,3 +170,20 @@ class CoachPayment(models.Model):
         ordering = ["-paid_at", "-created_at"]
         verbose_name = "پرداخت شاگرد"
         verbose_name_plural = "پرداخت‌های شاگردان"
+
+
+class CoachAppointment(models.Model):
+    """جلسهٔ برنامه‌ریزی‌شدهٔ مربی با شاگرد (برای «امروز» در پنل مربی)."""
+    coach = models.ForeignKey("gym.GymCoach", on_delete=models.CASCADE, related_name="appointments", verbose_name="مربی")
+    student = models.ForeignKey("gym_panel.CoachStudent", on_delete=models.CASCADE, related_name="appointments", verbose_name="شاگرد")
+    gym = models.ForeignKey("gym.Gym", on_delete=models.CASCADE, related_name="coach_appointments", verbose_name="باشگاه")
+    starts_at = models.DateTimeField("زمان شروع")
+    duration_min = models.PositiveSmallIntegerField("مدت (دقیقه)", default=60)
+    title = models.CharField("موضوع جلسه", max_length=120, blank=True, default="")
+    done = models.BooleanField("انجام شد", default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["starts_at"]
+        verbose_name = "جلسهٔ مربی"
+        verbose_name_plural = "جلسات مربی"

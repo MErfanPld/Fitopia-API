@@ -25,6 +25,8 @@ urlpatterns = [
     path("gyms/<int:gym_id>/finance/fees/<int:pk>/", v.FeeDetailView.as_view(), name="cp-fee-detail"),
     path("gyms/<int:gym_id>/finance/payments/", v.PaymentListCreateView.as_view(), name="cp-payments"),
     path("gyms/<int:gym_id>/finance/payments/<int:pk>/", v.PaymentDetailView.as_view(), name="cp-payment-detail"),
+    path("gyms/<int:gym_id>/appointments/", v.AppointmentListCreateView.as_view(), name="cp-appointments"),
+    path("gyms/<int:gym_id>/appointments/<int:pk>/", v.AppointmentDetailView.as_view(), name="cp-appointment-detail"),
     path("gyms/<int:gym_id>/analytics/", v.AnalyticsView.as_view(), name="cp-analytics"),
 
     # شاگرد / برنامه / آمار از gym_panel.coach

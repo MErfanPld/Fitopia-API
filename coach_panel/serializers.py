@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from core.private_media import PrivateImageField
 from .models import (
-    CoachFee, CoachPayment,
+    CoachFee, CoachPayment, CoachAppointment,
     Exercise, WorkoutSession, WorkoutSet, PersonalRecord,
     ProgressPhoto, FeedLike, FeedComment,
 )
@@ -161,3 +161,17 @@ class CoachPaymentSerializer(serializers.ModelSerializer):
         if fee is not None and student is not None and fee.student_id != student.id:
             raise serializers.ValidationError({"fee": "این بدهی متعلق به شاگرد انتخاب‌شده نیست."})
         return attrs
+
+
+class CoachAppointmentSerializer(serializers.ModelSerializer):
+    student_name = serializers.CharField(source="student.full_name", read_only=True)
+
+    class Meta:
+        model = CoachAppointment
+        fields = ["id", "student", "student_name", "starts_at", "duration_min", "title", "done", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_duration_min(self, v):
+        if not 5 <= v <= 600:
+            raise serializers.ValidationError("مدت جلسه باید بین ۵ تا ۶۰۰ دقیقه باشد.")
+        return v
