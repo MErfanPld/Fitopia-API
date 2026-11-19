@@ -145,7 +145,7 @@ class TrainingProgramListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         coach = self.get_coach()
-        qs = TrainingProgram.objects.filter(coach=coach).prefetch_related("exercises")
+        qs = TrainingProgram.objects.filter(coach=coach).select_related("student").prefetch_related("exercises__exercise")
         for key in ("student_id", "year", "month"):
             val = _int_param(self.request, key)
             if val is not None:
@@ -167,7 +167,7 @@ class TrainingProgramDetailView(_StudentOwnershipUpdateMixin, generics.RetrieveU
 
     def get_queryset(self):
         coach = ensure_coach(self.request.user, self.kwargs.get("gym_id"))
-        return TrainingProgram.objects.filter(coach=coach).prefetch_related("exercises")
+        return TrainingProgram.objects.filter(coach=coach).select_related("student").prefetch_related("exercises__exercise")
 
     def get_serializer_class(self):
         return TrainingProgramWriteSerializer if self.request.method in ("PUT", "PATCH") else TrainingProgramSerializer

@@ -39,7 +39,7 @@ class MyProgramsView(APIView):
     def get(self, request):
         base = {"student__fitopia_user": request.user, "student__is_active": True, "status__in": PUBLISHED}
         rel = ("coach", "student__gym")
-        training = TrainingProgram.objects.filter(**base).select_related(*rel).prefetch_related("exercises")
+        training = TrainingProgram.objects.filter(**base).select_related(*rel).prefetch_related("exercises__exercise")
         diet = DietProgram.objects.filter(**base).select_related(*rel).prefetch_related("meals")
         supp = SupplementProgram.objects.filter(**base).select_related(*rel).prefetch_related("items")
         return Response({

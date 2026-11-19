@@ -29,9 +29,9 @@ class WorkoutSetInline(admin.TabularInline):
 
 @admin.register(Exercise)
 class ExerciseAdmin(admin.ModelAdmin):
-    list_display = ("name", "muscle_group", "equipment", "gym", "coach", "is_public", "created_at")
-    list_filter = ("muscle_group", "is_public", "gym")
-    search_fields = ("name", "equipment", "instructions")
+    list_display = ("name", "name_fa", "primary_muscle", "equipment", "category", "level", "gym", "source")
+    list_filter = ("primary_muscle", "category", "level", "equipment_key", "source", "is_public")
+    search_fields = ("name", "name_fa", "name_en", "equipment", "instructions")
     autocomplete_fields = ("gym", "coach")
     readonly_fields = ("created_at",)
 
@@ -138,3 +138,27 @@ from .models import CoachAppointment  # noqa: E402
 class CoachAppointmentAdmin(admin.ModelAdmin):
     list_display = ("student", "coach", "starts_at", "duration_min", "done")
     list_filter = ("done", "gym")
+
+
+from .models import BodyMeasurement, ExerciseFavorite, WorkoutTemplate, WorkoutTemplateExercise  # noqa: E402
+
+
+@admin.register(BodyMeasurement)
+class BodyMeasurementAdmin(admin.ModelAdmin):
+    list_display = ("student", "measured_at", "weight_kg", "body_fat_percent", "muscle_mass_kg")
+    list_filter = ("gym",)
+
+
+class WorkoutTemplateExerciseInline(admin.TabularInline):
+    model = WorkoutTemplateExercise
+    extra = 0
+    raw_id_fields = ("exercise",)
+
+
+@admin.register(WorkoutTemplate)
+class WorkoutTemplateAdmin(admin.ModelAdmin):
+    list_display = ("title", "coach", "updated_at")
+    inlines = [WorkoutTemplateExerciseInline]
+
+
+admin.site.register(ExerciseFavorite)

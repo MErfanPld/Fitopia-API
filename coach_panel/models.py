@@ -29,6 +29,39 @@ class Exercise(models.Model):
     is_public = models.BooleanField(default=True, verbose_name="عمومی در باشگاه")
     created_at = models.DateTimeField(auto_now_add=True)
 
+    # ── کتابخانهٔ حرفه‌ای حرکات (gym=None ⇒ کتابخانهٔ سراسری) ──
+    PRIMARY_CHOICES = [
+        ("chest", "سینه"), ("back", "پشت"), ("shoulders", "سرشانه"), ("biceps", "جلو بازو"),
+        ("triceps", "پشت بازو"), ("forearms", "ساعد"), ("legs", "پا"), ("glutes", "باسن"),
+        ("abs", "شکم و میان‌تنه"), ("calves", "ساق پا"), ("neck", "گردن"), ("full_body", "کل بدن"),
+    ]
+    LEVEL_CHOICES = [("beginner", "مبتدی"), ("intermediate", "متوسط"), ("advanced", "پیشرفته")]
+    CATEGORY_CHOICES = [
+        ("bodybuilding", "بدنسازی"), ("strength", "قدرتی"), ("powerlifting", "پاورلیفتینگ"),
+        ("olympic", "وزنه‌برداری المپیک"), ("strongman", "استرانگمن"), ("plyometrics", "پلایومتریک"),
+        ("cardio", "هوازی"), ("mobility", "تحرک‌پذیری و کشش"), ("functional", "فانکشنال"),
+    ]
+    name_en = models.CharField(max_length=150, blank=True, db_index=True, verbose_name="نام انگلیسی")
+    name_fa = models.CharField(max_length=150, blank=True, db_index=True, verbose_name="نام فارسی")
+    description = models.TextField(blank=True, verbose_name="شرح")
+    primary_muscle = models.CharField(max_length=20, choices=PRIMARY_CHOICES, blank=True, db_index=True, verbose_name="عضلهٔ اصلی")
+    target_muscles = models.JSONField(default=list, blank=True, verbose_name="عضلات هدف (جزئی)")
+    secondary_muscles = models.JSONField(default=list, blank=True, verbose_name="عضلات کمکی")
+    equipment_key = models.CharField(max_length=30, blank=True, db_index=True, verbose_name="کلید تجهیزات")
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, blank=True, db_index=True, verbose_name="دسته")
+    training_types = models.JSONField(default=list, blank=True, verbose_name="نوع تمرین")
+    level = models.CharField(max_length=20, choices=LEVEL_CHOICES, blank=True, db_index=True, verbose_name="سطح")
+    mechanic = models.CharField(max_length=20, blank=True, verbose_name="مکانیک")
+    force = models.CharField(max_length=20, blank=True, verbose_name="نوع نیرو")
+    steps = models.JSONField(default=list, blank=True, verbose_name="مراحل اجرا")
+    images = models.JSONField(default=list, blank=True, verbose_name="تصاویر")
+    tags = models.JSONField(default=list, blank=True, verbose_name="برچسب‌ها")
+    sets_hint = models.CharField(max_length=20, blank=True, verbose_name="ست پیشنهادی")
+    reps_hint = models.CharField(max_length=20, blank=True, verbose_name="تکرار پیشنهادی")
+    rest_hint = models.PositiveIntegerField(null=True, blank=True, verbose_name="استراحت پیشنهادی (ثانیه)")
+    source = models.CharField(max_length=40, blank=True, verbose_name="منبع")
+    source_id = models.CharField(max_length=120, blank=True, db_index=True, verbose_name="شناسه در منبع")
+
     class Meta:
         verbose_name = "حرکت"
         verbose_name_plural = "بانک حرکات"
@@ -187,3 +220,72 @@ class CoachAppointment(models.Model):
         ordering = ["starts_at"]
         verbose_name = "جلسهٔ مربی"
         verbose_name_plural = "جلسات مربی"
+
+
+
+class ExerciseFavorite(models.Model):
+    """حرکات پرکاربرد/ذخیره‌شدهٔ هر مربی."""
+    coach = models.ForeignKey("gym.GymCoach", on_delete=models.CASCADE, related_name="favorite_exercises")
+    exercise = models.ForeignKey(Exercise, on_delete=models.CASCADE, related_name="favorited_by")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("coach", "exercise")
+        verbose_name = "حرکت ذخیره‌شده"
+        verbose_name_plural = "حرکات ذخیره‌شده"
+
+
+class BodyMeasurement(models.Model):
+    """اندازه‌گیری بدن در یک تاریخ مشخص (تاریخچهٔ وزن، چربی، عضله و دورها)."""
+    coach = models.ForeignKey("gym.GymCoach", on_delete=models.CASCADE, related_name="body_measurements")
+    student = models.ForeignKey("gym_panel.CoachStudent", on_delete=models.CASCADE, related_name="body_measurements")
+    gym = models.ForeignKey("gym.Gym", on_delete=models.CASCADE, related_name="body_measurements")
+    measured_at = models.DateField("تاریخ اندازه‌گیری")
+    weight_kg = models.DecimalField("وزن", max_digits=5, decimal_places=1, null=True, blank=True)
+    body_fat_percent = models.DecimalField("درصد چربی", max_digits=4, decimal_places=1, null=True, blank=True)
+    muscle_mass_kg = models.DecimalField("تودهٔ عضلانی", max_digits=5, decimal_places=1, null=True, blank=True)
+    chest_cm = models.DecimalField("دور سینه", max_digits=5, decimal_places=1, null=True, blank=True)
+    waist_cm = models.DecimalField("دور کمر", max_digits=5, decimal_places=1, null=True, blank=True)
+    hip_cm = models.DecimalField("دور باسن", max_digits=5, decimal_places=1, null=True, blank=True)
+    arm_cm = models.DecimalField("دور بازو", max_digits=5, decimal_places=1, null=True, blank=True)
+    thigh_cm = models.DecimalField("دور ران", max_digits=5, decimal_places=1, null=True, blank=True)
+    notes = models.CharField("یادداشت", max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-measured_at", "-id"]
+        indexes = [models.Index(fields=["student", "measured_at"])]
+        verbose_name = "اندازه‌گیری بدن"
+        verbose_name_plural = "اندازه‌گیری‌های بدن"
+
+
+class WorkoutTemplate(models.Model):
+    """قالب برنامهٔ تمرینی قابل استفادهٔ مجدد (مستقل از شاگرد)."""
+    coach = models.ForeignKey("gym.GymCoach", on_delete=models.CASCADE, related_name="workout_templates")
+    gym = models.ForeignKey("gym.Gym", on_delete=models.CASCADE, related_name="workout_templates")
+    title = models.CharField("عنوان", max_length=200)
+    description = models.TextField("توضیحات", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        verbose_name = "قالب برنامه"
+        verbose_name_plural = "قالب‌های برنامه"
+
+
+class WorkoutTemplateExercise(models.Model):
+    template = models.ForeignKey(WorkoutTemplate, on_delete=models.CASCADE, related_name="exercises")
+    exercise = models.ForeignKey(Exercise, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    day_of_week = models.PositiveSmallIntegerField(default=0)
+    exercise_name = models.CharField(max_length=200)
+    sets = models.PositiveIntegerField(default=3)
+    reps = models.CharField(max_length=50, default="10")
+    weight_kg = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
+    rest_seconds = models.PositiveIntegerField(default=60)
+    tempo = models.CharField(max_length=20, blank=True)
+    notes = models.TextField(blank=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["day_of_week", "order", "id"]

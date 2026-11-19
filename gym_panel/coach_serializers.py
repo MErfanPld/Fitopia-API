@@ -79,7 +79,7 @@ class CoachStudentSerializer(CoachStudentLinkValidationMixin, serializers.ModelS
         fields = [
             "id", "coach", "gym", "gym_customer", "fitopia_user",
             "full_name", "phone", "gender", "birth_date", "photo",
-            "notes", "is_active", "joined_at", "created_at",
+            "notes", "height_cm", "weight_kg", "goal", "goal_notes", "fitness_level", "injuries", "medical_notes", "is_active", "joined_at", "created_at",
         ]
         read_only_fields = ["id", "coach", "gym", "joined_at", "created_at"]
 
@@ -91,7 +91,7 @@ class CoachStudentCreateSerializer(CoachStudentLinkValidationMixin, serializers.
         model = CoachStudent
         fields = [
             "id", "gym_customer", "fitopia_user", "full_name", "phone",
-            "gender", "birth_date", "photo", "notes", "is_active",
+            "gender", "birth_date", "photo", "notes", "height_cm", "weight_kg", "goal", "goal_notes", "fitness_level", "injuries", "medical_notes", "is_active",
         ]
         read_only_fields = ["id"]
 
@@ -107,7 +107,12 @@ class CoachPostSerializer(serializers.ModelSerializer):
 
 
 class CoachPostCreateSerializer(serializers.ModelSerializer):
-    image = PrivateImageField()
+    image = PrivateImageField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        if not attrs.get("image") and not (attrs.get("caption") or "").strip():
+            raise serializers.ValidationError({"caption": "متن یا تصویر پست را وارد کنید."})
+        return attrs
 
     class Meta:
         model = CoachPost
@@ -115,9 +120,31 @@ class CoachPostCreateSerializer(serializers.ModelSerializer):
 
 
 class TrainingExerciseSerializer(serializers.ModelSerializer):
+    exercise_image = serializers.SerializerMethodField()
+
     class Meta:
         model = TrainingExercise
-        fields = ["id", "day_of_week", "exercise_name", "sets", "reps", "rest_seconds", "notes", "order"]
+        fields = ["id", "day_of_week", "exercise", "exercise_name", "exercise_image", "sets", "reps", "weight_kg",
+                  "rest_seconds", "tempo", "notes", "order"]
+        extra_kwargs = {"exercise_name": {"required": False, "allow_blank": True}}
+
+    def get_exercise_image(self, obj):
+        ex = obj.exercise
+        return (ex.images or [None])[0] if ex is not None else None
+
+
+def _check_library_exercises(serializer, rows):
+    """Plan exercises may only reference the global library or the coach's own gym exercises."""
+    view = serializer.context.get("view")
+    gym_id = getattr(view, "kwargs", {}).get("gym_id") if view else None
+    for r in rows or []:
+        ex = r.get("exercise")
+        if ex is not None and ex.gym_id not in (None, gym_id):
+            raise serializers.ValidationError({"exercises": "این حرکت در دسترس شما نیست."})
+        if not (r.get("exercise_name") or "").strip():
+            if ex is None:
+                raise serializers.ValidationError({"exercises": "نام حرکت را وارد کنید یا از کتابخانه انتخاب کنید."})
+            r["exercise_name"] = ex.name_fa or ex.name
 
 
 class TrainingProgramSerializer(serializers.ModelSerializer):
@@ -135,7 +162,12 @@ class TrainingProgramWriteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = TrainingProgram
-        fields = ["student", "title", "description", "year", "month", "status", "exercises"]
+        fields = ["id", "student", "title", "description", "year", "month", "status", "exercises"]
+        read_only_fields = ["id"]
+
+    def validate(self, attrs):
+        _check_library_exercises(self, attrs.get("exercises"))
+        return attrs
 
     def create(self, validated_data):
         exercises = validated_data.pop("exercises", [])
@@ -167,7 +199,8 @@ class DietProgramWriteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DietProgram
-        fields = ["student", "title", "description", "year", "month", "daily_calories", "status", "meals"]
+        fields = ["id", "student", "title", "description", "year", "month", "daily_calories", "status", "meals"]
+        read_only_fields = ["id"]
 
     def create(self, validated_data):
         meals = validated_data.pop("meals", [])
@@ -208,7 +241,8 @@ class SupplementProgramWriteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SupplementProgram
-        fields = ["student", "title", "description", "year", "month", "status", "items"]
+        fields = ["id", "student", "title", "description", "year", "month", "status", "items"]
+        read_only_fields = ["id"]
 
     def create(self, validated_data):
         items = validated_data.pop("items", [])

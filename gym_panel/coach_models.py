@@ -32,6 +32,19 @@ class CoachStudent(models.Model):
     birth_date = models.DateField(null=True, blank=True, verbose_name="تاریخ تولد")
     photo = models.ImageField(upload_to=upload_student_photo, null=True, blank=True, verbose_name="عکس")
     notes = models.TextField(blank=True, verbose_name="یادداشت")
+    # پروفایل جسمانی و پزشکی
+    GOAL_CHOICES = [
+        ("fat_loss", "کاهش چربی"), ("muscle_gain", "افزایش حجم عضلانی"), ("strength", "افزایش قدرت"),
+        ("fitness", "آمادگی عمومی"), ("performance", "عملکرد ورزشی"), ("rehab", "توانبخشی"), ("health", "سلامت"),
+    ]
+    LEVEL_CHOICES = [("beginner", "مبتدی"), ("intermediate", "متوسط"), ("advanced", "پیشرفته")]
+    height_cm = models.DecimalField("قد (سانتی‌متر)", max_digits=5, decimal_places=1, null=True, blank=True)
+    weight_kg = models.DecimalField("وزن فعلی (کیلوگرم)", max_digits=5, decimal_places=1, null=True, blank=True)
+    goal = models.CharField("هدف", max_length=20, choices=GOAL_CHOICES, blank=True)
+    goal_notes = models.CharField("جزئیات هدف", max_length=255, blank=True)
+    fitness_level = models.CharField("سطح آمادگی", max_length=20, choices=LEVEL_CHOICES, blank=True)
+    injuries = models.TextField("آسیب‌ها و محدودیت‌های حرکتی", blank=True)
+    medical_notes = models.TextField("سوابق پزشکی، بیماری و داروها", blank=True)
     is_active = models.BooleanField(default=True, verbose_name="فعال")
     joined_at = models.DateField(auto_now_add=True, verbose_name="تاریخ عضویت نزد مربی")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -50,7 +63,7 @@ class CoachPost(models.Model):
     TYPE_CHOICES = [("coach", "عکس مربی"), ("student", "عکس شاگرد"), ("general", "عمومی")]
     coach = models.ForeignKey("gym.GymCoach", on_delete=models.CASCADE, related_name="posts", verbose_name="مربی")
     student = models.ForeignKey(CoachStudent, on_delete=models.SET_NULL, null=True, blank=True, related_name="posts", verbose_name="شاگرد")
-    image = models.ImageField(upload_to=upload_coach_post, verbose_name="تصویر")
+    image = models.ImageField(upload_to=upload_coach_post, null=True, blank=True, verbose_name="تصویر")
     caption = models.TextField(blank=True, verbose_name="کپشن")
     post_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default="general", verbose_name="نوع")
     is_public = models.BooleanField(default=True, verbose_name="عمومی")
@@ -84,9 +97,12 @@ class TrainingProgram(models.Model):
 class TrainingExercise(models.Model):
     program = models.ForeignKey(TrainingProgram, on_delete=models.CASCADE, related_name="exercises")
     day_of_week = models.PositiveSmallIntegerField(default=0, help_text="0=شنبه ... 6=جمعه", verbose_name="روز هفته")
+    exercise = models.ForeignKey("coach_panel.Exercise", on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="حرکت کتابخانه")
     exercise_name = models.CharField(max_length=200, verbose_name="حرکت")
     sets = models.PositiveIntegerField(default=3, verbose_name="ست")
     reps = models.CharField(max_length=50, default="10", verbose_name="تکرار")
+    weight_kg = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True, verbose_name="وزنه (کیلو)")
+    tempo = models.CharField(max_length=20, blank=True, verbose_name="تمپو")
     rest_seconds = models.PositiveIntegerField(default=60, verbose_name="استراحت (ثانیه)")
     notes = models.TextField(blank=True, verbose_name="یادداشت")
     order = models.PositiveIntegerField(default=0, verbose_name="ترتیب")
