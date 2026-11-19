@@ -41,7 +41,7 @@ from .serializers import (
     PersonalRecordSerializer,
     ProgressPhotoSerializer,
     FeedCommentSerializer,
-    BodyMeasurementSerializer, WorkoutTemplateSerializer,
+    BodyMeasurementSerializer, WorkoutTemplateSerializer, abs_media,
 )
 
 
@@ -181,7 +181,7 @@ class ExerciseDetailView(generics.RetrieveUpdateDestroyAPIView):
         fav = self.get_serializer_context()["favorite_ids"]
         data["alternatives"] = [
             {"id": a.id, "name": a.name, "name_fa": a.name_fa, "equipment": a.equipment, "level": a.level,
-             "image": (a.images or [None])[0], "is_favorite": a.id in fav}
+             "image": abs_media(request, (a.images or [None])[0]), "is_favorite": a.id in fav}
             for a in alts
         ]
         return Response(data)

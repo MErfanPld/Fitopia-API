@@ -15,8 +15,21 @@ LIBRARY_FIELDS = [
 ]
 
 
+def abs_media(request, url):
+    """Library images may be stored locally (/media/…); give clients an absolute URL."""
+    if url and url.startswith("/") and request is not None:
+        return request.build_absolute_uri(url)
+    return url
+
+
 class ExerciseSerializer(serializers.ModelSerializer):
     is_favorite = serializers.SerializerMethodField()
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        req = self.context.get("request")
+        data["images"] = [abs_media(req, u) for u in data.get("images") or []]
+        return data
     is_library = serializers.SerializerMethodField()
 
     class Meta:

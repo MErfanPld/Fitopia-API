@@ -130,7 +130,9 @@ class TrainingExerciseSerializer(serializers.ModelSerializer):
 
     def get_exercise_image(self, obj):
         ex = obj.exercise
-        return (ex.images or [None])[0] if ex is not None else None
+        url = (ex.images or [None])[0] if ex is not None else None
+        req = self.context.get("request")
+        return req.build_absolute_uri(url) if url and url.startswith("/") and req is not None else url
 
 
 def _check_library_exercises(serializer, rows):

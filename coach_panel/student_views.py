@@ -21,10 +21,10 @@ def _meta(p):
     }
 
 
-def _rows(qs, serializer):
+def _rows(qs, serializer, request=None):
     out = []
     for p in qs:
-        d = dict(serializer(p).data)
+        d = dict(serializer(p, context={"request": request}).data)
         for private in ("coach", "student", "student_name"):
             d.pop(private, None)
         d.update(_meta(p))
@@ -43,7 +43,7 @@ class MyProgramsView(APIView):
         diet = DietProgram.objects.filter(**base).select_related(*rel).prefetch_related("meals")
         supp = SupplementProgram.objects.filter(**base).select_related(*rel).prefetch_related("items")
         return Response({
-            "training": _rows(training, TrainingProgramSerializer),
-            "diet": _rows(diet, DietProgramSerializer),
-            "supplements": _rows(supp, SupplementProgramSerializer),
+            "training": _rows(training, TrainingProgramSerializer, request),
+            "diet": _rows(diet, DietProgramSerializer, request),
+            "supplements": _rows(supp, SupplementProgramSerializer, request),
         })
