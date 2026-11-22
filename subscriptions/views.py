@@ -177,11 +177,11 @@ class PurchaseSubscriptionView(views.APIView):
             )
             try:
                 init = provider.initiate(txn, callback)
-            except GatewayError:
+            except GatewayError as exc:
                 # درگاه جلسه نساخت: هیچ تراکنش/تخفیفی باقی نماند
                 transaction.set_rollback(True)
                 return Response(
-                    {"detail": "ارتباط با درگاه پرداخت برقرار نشد؛ بعداً تلاش کنید.", "code": "gateway_error"},
+                    {"detail": getattr(exc, "user_message", "") or "ارتباط با درگاه پرداخت برقرار نشد؛ بعداً تلاش کنید.", "code": "gateway_error"},
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
             txn.authority = init.authority

@@ -71,6 +71,13 @@ def _build_configured_provider(name: str):
             merchant, sandbox=bool(getattr(settings, "ZARINPAL_SANDBOX", False)),
             timeout=float(getattr(settings, "PAYMENT_GATEWAY_TIMEOUT", 10)),
         )
+    if name == "vandar":
+        api_key = (getattr(settings, "VANDAR_API_KEY", "") or "").strip()
+        if not api_key:
+            return None
+        from .gateways.vandar import VandarProvider
+
+        return VandarProvider(api_key, timeout=float(getattr(settings, "PAYMENT_GATEWAY_TIMEOUT", 10)))
     return None
 
 

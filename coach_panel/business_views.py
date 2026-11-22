@@ -158,9 +158,9 @@ class PlanPurchaseView(views.APIView):
             callback = request.build_absolute_uri(f"/api/coach-panel/billing/callback/{provider.name}/")
             try:
                 init = provider.initiate(txn, callback)
-            except GatewayError:
+            except GatewayError as exc:
                 transaction.set_rollback(True)
-                return Response({"detail": "ارتباط با درگاه پرداخت برقرار نشد؛ بعداً تلاش کنید.", "code": "gateway_error"}, status=502)
+                return Response({"detail": getattr(exc, "user_message", "") or "ارتباط با درگاه پرداخت برقرار نشد؛ بعداً تلاش کنید.", "code": "gateway_error"}, status=502)
             txn.authority = init.authority
             txn.save(update_fields=["authority"])
         redirect = f"/app/billing?test_payment={txn.pk}" if txn.is_test else init.redirect_url

@@ -323,6 +323,8 @@ PAYMENT_GATEWAY_TIMEOUT = float(os.environ.get("PAYMENT_GATEWAY_TIMEOUT", "10"))
 PAYMENT_RESULT_REDIRECT_URL = os.environ.get("PAYMENT_RESULT_REDIRECT_URL", "").strip()
 # ZarinPal (فقط اگر PAYMENT_PROVIDER=zarinpal): merchant id را فقط در env بگذارید
 ZARINPAL_MERCHANT_ID = os.environ.get("ZARINPAL_MERCHANT_ID", "").strip()
+# Vandar (فقط اگر PAYMENT_PROVIDER=vandar): کلید درگاه IPG را فقط در env بگذارید
+VANDAR_API_KEY = os.environ.get("VANDAR_API_KEY", "").strip()
 ZARINPAL_SANDBOX = os.environ.get("ZARINPAL_SANDBOX", "false").lower() in ("1", "true", "yes")
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
