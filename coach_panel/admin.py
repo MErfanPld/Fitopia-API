@@ -212,3 +212,26 @@ class CoachConversationAdmin(admin.ModelAdmin):
     list_display = ("coach", "student", "last_message_at")
     inlines = [CoachMessageInline]
     raw_id_fields = ("coach", "student")
+
+
+from .models import CoachBankCard, CoachingRequest, PaymentReceipt  # noqa: E402
+
+
+@admin.register(CoachingRequest)
+class CoachingRequestAdmin(admin.ModelAdmin):
+    list_display = ("user", "coach_user", "kind", "status", "price", "created_at")
+    list_filter = ("status", "kind")
+    raw_id_fields = ("user", "coach_user", "student", "fee")
+
+
+@admin.register(PaymentReceipt)
+class PaymentReceiptAdmin(admin.ModelAdmin):
+    list_display = ("student", "amount", "paid_at", "status", "created_at")
+    list_filter = ("status",)
+    raw_id_fields = ("student", "fee", "card", "payment")
+
+
+@admin.register(CoachBankCard)
+class CoachBankCardAdmin(admin.ModelAdmin):
+    list_display = ("user", "holder_name", "bank_code", "is_default", "is_active")
+    raw_id_fields = ("user",)

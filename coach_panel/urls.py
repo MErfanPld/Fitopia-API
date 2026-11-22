@@ -2,6 +2,7 @@
 from django.urls import path, include
 from . import views as v
 from . import business_views as bv
+from . import coaching_views as cv
 
 urlpatterns = [
     path("me/", v.CoachMeView.as_view(), name="cp-me"),
@@ -13,6 +14,13 @@ urlpatterns = [
     path("billing/payments/<int:pk>/", bv.PlanPaymentStatusView.as_view(), name="cp-billing-payment"),
     path("billing/payments/<int:pk>/test-complete/", bv.PlanTestCompleteView.as_view(), name="cp-billing-test"),
     path("billing/callback/<str:provider_name>/", bv.PlanPaymentCallbackView.as_view(), name="cp-billing-callback"),
+    path("bank-cards/", cv.CoachCardsView.as_view(), name="cp-bank-cards"),
+    path("bank-cards/<int:pk>/", cv.CoachCardDetailView.as_view(), name="cp-bank-card"),
+    path("gyms/<int:gym_id>/requests/", cv.CoachRequestsView.as_view(), name="cp-requests"),
+    path("gyms/<int:gym_id>/requests/<int:pk>/accept/", cv.CoachRequestAcceptView.as_view(), name="cp-request-accept"),
+    path("gyms/<int:gym_id>/requests/<int:pk>/reject/", cv.CoachRequestRejectView.as_view(), name="cp-request-reject"),
+    path("gyms/<int:gym_id>/receipts/", cv.CoachReceiptsView.as_view(), name="cp-receipts"),
+    path("gyms/<int:gym_id>/receipts/<int:pk>/<str:action>/", cv.CoachReceiptReviewView.as_view(), name="cp-receipt-review"),
     path("gyms/<int:gym_id>/chats/", bv.CoachChatListView.as_view(), name="cp-chats"),
     path("gyms/<int:gym_id>/chats/<int:student_id>/messages/", bv.CoachChatMessagesView.as_view(), name="cp-chat-messages"),
     path("gyms/<int:gym_id>/students/<int:pk>/history/", bv.StudentHistoryView.as_view(), name="cp-student-history"),

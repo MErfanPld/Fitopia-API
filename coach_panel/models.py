@@ -418,3 +418,73 @@ class CoachMessage(models.Model):
     class Meta:
         ordering = ["created_at", "id"]
         indexes = [models.Index(fields=["conversation", "created_at"])]
+
+
+# ── کارت بانکی مربی، درخواست مربیگری از اپ و فیش واریز ─────────────────
+class CoachBankCard(models.Model):
+    """کارت بانکی مربی برای دریافت کارت‌به‌کارت از شاگردان (برای شاگردان مربی نمایش داده می‌شود)."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="coach_bank_cards")
+    card_number = models.CharField("شمارهٔ کارت", max_length=16)
+    holder_name = models.CharField("نام دارندهٔ کارت", max_length=100)
+    bank_code = models.CharField("بانک", max_length=30, blank=True)
+    sheba = models.CharField("شبا", max_length=26, blank=True)
+    is_default = models.BooleanField("پیش‌فرض", default=False)
+    is_active = models.BooleanField("فعال", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-is_default", "-created_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "card_number"], name="unique_coach_card")]
+        verbose_name = "کارت بانکی مربی"
+        verbose_name_plural = "کارت‌های بانکی مربیان"
+
+
+class CoachingRequest(models.Model):
+    """درخواست برنامه از طرف کاربر اپ فیتوپیا برای یک مربی."""
+    KINDS = [("training", "برنامهٔ تمرینی"), ("diet", "برنامهٔ غذایی"), ("both", "تمرینی و غذایی")]
+    STATUS = [("pending", "در انتظار بررسی"), ("accepted", "پذیرفته شد"), ("rejected", "رد شد"), ("cancelled", "لغو شد")]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="coaching_requests")
+    coach_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="incoming_coaching_requests")
+    kind = models.CharField("نوع برنامه", max_length=10, choices=KINDS, default="training")
+    goal = models.CharField("هدف", max_length=20, blank=True)
+    message = models.TextField("توضیحات کاربر", blank=True, max_length=1500)
+    status = models.CharField(max_length=10, choices=STATUS, default="pending", db_index=True)
+    price = models.PositiveIntegerField("هزینهٔ تعیین‌شده (تومان)", null=True, blank=True)
+    coach_note = models.TextField("پاسخ مربی", blank=True, max_length=1000)
+    student = models.ForeignKey("gym_panel.CoachStudent", on_delete=models.SET_NULL, null=True, blank=True, related_name="requests")
+    fee = models.ForeignKey("CoachFee", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "درخواست مربیگری"
+        verbose_name_plural = "درخواست‌های مربیگری"
+
+
+def upload_receipt(instance, filename):
+    ext = filename.rsplit(".", 1)[-1].lower()[:5]
+    return f"uploads/coach/receipts/{uuid.uuid4().hex}.{ext}"
+
+
+class PaymentReceipt(models.Model):
+    """فیش کارت‌به‌کارت که شاگرد آپلود می‌کند؛ با تأیید مربی به «پرداخت» تبدیل می‌شود."""
+    STATUS = [("pending", "در انتظار تأیید"), ("approved", "تأیید شد"), ("rejected", "رد شد")]
+    student = models.ForeignKey("gym_panel.CoachStudent", on_delete=models.CASCADE, related_name="receipts")
+    fee = models.ForeignKey("CoachFee", on_delete=models.SET_NULL, null=True, blank=True, related_name="receipts")
+    card = models.ForeignKey(CoachBankCard, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    amount = models.PositiveIntegerField("مبلغ (تومان)")
+    paid_at = models.DateField("تاریخ واریز")
+    ref_number = models.CharField("شمارهٔ پیگیری", max_length=40, blank=True)
+    image = models.ImageField("تصویر فیش", upload_to=upload_receipt)
+    note = models.CharField("توضیح شاگرد", max_length=255, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS, default="pending", db_index=True)
+    coach_note = models.CharField("توضیح مربی", max_length=255, blank=True)
+    payment = models.OneToOneField("CoachPayment", on_delete=models.SET_NULL, null=True, blank=True, related_name="receipt")
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "فیش واریز"
+        verbose_name_plural = "فیش‌های واریز"
