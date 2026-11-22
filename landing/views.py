@@ -17,7 +17,7 @@ def _stats(s):
     from tokens.models import GymToken
 
     real = {
-        "gyms": Gym.objects.count(),
+        "gyms": Gym.objects.public().count(),
         "users": get_user_model().objects.filter(is_active=True, is_staff=False).count(),
         "active_subscriptions": UserSubscription.objects.filter(status="active", end_date__gt=timezone.now()).count(),
         "visits": GymToken.objects.filter(status="used").count(),
@@ -39,7 +39,7 @@ class LandingContentView(APIView):
         s = LandingSettings.load()
         partners = list(Partner.objects.filter(is_active=True).values_list("name", flat=True))
         if not partners and s.show_partner_gyms_auto:
-            partners = list(Gym.objects.order_by("-is_popular", "-popularity_score", "id").values_list("name", flat=True)[:16])
+            partners = list(Gym.objects.public().order_by("-is_popular", "-popularity_score", "id").values_list("name", flat=True)[:16])
         plans = [
             {"id": p.id, "name": p.name, "description": p.description, "price": p.price,
              "token_count": p.token_count, "duration_days": p.duration_days, "gyms_count": p.gyms.count()}

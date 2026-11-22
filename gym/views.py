@@ -91,7 +91,7 @@ class GymListView(generics.ListAPIView):
 
     def get_queryset(self):
         # prefetch: سریالایزر sports/facilities/peak_windows را می‌خواند (جلوگیری از N+1)
-        qs = Gym.objects.all().prefetch_related("sports", "facilities", "peak_windows").order_by("id")
+        qs = Gym.objects.public().prefetch_related("sports", "facilities", "peak_windows").order_by("id")
         plan = self._plan_from_request()
         if plan is not None:
             qs = qs.filter(plans=plan)
@@ -140,7 +140,7 @@ class TopPopularGymsAPIView(APIView):
     def get(self, request):
 
         gyms = (
-            Gym.objects
+            Gym.objects.public()
             .filter(is_popular=True)
             .order_by("-popularity_score")[:5]
         )
@@ -276,7 +276,7 @@ class NearbyGymsAPIView(APIView):
             radius = 10
         radius = min(radius, 500)
 
-        gyms = Gym.objects.all()
+        gyms = Gym.objects.public()
 
         subscription = (
             UserSubscription.objects
@@ -396,7 +396,7 @@ class GymDetailAPIView(
     authentication_classes = []
 
     queryset = (
-        Gym.objects
+        Gym.objects.public()
         .prefetch_related(
             "sports",
             "facilities",

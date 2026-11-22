@@ -90,7 +90,7 @@ class WorkoutTemplateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = WorkoutTemplate
-        fields = ["id", "title", "description", "exercises", "created_at", "updated_at"]
+        fields = ["id", "title", "description", "is_public", "level", "goal", "duration_weeks", "exercises", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
 
     def validate(self, attrs):

@@ -86,7 +86,10 @@ class CoachStudentListCreateView(generics.ListCreateAPIView):
         return CoachStudentSerializer
 
     def perform_create(self, serializer):
+        from coach_panel.business import check_student_limit
         coach = self.get_coach()
+        if serializer.validated_data.get("is_active", True) and coach.user_id:
+            check_student_limit(coach.user)
         serializer.save(coach=coach, gym=coach.gym)
 
 
@@ -98,6 +101,13 @@ class CoachStudentDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         coach = ensure_coach(self.request.user, self.kwargs.get("gym_id"))
         return CoachStudent.objects.filter(coach=coach)
+
+    def perform_update(self, serializer):
+        from coach_panel.business import check_student_limit
+        inst = serializer.instance
+        if serializer.validated_data.get("is_active") and not inst.is_active and inst.coach.user_id:
+            check_student_limit(inst.coach.user, exclude_pk=inst.pk)
+        serializer.save()
 
 
 class CoachPostListCreateView(generics.ListCreateAPIView):

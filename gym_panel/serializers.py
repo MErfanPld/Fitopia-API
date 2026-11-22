@@ -27,6 +27,8 @@ class GymCoachSerializer(serializers.ModelSerializer):
     login_username = serializers.CharField(source="user.username", read_only=True, allow_null=True)
     login_phone = serializers.CharField(source="user.phone_number", read_only=True, allow_null=True)
     has_login = serializers.SerializerMethodField()
+    public_handle = serializers.CharField(required=False, allow_blank=True, max_length=40,
+                                          help_text="نام کاربری عمومی که شاگردان با آن مربی را در اپ پیدا می‌کنند")
 
     class Meta:
         model = GymCoach
@@ -42,6 +44,7 @@ class GymCoachSerializer(serializers.ModelSerializer):
             "login_username",
             "login_phone",
             "has_login",
+            "public_handle",
             "username",
             "password",
             "phone_number",
@@ -54,6 +57,33 @@ class GymCoachSerializer(serializers.ModelSerializer):
 
     def get_has_login(self, obj):
         return bool(obj.user_id)
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        prof = getattr(obj.user, "coach_public_profile", None) if obj.user_id else None
+        data["public_handle"] = prof.handle if prof else ""
+        return data
+
+    def validate_public_handle(self, value):
+        if not value:
+            return ""
+        from coach_panel.business import handle_available, normalize_handle
+        h = normalize_handle(value)
+        owner = self.instance.user if self.instance and self.instance.user_id else None
+        if not handle_available(h, owner):
+            raise serializers.ValidationError("این نام کاربری عمومی قبلاً گرفته شده است.")
+        return h
+
+    def _save_handle(self, coach, handle):
+        if not handle:
+            return
+        if not coach.user_id:
+            raise serializers.ValidationError({"public_handle": "برای نام کاربری عمومی، ابتدا حساب ورود مربی را بسازید."})
+        from coach_panel.models import CoachProfile
+        prof, _ = CoachProfile.objects.get_or_create(user=coach.user, defaults={"handle": handle, "display_name": coach.full_name})
+        if prof.handle != handle:
+            prof.handle = handle
+            prof.save(update_fields=["handle"])
 
     def validate(self, attrs):
         username = (attrs.get("username") or "").strip()
@@ -160,15 +190,18 @@ class GymCoachSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         sports = validated_data.pop("sports", [])
         gym = validated_data.pop("gym")
+        handle = validated_data.pop("public_handle", "")
         user = self._create_or_update_user(validated_data, gym, existing_user=None)
         coach = GymCoach.objects.create(gym=gym, user=user, **validated_data)
         if sports:
             coach.sports.set(sports)
+        self._save_handle(coach, handle)
         return coach
 
     @transaction.atomic
     def update(self, instance, validated_data):
         sports = validated_data.pop("sports", None)
+        handle = validated_data.pop("public_handle", "")
         gym = instance.gym
         user = self._create_or_update_user(
             validated_data, gym, existing_user=instance.user
@@ -180,6 +213,7 @@ class GymCoachSerializer(serializers.ModelSerializer):
         instance.save()
         if sports is not None:
             instance.sports.set(sports)
+        self._save_handle(instance, handle)
         return instance
 
 

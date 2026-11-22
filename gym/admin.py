@@ -50,12 +50,13 @@ class GymReviewInline(admin.TabularInline):
 class GymAdmin(admin.ModelAdmin):
     list_display = (
         "name",
+        "kind",
         "phone",
         "is_popular",
         "popularity_score",
     )
     search_fields = ("name", "phone", "address")
-    list_filter = ("is_popular",)
+    list_filter = ("is_popular", "kind")
 
     filter_horizontal = (
         "sports",

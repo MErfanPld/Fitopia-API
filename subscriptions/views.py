@@ -437,7 +437,7 @@ class MyActiveSubscriptionGymsAPIView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
         gym_ids = union_gym_ids(request.user)
-        gyms = Gym.objects.filter(id__in=gym_ids)
+        gyms = Gym.objects.public().filter(id__in=gym_ids)
         primary = actives[0]
         return Response(
             {

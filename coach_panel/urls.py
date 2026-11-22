@@ -1,9 +1,21 @@
 """پنل مربی — /api/coach-panel/ — فقط نقش coach"""
 from django.urls import path, include
 from . import views as v
+from . import business_views as bv
 
 urlpatterns = [
     path("me/", v.CoachMeView.as_view(), name="cp-me"),
+    path("public-profile/", bv.MyPublicProfileView.as_view(), name="cp-public-profile"),
+    path("handle-check/", bv.HandleCheckView.as_view(), name="cp-handle-check"),
+    path("onboard/", bv.OnboardView.as_view(), name="cp-onboard"),
+    path("billing/", bv.BillingView.as_view(), name="cp-billing"),
+    path("billing/purchase/", bv.PlanPurchaseView.as_view(), name="cp-billing-purchase"),
+    path("billing/payments/<int:pk>/", bv.PlanPaymentStatusView.as_view(), name="cp-billing-payment"),
+    path("billing/payments/<int:pk>/test-complete/", bv.PlanTestCompleteView.as_view(), name="cp-billing-test"),
+    path("billing/callback/<str:provider_name>/", bv.PlanPaymentCallbackView.as_view(), name="cp-billing-callback"),
+    path("gyms/<int:gym_id>/chats/", bv.CoachChatListView.as_view(), name="cp-chats"),
+    path("gyms/<int:gym_id>/chats/<int:student_id>/messages/", bv.CoachChatMessagesView.as_view(), name="cp-chat-messages"),
+    path("gyms/<int:gym_id>/students/<int:pk>/history/", bv.StudentHistoryView.as_view(), name="cp-student-history"),
     path("my-gyms/", v.CoachMyGymsView.as_view(), name="cp-my-gyms"),
 
     path("gyms/<int:gym_id>/exercises/", v.ExerciseListCreateView.as_view(), name="cp-exercises"),

@@ -51,6 +51,12 @@ class GymFacility(models.Model):
         return self.title
 
 
+class GymQuerySet(models.QuerySet):
+    def public(self):
+        """باشگاه‌های واقعی (بدون فضای کاری مربیان مستقل)."""
+        return self.exclude(kind="coach_studio")
+
+
 class Gym(models.Model):
     PRIMARY_CONTACT_PHONE = "phone"
     PRIMARY_CONTACT_SECONDARY = "phone_secondary"
@@ -109,6 +115,16 @@ class Gym(models.Model):
         verbose_name="درصد قیمت زمان خلوت (off-peak)",
         help_text="مثلاً ۷۰ یعنی در ساعات غیرشلوغ ۷۰٪ قیمت توافقی پرداخت می‌شود",
     )
+
+    KIND_GYM = "gym"
+    KIND_COACH_STUDIO = "coach_studio"
+    kind = models.CharField(
+        max_length=20, default=KIND_GYM, db_index=True, verbose_name="نوع",
+        choices=[(KIND_GYM, "باشگاه"), (KIND_COACH_STUDIO, "فضای کاری مربی مستقل")],
+        help_text="فضای کاری مربی مستقل در فهرست‌ها و نقشهٔ باشگاه‌ها نمایش داده نمی‌شود.",
+    )
+
+    objects = GymQuerySet.as_manager()
 
     class Meta:
         verbose_name = "باشگاه"

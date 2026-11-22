@@ -260,11 +260,15 @@ class BodyMeasurement(models.Model):
 
 
 class WorkoutTemplate(models.Model):
-    """قالب برنامهٔ تمرینی قابل استفادهٔ مجدد (مستقل از شاگرد)."""
+    """قالب برنامهٔ تمرینی قابل استفادهٔ مجدد (مستقل از شاگرد). با is_public «برنامهٔ عمومی» مربی می‌شود."""
     coach = models.ForeignKey("gym.GymCoach", on_delete=models.CASCADE, related_name="workout_templates")
     gym = models.ForeignKey("gym.Gym", on_delete=models.CASCADE, related_name="workout_templates")
     title = models.CharField("عنوان", max_length=200)
     description = models.TextField("توضیحات", blank=True)
+    is_public = models.BooleanField("برنامهٔ عمومی (نمایش در پروفایل مربی)", default=False)
+    level = models.CharField("سطح", max_length=20, blank=True, choices=[("beginner", "مبتدی"), ("intermediate", "متوسط"), ("advanced", "پیشرفته")])
+    goal = models.CharField("هدف", max_length=20, blank=True)
+    duration_weeks = models.PositiveSmallIntegerField("مدت (هفته)", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -289,3 +293,128 @@ class WorkoutTemplateExercise(models.Model):
 
     class Meta:
         ordering = ["day_of_week", "order", "id"]
+
+
+# ── هویت عمومی مربی (پیدا شدن توسط شاگردان، معرفی مربیان برتر) ─────────
+def upload_coach_avatar(instance, filename):
+    ext = filename.rsplit(".", 1)[-1].lower()[:5]
+    return f"uploads/coach/avatars/{uuid.uuid4().hex}.{ext}"
+
+
+class CoachProfile(models.Model):
+    """پروفایل عمومی یک مربی (یکی برای هر حساب کاربری، مستقل از باشگاه)."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="coach_public_profile")
+    handle = models.SlugField("نام کاربری عمومی", max_length=40, unique=True,
+                              help_text="شاگردان با این نام مربی را پیدا می‌کنند (حروف انگلیسی، عدد، - و _).")
+    display_name = models.CharField("نام نمایشی", max_length=100)
+    avatar = models.ImageField("تصویر", upload_to=upload_coach_avatar, null=True, blank=True)
+    headline = models.CharField("عنوان کوتاه", max_length=140, blank=True)
+    bio = models.TextField("درباره و رزومه", blank=True)
+    experience_years = models.PositiveSmallIntegerField("سابقه (سال)", null=True, blank=True)
+    specialties = models.JSONField("تخصص‌ها", default=list, blank=True)
+    certifications = models.JSONField("مدارک", default=list, blank=True, help_text='[{"title":..., "issuer":..., "year":...}]')
+    achievements = models.TextField("افتخارات و سوابق", blank=True)
+    city = models.CharField("شهر", max_length=60, blank=True)
+    instagram = models.CharField("اینستاگرام", max_length=60, blank=True)
+    accepts_online = models.BooleanField("مربیگری آنلاین", default=True)
+    is_public = models.BooleanField("نمایش عمومی", default=True)
+    is_verified = models.BooleanField("تأییدشده توسط فیتوپیا", default=False)
+    is_featured = models.BooleanField("مربی برتر (تبلیغ در اپ)", default=False)
+    featured_rank = models.PositiveSmallIntegerField("ترتیب نمایش برتر", default=100)
+    featured_until = models.DateField("نمایش برتر تا", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "پروفایل عمومی مربی"
+        verbose_name_plural = "پروفایل‌های عمومی مربیان"
+
+    def __str__(self):
+        return f"{self.display_name} (@{self.handle})"
+
+
+# ── پلن‌های اشتراک پنل مربی ───────────────────────────────────────
+class CoachPlan(models.Model):
+    name = models.CharField("نام پلن", max_length=80)
+    code = models.SlugField("کد", max_length=40, unique=True)
+    description = models.CharField("توضیح", max_length=255, blank=True)
+    price = models.PositiveIntegerField("قیمت (تومان)", default=0)
+    duration_days = models.PositiveIntegerField("مدت (روز)", default=30)
+    student_limit = models.PositiveIntegerField("سقف شاگرد فعال", default=5, help_text="۰ یعنی نامحدود")
+    features = models.JSONField("ویژگی‌ها", default=list, blank=True)
+    is_free = models.BooleanField("پلن رایگان پیش‌فرض", default=False)
+    is_active = models.BooleanField("قابل خرید", default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "price"]
+        verbose_name = "پلن پنل مربی"
+        verbose_name_plural = "پلن‌های پنل مربی"
+
+    def __str__(self):
+        return self.name
+
+
+class CoachPlanSubscription(models.Model):
+    SOURCES = [("purchase", "خرید"), ("admin", "اعطای مدیر"), ("gym", "از طرف باشگاه")]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="coach_plan_subscriptions")
+    plan = models.ForeignKey(CoachPlan, on_delete=models.PROTECT, related_name="subscriptions")
+    starts_at = models.DateTimeField("شروع")
+    ends_at = models.DateTimeField("پایان", db_index=True)
+    source = models.CharField(max_length=10, choices=SOURCES, default="purchase")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-ends_at"]
+        verbose_name = "اشتراک پنل مربی"
+        verbose_name_plural = "اشتراک‌های پنل مربی"
+
+
+class CoachPlanPayment(models.Model):
+    """تراکنش خرید پلن مربی؛ موفقیت فقط با verify سرور-به-سرور درگاه ثبت می‌شود."""
+    STATUS = [("pending", "در انتظار"), ("paid", "پرداخت‌شده"), ("failed", "ناموفق"), ("expired", "منقضی"), ("cancelled", "لغوشده")]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="coach_plan_payments")
+    plan = models.ForeignKey(CoachPlan, on_delete=models.PROTECT, related_name="payments")
+    amount = models.PositiveIntegerField("مبلغ (تومان)")
+    status = models.CharField(max_length=10, choices=STATUS, default="pending", db_index=True)
+    provider = models.CharField(max_length=30)
+    is_test = models.BooleanField(default=False)
+    test_decision = models.CharField(max_length=10, blank=True, default="")
+    authority = models.CharField(max_length=128, null=True, blank=True, unique=True)
+    provider_ref = models.CharField(max_length=128, blank=True)
+    subscription = models.OneToOneField(CoachPlanSubscription, null=True, blank=True, on_delete=models.PROTECT, related_name="payment")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "پرداخت پلن مربی"
+        verbose_name_plural = "پرداخت‌های پلن مربی"
+
+
+# ── گفتگوی مربی و شاگرد ──────────────────────────────────────────
+class CoachConversation(models.Model):
+    coach = models.ForeignKey("gym.GymCoach", on_delete=models.CASCADE, related_name="conversations")
+    student = models.OneToOneField("gym_panel.CoachStudent", on_delete=models.CASCADE, related_name="conversation")
+    last_message_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-last_message_at", "-id"]
+        verbose_name = "گفتگوی مربی و شاگرد"
+        verbose_name_plural = "گفتگوهای مربی و شاگرد"
+
+
+class CoachMessage(models.Model):
+    ROLES = [("coach", "مربی"), ("student", "شاگرد")]
+    conversation = models.ForeignKey(CoachConversation, on_delete=models.CASCADE, related_name="messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    sender_role = models.CharField(max_length=10, choices=ROLES)
+    text = models.TextField(max_length=2000)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["conversation", "created_at"])]

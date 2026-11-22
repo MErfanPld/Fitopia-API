@@ -162,3 +162,53 @@ class WorkoutTemplateAdmin(admin.ModelAdmin):
 
 
 admin.site.register(ExerciseFavorite)
+
+
+from .models import (CoachConversation, CoachMessage, CoachPlan, CoachPlanPayment,  # noqa: E402
+                     CoachPlanSubscription, CoachProfile)
+
+
+@admin.register(CoachProfile)
+class CoachProfileAdmin(admin.ModelAdmin):
+    list_display = ("display_name", "handle", "city", "is_public", "is_verified", "is_featured", "featured_rank", "featured_until")
+    list_editable = ("is_verified", "is_featured", "featured_rank", "featured_until")
+    list_filter = ("is_verified", "is_featured", "is_public")
+    search_fields = ("display_name", "handle", "user__phone_number", "city")
+    raw_id_fields = ("user",)
+
+
+@admin.register(CoachPlan)
+class CoachPlanAdmin(admin.ModelAdmin):
+    list_display = ("name", "code", "price", "duration_days", "student_limit", "is_free", "is_active", "sort_order")
+    list_editable = ("price", "student_limit", "is_active", "sort_order")
+
+
+@admin.register(CoachPlanSubscription)
+class CoachPlanSubscriptionAdmin(admin.ModelAdmin):
+    list_display = ("user", "plan", "starts_at", "ends_at", "source")
+    list_filter = ("plan", "source")
+    raw_id_fields = ("user",)
+    search_fields = ("user__phone_number", "user__full_name")
+
+
+@admin.register(CoachPlanPayment)
+class CoachPlanPaymentAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "plan", "amount", "status", "provider", "is_test", "created_at", "verified_at")
+    list_filter = ("status", "provider", "is_test")
+    readonly_fields = [f.name for f in CoachPlanPayment._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+
+class CoachMessageInline(admin.TabularInline):
+    model = CoachMessage
+    extra = 0
+    readonly_fields = ("sender", "sender_role", "text", "read_at", "created_at")
+
+
+@admin.register(CoachConversation)
+class CoachConversationAdmin(admin.ModelAdmin):
+    list_display = ("coach", "student", "last_message_at")
+    inlines = [CoachMessageInline]
+    raw_id_fields = ("coach", "student")
