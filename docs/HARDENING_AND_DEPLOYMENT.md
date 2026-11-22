@@ -42,7 +42,7 @@
 ## ۵. رسانهٔ خصوصی
 | عمومی (از `/media/`) | خصوصی (فقط URL امضاشده `/api/media/private/…?s=`) |
 |---|---|
-| `gyms/gallery`, `gyms/banners`, `gyms/coaches`, `uploads/gym/cover`, `uploads/sliders` | `uploads/user/avatar`, `uploads/coach/students`, `uploads/coach/progress`, `uploads/coach/posts`, `uploads/gym/customers` |
+| `gyms/gallery`, `gyms/banners`, `gyms/coaches`, `uploads/gym/cover`, `uploads/sliders` | `uploads/user/avatar`, `uploads/coach/students`, `uploads/coach/progress`, `uploads/coach/posts`, `uploads/coach/receipts`, `uploads/gym/customers` |
 - سریالایزرها برای کسی که قبلاً به شیء دسترسی دارد URL امضاشده (۱ ساعت، `PRIVATE_MEDIA_URL_TTL`) می‌سازند؛ تحویل فقط تصویرِ png/jpg/webp/gif با `nosniff`. نام فایل جدید آواتار دیگر شمارهٔ موبایل ندارد.
 - **اقدام زیرساخت (لازم):** مسدودکردن مستقیم این پیشوندها در Nginx وگرنه URL های قدیمی همچنان عمومی‌اند:
 ```

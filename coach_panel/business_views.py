@@ -388,9 +388,8 @@ class StudentHistoryView(views.APIView):
 # ── public coach directory (member app) ─────────────────────────
 def _public_card(p, request):
     coaches = p.user.coach_profiles.filter(is_active=True).select_related("gym")
-    avatar = None
-    if p.avatar:
-        avatar = PrivateImageField().to_representation(p.avatar)
+    from .coaching_views import _img
+    avatar = _img(p.avatar, request) if p.avatar else None
     return {"handle": p.handle, "display_name": p.display_name, "avatar": avatar, "headline": p.headline,
             "city": p.city, "experience_years": p.experience_years, "specialties": p.specialties,
             "is_verified": p.is_verified, "is_featured": p.is_featured, "accepts_online": p.accepts_online,

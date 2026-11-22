@@ -26,6 +26,10 @@ from .models import (CoachBankCard, CoachConversation, CoachFee, CoachingRequest
 from .permissions import IsCoachOnly, ensure_coach
 
 
+def _fa(n):
+    return f"{n:,}".translate(str.maketrans("0123456789,", "۰۱۲۳۴۵۶۷۸۹٬"))
+
+
 # ── helpers ─────────────────────────────────────────────────────
 def card_json(c, full=True):
     bank = detect_bank(c.card_number)
@@ -33,18 +37,24 @@ def card_json(c, full=True):
             "bank_code": bank["code"], "bank_name": bank["name"], "sheba": c.sheba, "is_default": c.is_default}
 
 
-def _img(f):
-    return PrivateImageField().to_representation(f) if f else None
+def _img(f, request=None):
+    """Absolute (signed when private) URL for an uploaded image."""
+    if not f:
+        return None
+    from core.private_media import build_private_url, is_private_path
+    if is_private_path(f.name):
+        return build_private_url(f.name, request)
+    return request.build_absolute_uri(f.url) if request is not None else f.url
 
 
-def receipt_json(r):
+def receipt_json(r, request=None):
     return {"id": r.id, "student": r.student_id, "student_name": r.student.full_name, "fee": r.fee_id,
             "fee_title": r.fee.title if r.fee_id else None, "amount": r.amount, "paid_at": r.paid_at, "ref_number": r.ref_number,
-            "image": _img(r.image), "note": r.note, "status": r.status, "coach_note": r.coach_note,
+            "image": _img(r.image, request), "note": r.note, "status": r.status, "coach_note": r.coach_note,
             "card": card_json(r.card, full=False) if r.card_id else None, "created_at": r.created_at, "reviewed_at": r.reviewed_at}
 
 
-def request_json(r, for_coach=True):
+def request_json(r, for_coach=True, request=None):
     prof = getattr(r.coach_user, "coach_public_profile", None)
     d = {"id": r.id, "kind": r.kind, "kind_label": r.get_kind_display(), "goal": r.goal, "message": r.message,
          "status": r.status, "status_label": r.get_status_display(), "price": r.price, "coach_note": r.coach_note,
@@ -54,7 +64,7 @@ def request_json(r, for_coach=True):
                   "user_gender": r.user.gender})
     else:
         d.update({"coach_name": prof.display_name if prof else "", "coach_handle": prof.handle if prof else "",
-                  "coach_avatar": _img(prof.avatar) if prof and prof.avatar else None})
+                  "coach_avatar": _img(prof.avatar, request) if prof and prof.avatar else None})
     return d
 
 
@@ -140,7 +150,7 @@ class CoachRequestsView(views.APIView):
         st = request.query_params.get("status")
         if st:
             qs = qs.filter(status=st)
-        return Response([request_json(r) for r in qs[:200]])
+        return Response([request_json(r, request=request) for r in qs[:200]])
 
 
 class CoachRequestAcceptView(views.APIView):
@@ -182,13 +192,13 @@ class CoachRequestAcceptView(views.APIView):
         conv, _ = CoachConversation.objects.get_or_create(student=st, defaults={"coach": coach})
         text = f"درخواست «{req.get_kind_display()}» شما پذیرفته شد."
         if price:
-            text += f" هزینه: {price:,} تومان. لطفاً به کارت معرفی‌شده واریز و فیش را در اپ ارسال کنید."
+            text += f" هزینه: {_fa(price)} تومان. لطفاً به کارت معرفی‌شده واریز و فیش را در اپ ارسال کنید."
         if req.coach_note:
             text += f"\n{req.coach_note}"
         m = CoachMessage.objects.create(conversation=conv, sender=request.user, sender_role="coach", text=text[:2000])
         conv.last_message_at = m.created_at
         conv.save(update_fields=["last_message_at"])
-        return Response(request_json(req))
+        return Response(request_json(req, request=request))
 
 
 class CoachRequestRejectView(views.APIView):
@@ -201,7 +211,7 @@ class CoachRequestRejectView(views.APIView):
             raise ValidationError({"detail": "این درخواست قبلاً بررسی شده است."})
         req.status, req.coach_note, req.responded_at = "rejected", (request.data.get("note") or "")[:1000], timezone.now()
         req.save()
-        return Response(request_json(req))
+        return Response(request_json(req, request=request))
 
 
 # ── coach panel: receipts ───────────────────────────────────────
@@ -215,7 +225,7 @@ class CoachReceiptsView(views.APIView):
             qs = qs.filter(status=request.query_params["status"])
         if request.query_params.get("student_id", "").isdigit():
             qs = qs.filter(student_id=int(request.query_params["student_id"]))
-        return Response([receipt_json(r) for r in qs[:200]])
+        return Response([receipt_json(r, request) for r in qs[:200]])
 
 
 class CoachReceiptReviewView(views.APIView):
@@ -245,7 +255,7 @@ class CoachReceiptReviewView(views.APIView):
             raise ValidationError({"detail": "عملیات نامعتبر است."})
         r.coach_note, r.reviewed_at = note, timezone.now()
         r.save()
-        return Response(receipt_json(r))
+        return Response(receipt_json(r, request))
 
 
 # ── member app ──────────────────────────────────────────────────
@@ -257,7 +267,7 @@ class MyRequestsView(views.APIView):
 
     def get(self, request):
         qs = CoachingRequest.objects.filter(user=request.user).select_related("coach_user__coach_public_profile")
-        return Response([request_json(r, for_coach=False) for r in qs[:100]])
+        return Response([request_json(r, for_coach=False, request=request) for r in qs[:100]])
 
     def post(self, request):
         prof = get_object_or_404(biz.coaches_public_qs(), handle=(request.data.get("coach_handle") or "").lower())
@@ -270,7 +280,7 @@ class MyRequestsView(views.APIView):
             raise ValidationError({"detail": "درخواست قبلی شما برای این مربی هنوز در انتظار بررسی است."})
         r = CoachingRequest.objects.create(user=request.user, coach_user=prof.user, kind=kind, goal=(request.data.get("goal") or "")[:20],
                                            message=(request.data.get("message") or "").strip()[:1500])
-        return Response(request_json(r, for_coach=False), status=201)
+        return Response(request_json(r, for_coach=False, request=request), status=201)
 
 
 class MyRequestCancelView(views.APIView):
@@ -282,7 +292,7 @@ class MyRequestCancelView(views.APIView):
             raise ValidationError({"detail": "فقط درخواست در انتظار قابل لغو است."})
         r.status = "cancelled"
         r.save(update_fields=["status"])
-        return Response(request_json(r, for_coach=False))
+        return Response(request_json(r, for_coach=False, request=request))
 
 
 class MyCoachesView(views.APIView):
@@ -301,14 +311,14 @@ class MyCoachesView(views.APIView):
             conv = CoachConversation.objects.filter(student=st).first()
             out.append({
                 "link_id": st.id, "coach_name": prof.display_name if prof else st.coach.full_name, "coach_handle": prof.handle if prof else "",
-                "coach_avatar": _img(prof.avatar) if prof and prof.avatar else None, "is_verified": bool(prof and prof.is_verified),
+                "coach_avatar": _img(prof.avatar, request) if prof and prof.avatar else None, "is_verified": bool(prof and prof.is_verified),
                 "gym_name": st.gym.name if st.gym.kind == "gym" else "",
                 "cards": [card_json(c) for c in CoachBankCard.objects.filter(user=cu, is_active=True)] if cu else [],
                 "fees": [{"id": f.id, "title": f.title, "amount": f.amount, "due_date": f.due_date,
                           "paid": sum(p.amount for p in f.payments.all()), "created_at": f.created_at} for f in fees],
                 "payments": [{"id": p.id, "amount": p.amount, "paid_at": p.paid_at, "method": p.get_method_display(),
                               "fee_title": p.fee.title if p.fee_id else None} for p in pays.select_related("fee")[:100]],
-                "receipts": [receipt_json(r) for r in PaymentReceipt.objects.filter(student=st).select_related("student", "fee", "card")[:50]],
+                "receipts": [receipt_json(r, request) for r in PaymentReceipt.objects.filter(student=st).select_related("student", "fee", "card")[:50]],
                 "due": due, "paid": paid, "balance": due - paid,
                 "unread": conv.messages.filter(sender_role="coach", read_at__isnull=True).count() if conv else 0,
             })
@@ -347,10 +357,10 @@ class MyReceiptsView(views.APIView):
                                           ref_number=(request.data.get("ref_number") or "")[:40], note=(request.data.get("note") or "")[:255])
         conv, _ = CoachConversation.objects.get_or_create(student=st, defaults={"coach": st.coach})
         m = CoachMessage.objects.create(conversation=conv, sender=request.user, sender_role="student",
-                                        text=f"فیش واریز {amount:,} تومان ارسال شد و منتظر تأیید است.")
+                                        text=f"فیش واریز {_fa(amount)} تومان ارسال شد و منتظر تأیید است.")
         conv.last_message_at = m.created_at
         conv.save(update_fields=["last_message_at"])
-        return Response(receipt_json(r), status=201)
+        return Response(receipt_json(r, request), status=201)
 
 
 class MyExerciseView(views.APIView):

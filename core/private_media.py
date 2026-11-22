@@ -24,6 +24,7 @@ PRIVATE_PREFIXES = (
     "uploads/coach/students/",
     "uploads/coach/progress/",
     "uploads/coach/posts/",
+    "uploads/coach/receipts/",
     "uploads/gym/customers/",
 )
 SALT = "fitopia.private-media"
