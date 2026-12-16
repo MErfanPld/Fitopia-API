@@ -46,3 +46,47 @@ class LandingApiTests(TestCase):
         self.c.post("/api/landing/partnership-requests/", {"gym_name": "g", "owner_name": "o", "phone": "09123456780", "status": "done", "admin_note": "x"}, format="json")
         o = GymPartnershipRequest.objects.get()
         self.assertEqual((o.status, o.admin_note), ("new", ""))
+
+
+class TutorialTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from tempfile import TemporaryDirectory
+
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.enterContext(self.settings(MEDIA_ROOT=folder.name))
+        self.client.force_login(get_user_model().objects.create_superuser(phone_number="09120000123"))
+        self.panel = "/panel/landing/settings/"
+
+    def tutorial(self):
+        return self.client.get("/api/landing/").json()["tutorial"]
+
+    def test_links_and_removal(self):
+        self.assertIsNone(self.tutorial())
+        for url, kind in [
+            ("https://www.aparat.com/v/abc123", "embed"),
+            ("https://youtu.be/abcdefghijk", "embed"),
+            ("https://cdn.example.com/tutorial.webm?version=1", "video"),
+        ]:
+            self.assertRedirects(self.client.post(self.panel, {"tutorial_url": url}), self.panel)
+            self.assertEqual(self.tutorial()["kind"], kind)
+        self.client.post(self.panel, {"tutorial_url": ""})
+        self.assertIsNone(self.tutorial())
+
+    def test_upload_and_validation(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        for data in [
+            {"tutorial_url": "https://example.com/iframe"},
+            {"tutorial_video": SimpleUploadedFile("bad.mp4", b"invalid")},
+            {"tutorial_video": SimpleUploadedFile("app.mp4", b"0000ftypisom"),
+             "tutorial_url": "https://example.com/test.mp4"},
+        ]:
+            response = self.client.post(self.panel, data)
+            self.assertTrue(response.context["form"].errors)
+            self.assertIsNone(self.tutorial())
+        video = SimpleUploadedFile("app.mp4", b"0000ftypisom", content_type="video/mp4")
+        self.assertRedirects(self.client.post(self.panel, {"tutorial_video": video}), self.panel)
+        self.assertTrue(self.tutorial()["url"].startswith("http://testserver/media/landing/tutorials/"))
+        self.client.post(self.panel, {"tutorial_video-clear": "on"})
+        self.assertIsNone(self.tutorial())

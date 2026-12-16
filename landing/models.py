@@ -1,9 +1,25 @@
 """محتوای داینامیک سایت لندینگ (fitopia-app.com) — همه از پنل ادمین جنگو قابل ویرایش است."""
 from django.db import models
+from django.core.exceptions import ValidationError
+from .video import validate_video, validate_video_url
 
 
 class LandingSettings(models.Model):
     """تنظیمات تک‌ردیفی لندینگ: راه‌های تماس، شبکه‌های اجتماعی، نماد اعتماد و آمار."""
+
+    tutorial_video = models.FileField(
+        "ویدیوی آموزش اپ", upload_to="landing/tutorials/%Y/%m/", blank=True,
+        validators=[validate_video], help_text="MP4 یا WebM تا ۱۰۰ مگابایت. فقط فایل یا لینک را وارد کنید.",
+    )
+    tutorial_url = models.URLField(
+        "لینک ویدیوی آموزش اپ", blank=True, max_length=2048, validators=[validate_video_url],
+        help_text="لینک مستقیم ویدیو، آپارات یا یوتیوب. با خالی گذاشتن هر دو فیلد، بخش آموزش پنهان می‌شود.",
+    )
+
+    def clean(self):
+        super().clean()
+        if self.tutorial_video and self.tutorial_url:
+            raise ValidationError("فقط یک منبع برای آموزش انتخاب کنید. برای استفاده از لینک، فایل قبلی را پاک کنید.")
 
     contact_phone = models.CharField(max_length=30, blank=True, verbose_name="شماره تماس")
     contact_email = models.EmailField(blank=True, verbose_name="ایمیل پشتیبانی")

@@ -6,6 +6,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.otp import normalize_phone
+from .video import embed_url
 from .models import GymPartnershipRequest, LandingSettings, Partner, Testimonial
 
 
@@ -45,7 +46,14 @@ class LandingContentView(APIView):
              "token_count": p.token_count, "duration_days": p.duration_days, "gyms_count": p.gyms.count()}
             for p in Plan.objects.filter(is_active=True).prefetch_related("gyms").order_by("order", "price")
         ]
+        tutorial = None
+        if s.tutorial_video:
+            tutorial = {"kind": "video", "url": request.build_absolute_uri(s.tutorial_video.url)}
+        elif s.tutorial_url:
+            embed = embed_url(s.tutorial_url)
+            tutorial = {"kind": "embed" if embed else "video", "url": embed or s.tutorial_url}
         return Response({
+            "tutorial": tutorial,
             "contact": {"phone": s.contact_phone, "email": s.contact_email, "address": s.address},
             "social": {"instagram": s.instagram_url, "telegram": s.telegram_url, "x": s.x_url, "linkedin": s.linkedin_url},
             "enamad": {"url": s.enamad_url, "image": s.enamad_image_url},

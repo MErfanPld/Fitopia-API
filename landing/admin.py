@@ -6,6 +6,7 @@ from .models import GymPartnershipRequest, LandingSettings, Partner, Testimonial
 @admin.register(LandingSettings)
 class LandingSettingsAdmin(admin.ModelAdmin):
     fieldsets = (
+        ("آموزش اپ", {"fields": ("tutorial_video", "tutorial_url")}),
         ("راه‌های تماس", {"fields": ("contact_phone", "contact_email", "address")}),
         ("شبکه‌های اجتماعی", {"fields": ("instagram_url", "telegram_url", "x_url", "linkedin_url")}),
         ("نماد اعتماد", {"fields": ("enamad_url", "enamad_image_url")}),

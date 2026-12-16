@@ -22,7 +22,9 @@ def _widgets(model, fields):
     for name in fields:
         f = model._meta.get_field(name)
         t = f.get_internal_type()
-        if t == "BooleanField":
+        if t == "FileField":
+            out[name] = forms.ClearableFileInput(attrs={**_CTRL, "accept": "video/mp4,video/webm"})
+        elif t == "BooleanField":
             out[name] = forms.CheckboxInput(attrs=_CHK)
         elif getattr(f, "choices", None):
             out[name] = forms.Select(attrs=_SEL)
@@ -41,7 +43,7 @@ def _form(model_cls, field_names):
     return forms.modelform_factory(model_cls, fields=field_names, widgets=_widgets(model_cls, field_names))
 
 
-SETTINGS_FIELDS = ["contact_phone", "contact_email", "address", "instagram_url", "telegram_url", "x_url", "linkedin_url",
+SETTINGS_FIELDS = ["tutorial_video", "tutorial_url", "contact_phone", "contact_email", "address", "instagram_url", "telegram_url", "x_url", "linkedin_url",
                    "enamad_url", "enamad_image_url", "show_stats", "stat_gyms", "stat_users", "stat_active_subscriptions",
                    "stat_visits", "show_partner_gyms_auto"]
 
@@ -111,13 +113,13 @@ class _SettingsForm(_form(LandingSettings, SETTINGS_FIELDS)):
 @require_http_methods(["GET", "POST"])
 def landing_settings(request):
     obj = LandingSettings.load()
-    form = _SettingsForm(request.POST or None, instance=obj)
+    form = _SettingsForm(request.POST if request.method == "POST" else None, request.FILES, instance=obj)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "تنظیمات لندینگ ذخیره شد (حداکثر تا ۵ دقیقه بعد روی سایت دیده می‌شود).")
         return redirect("platform_admin:landing_settings")
     return render(request, "platform_admin/generic_form.html", {
-        "form": form, "title": "تنظیمات لندینگ (تماس، شبکه‌های اجتماعی، آمار)", "back_url": "platform_admin:dashboard"})
+        "form": form, "title": "تنظیمات لندینگ (ویدیو، تماس، شبکه‌های اجتماعی، آمار)", "back_url": "platform_admin:dashboard"})
 
 
 def _crud(model_cls, field_names, *, key, title, icon, sub, columns, row):
