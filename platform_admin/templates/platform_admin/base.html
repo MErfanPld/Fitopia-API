@@ -1,4 +1,5 @@
 {% load static %}
+{% load fp_extras %}
 <!DOCTYPE html>
 <html lang="fa" dir="rtl" data-theme="light" data-bs-theme="light">
 <head>
@@ -501,7 +502,7 @@
       </nav>
     </div>
     <div class="d-flex align-items-center gap-2">
-    <span class="header-date d-none d-md-inline"><i class="bi bi-calendar3"></i> {{ nav_today|date:"l j F Y" }}</span>
+    <span class="header-date d-none d-md-inline"><i class="bi bi-calendar3"></i> {{ nav_today|jalali:"%A %d %B %Y" }}</span>
     <a href="{% url 'platform_admin:reports' %}" class="theme-btn text-decoration-none" title="گزارش مالی" aria-label="گزارش"><i class="bi bi-graph-up-arrow"></i></a>
     <button type="button" class="theme-btn" onclick="toggleTheme()" title="تم" aria-label="تم">
       <i class="bi bi-moon-stars" id="themeIcon"></i>

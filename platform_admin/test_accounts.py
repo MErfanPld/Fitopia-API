@@ -19,7 +19,7 @@ class AccountTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, "6037997512345678")
         self.assertContains(response, data["iban"])
-        self.assertContains(response, data["next_payment"])
+        self.assertContains(response, "۱۴۰۵/۱۰/۱۱ ۱۰:۰۰")
         response = self.client.post(self.url, {**data, "iban": "IR123", "card": "123"})
         self.assertEqual(set(response.context["bank"].errors), {"card", "iban"})
         self.client.logout()
@@ -37,3 +37,20 @@ class AccountTests(TestCase):
         self.client.post(self.url, {**data, "amount": -50, "reference": "456"})
         self.client.post(reverse("platform_admin:gym_delete", args=[self.gym.pk]))
         self.assertEqual(self.gym.payouts.count(), 1)
+
+    def test_jalali_payment_and_report(self):
+        from datetime import date
+        from django.utils import timezone
+        from .jalali import jalali
+
+        data = dict(action="payment", amount=100, reference="abc", paid_at="۱۴۰۳/۱۲/۳۰ ۲۳:۴۵")
+        self.assertRedirects(self.client.post(self.url, data), self.url)
+        paid = self.gym.payouts.get().paid_at
+        self.assertEqual(timezone.localtime(paid).strftime("%Y-%m-%d %H:%M"), "2025-03-20 23:45")
+        self.assertEqual(jalali(paid, "%Y/%m/%d %H:%M"), data["paid_at"])
+        invalid = self.client.post(self.url, {**data, "paid_at": "1402/12/30 11:15"})
+        self.assertIn("paid_at", invalid.context["payment"].errors)
+        report = self.client.get(reverse("platform_admin:reports"), {"from": "۱۴۰۳/۱۲/۳۰", "to": "1404/01/01"})
+        self.assertEqual(report.context["d_from"], date(2025, 3, 20))
+        self.assertEqual(report.context["d_to"], date(2025, 3, 21))
+        self.assertContains(report, "۱۴۰۴/۰۱/۰۱")

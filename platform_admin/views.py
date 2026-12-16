@@ -13,6 +13,7 @@ from gym_panel.models import GymChangeRequest, GymStaffAccess, GymTicketMessage
 from subscriptions.models import Plan, UserSubscription
 from tokens.models import GymToken
 
+from .jalali import jalali
 from .decorators import platform_staff_required
 from .forms import GymForm, LoginForm, PlanForm, TicketReviewForm, UserEditForm
 
@@ -122,7 +123,7 @@ def _daily_series(qs, date_field, days, value=None):
     labels, data = [], []
     for i in range(days):
         d = start + timezone.timedelta(days=i)
-        labels.append(d.strftime("%m/%d"))
+        labels.append(jalali(d, "%m/%d"))
         data.append(by_day.get(d, 0))
     return labels, data
 

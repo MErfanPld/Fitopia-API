@@ -15,6 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 
 from gym.models import Gym, GymBankAccount, GymPayout
+from .jalali import JalaliDateTimeField
 from .decorators import platform_staff_required
 
 
@@ -33,16 +34,10 @@ def compact(value):
     ))
 
 
-def date_field(label, required=True):
-    return forms.DateTimeField(label=label, required=required, widget=forms.DateTimeInput(
-        format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}
-    ))
-
-
 class BankForm(forms.Form):
     card = forms.CharField(label="شماره کارت", required=False, max_length=32)
     iban = forms.CharField(label="شماره شبا", required=False, max_length=48)
-    next_payment = date_field("موعد پرداخت بعدی", required=False)
+    next_payment = JalaliDateTimeField(label="موعد پرداخت بعدی", required=False)
 
     def clean_card(self):
         card = compact(self.cleaned_data["card"])
@@ -61,7 +56,7 @@ class BankForm(forms.Form):
 
 class PaymentForm(forms.Form):
     amount = forms.IntegerField(label="مبلغ (تومان)", min_value=1, max_value=10**15)
-    paid_at = date_field("زمان واقعی پرداخت")
+    paid_at = JalaliDateTimeField(label="زمان واقعی پرداخت")
     reference = forms.CharField(label="کد پیگیری بانکی", max_length=80)
     note = forms.CharField(label="توضیحات", max_length=300, required=False)
 
@@ -116,7 +111,7 @@ def gym_account(request, pk):
 
     for form in (bank, payment):
         for field in form.fields.values():
-            field.widget.attrs.update({"class": "form-control", "dir": "auto", "autocomplete": "off"})
+            field.widget.attrs.update({"class": "form-control", "autocomplete": "off"})
     visits = gym.visits.filter(source="token")
     earned = visits.aggregate(total=Sum("price", default=0))["total"]
     paid = gym.payouts.aggregate(total=Sum("amount", default=0))["total"]

@@ -38,3 +38,5 @@ pyOpenSSL==26.4.0
 service-identity==26.1.0
 txaio==26.6.1
 zope.interface==8.7
+jdatetime==6.1.1
+jalali_core==1.0.1

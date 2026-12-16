@@ -1,6 +1,8 @@
 from django import template
+from platform_admin.jalali import jalali
 
 register = template.Library()
+register.filter("jalali", jalali)
 
 
 @register.filter

@@ -1,4 +1,5 @@
 {% extends "platform_admin/base.html" %}
+{% load fp_extras %}
 {% block title %}نظرات کاربران{% endblock %}
 {% block header_title %}نظرات{% endblock %}
 {% block content %}
@@ -20,7 +21,7 @@
           <td data-label="کاربر">{{ r.name }}</td>
           <td data-label="امتیاز"><span style="color:var(--fp-warn)">{% for i in "12345" %}<i class="bi bi-star{% if forloop.counter <= r.rating %}-fill{% endif %}"></i>{% endfor %}</span></td>
           <td data-label="نظر" style="max-width:380px;white-space:normal">{{ r.comment }}</td>
-          <td data-label="تاریخ" class="cell-sub">{{ r.created_at|date:"Y/m/d" }}</td>
+          <td data-label="تاریخ" class="cell-sub">{{ r.created_at|jalali:"%Y/%m/%d" }}</td>
           <td data-label="" class="actions"><div class="row-actions">
             <form method="post" action="{% url 'platform_admin:review_delete' r.pk %}" data-confirm="این نظر حذف شود؟">{% csrf_token %}
               <button class="btn btn-danger-soft btn-icon" title="حذف"><i class="bi bi-trash"></i></button></form>

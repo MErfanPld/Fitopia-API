@@ -1,4 +1,5 @@
 {% extends "platform_admin/base.html" %}
+{% load fp_extras %}
 {% block title %}تیکت #{{ ticket.id }}{% endblock %}
 {% block header_title %}تیکت{% endblock %}
 {% block content %}
@@ -13,7 +14,7 @@
       <p class="mb-2 small"><strong>نوع:</strong> {{ ticket.get_request_type_display }}</p>
       <p class="mb-2 small"><strong>وضعیت:</strong> <span class="badge badge-{{ ticket.status }}">{{ ticket.get_status_display }}</span></p>
       <p class="mb-2 small"><strong>درخواست‌دهنده:</strong> {{ ticket.requested_by|default:"—" }}</p>
-      <p class="mb-2 small"><strong>تاریخ:</strong> {{ ticket.created_at|date:"Y/m/d H:i" }}</p>
+      <p class="mb-2 small"><strong>تاریخ:</strong> {{ ticket.created_at|jalali:"%Y/%m/%d %H:%M" }}</p>
       <p class="mb-2 small"><strong>یادداشت:</strong> {{ ticket.admin_note|default:"—" }}</p>
       <pre class="pre-box mt-2 mb-0">{{ ticket.payload }}</pre>
     </div>
@@ -40,7 +41,7 @@
       <div class="chat">
       {% for m in msgs %}
       <div class="bubble {% if m.sender_role == 'admin' %}admin{% else %}gym{% endif %}">
-        <div class="meta"><i class="bi bi-{% if m.sender_role == 'admin' %}shield-check{% else %}person{% endif %}"></i> {{ m.get_sender_role_display }} · {{ m.created_at|date:"Y/m/d H:i" }}</div>
+        <div class="meta"><i class="bi bi-{% if m.sender_role == 'admin' %}shield-check{% else %}person{% endif %}"></i> {{ m.get_sender_role_display }} · {{ m.created_at|jalali:"%Y/%m/%d %H:%M" }}</div>
         <div>{{ m.message }}</div>
       </div>
       {% empty %}{% include "platform_admin/_empty.html" with icon="chat" text="هنوز پیامی نیست" %}{% endfor %}

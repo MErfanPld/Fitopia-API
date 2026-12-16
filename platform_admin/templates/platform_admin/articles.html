@@ -1,4 +1,5 @@
 {% extends "platform_admin/base.html" %}
+{% load fp_extras %}
 {% block title %}وبلاگ فیتوپیا{% endblock %}
 {% block header_title %}مقالات وبلاگ{% endblock %}
 {% block content %}
@@ -26,7 +27,7 @@
         <td data-label="برچسب‌ها" style="white-space:normal">{% for tag in article.tags.all %}<span class="badge badge-muted">{{ tag }}</span> {% empty %}—{% endfor %}</td>
         <td data-label="نویسنده">{{ article.author }}</td>
         <td data-label="وضعیت"><span class="badge {{ article.published|yesno:'badge-active,badge-pending' }}">{{ article.published|yesno:"منتشر شده,پیش‌نویس" }}</span></td>
-        <td data-label="آخرین تغییر" class="cell-sub">{{ article.updated_at|date:"Y/m/d" }}</td>
+        <td data-label="آخرین تغییر" class="cell-sub">{{ article.updated_at|jalali:"%Y/%m/%d" }}</td>
         <td class="actions"><div class="row-actions"><a class="btn btn-soft btn-sm" href="{{ edit_url }}"><i class="bi bi-pencil"></i> ویرایش</a></div></td>
       </tr>
     {% empty %}

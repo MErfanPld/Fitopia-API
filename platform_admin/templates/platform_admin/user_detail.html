@@ -41,7 +41,7 @@
         <a href="{% url 'platform_admin:subscription_grant' %}" class="btn btn-soft btn-sm ms-auto me-0" style="margin-right:auto">اشتراک دستی</a></div>
       {% for s in subs %}
       <div class="fp-list-item">
-        <span><strong>{{ s.plan.name }}</strong><small class="d-block cell-sub">تا {{ s.end_date|date:"Y/m/d" }} · {{ s.tokens_used }}/{{ s.tokens_total }} توکن</small></span>
+        <span><strong>{{ s.plan.name }}</strong><small class="d-block cell-sub">تا {{ s.end_date|jalali:"%Y/%m/%d" }} · {{ s.tokens_used }}/{{ s.tokens_total }} توکن</small></span>
         <span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span>
       </div>
       {% empty %}{% include "platform_admin/_empty.html" with icon="inbox" text="اشتراکی ندارد" %}{% endfor %}
@@ -51,7 +51,7 @@
       <dl class="kv mb-0">
         <dt>شناسه</dt><dd class="num">{{ obj.id }}</dd>
         <dt>جنسیت</dt><dd>{{ obj.get_gender_display }}</dd>
-        <dt>عضویت</dt><dd>{{ obj.created_at|date:"Y/m/d H:i" }}</dd>
+        <dt>عضویت</dt><dd>{{ obj.created_at|jalali:"%Y/%m/%d %H:%M" }}</dd>
       </dl>
     </div>
   </div>

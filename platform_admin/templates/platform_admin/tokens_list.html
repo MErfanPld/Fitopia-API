@@ -33,8 +33,8 @@
             {% if t.status == 'active' %}<span class="badge badge-active">فعال</span>
             {% elif t.status == 'used' %}<span class="badge badge-muted">مصرف‌شده</span>
             {% else %}<span class="badge badge-expired">منقضی</span>{% endif %}</td>
-          <td data-label="صدور" class="cell-sub">{{ t.issued_at|date:"Y/m/d H:i" }}</td>
-          <td data-label="اعتبار تا" class="cell-sub">{{ t.valid_until|date:"Y/m/d H:i" }}</td>
+          <td data-label="صدور" class="cell-sub">{{ t.issued_at|jalali:"%Y/%m/%d %H:%M" }}</td>
+          <td data-label="اعتبار تا" class="cell-sub">{{ t.valid_until|jalali:"%Y/%m/%d %H:%M" }}</td>
           <td data-label="" class="actions"><div class="row-actions">
             {% if t.status == 'active' %}
             <form method="post" action="{% url 'platform_admin:token_expire' t.pk %}" data-confirm="این توکن منقضی شود؟">{% csrf_token %}

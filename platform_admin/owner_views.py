@@ -8,7 +8,7 @@ from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.dateparse import parse_date
+from .jalali import panel_date
 from django.views.decorators.http import require_http_methods, require_POST
 
 from core.models import HomeSlider
@@ -144,7 +144,7 @@ def user_set_password(request, pk):
 # ── گزارش مالی و تسویه ─────────────────────────────────────
 def _date_param(request, name):
     try:
-        return parse_date(request.GET.get(name, ""))
+        return panel_date(request.GET.get(name, ""))
     except ValueError:
         return None
 

@@ -1,4 +1,5 @@
 {% extends "platform_admin/base.html" %}
+{% load fp_extras %}
 {% block title %}کاربران{% endblock %}
 {% block header_title %}کاربران{% endblock %}
 {% block content %}
@@ -27,7 +28,7 @@
             {% if u.is_staff_user %}<span class="tag info">باشگاه‌دار</span>{% endif %}
             {% if not u.is_superuser and not u.is_staff and not u.is_staff_user %}<span class="tag">کاربر</span>{% endif %}
           </div></td>
-          <td data-label="عضویت" class="cell-sub">{{ u.created_at|date:"Y/m/d" }}</td>
+          <td data-label="عضویت" class="cell-sub">{{ u.created_at|jalali:"%Y/%m/%d" }}</td>
           <td data-label="" class="actions"><div class="row-actions"><a href="{% url 'platform_admin:user_detail' u.pk %}" class="btn btn-soft btn-icon" title="مشاهده و ویرایش"><i class="bi bi-pencil"></i></a></div></td>
         </tr>
       {% empty %}

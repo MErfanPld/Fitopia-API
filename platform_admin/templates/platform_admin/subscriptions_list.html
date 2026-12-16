@@ -29,7 +29,7 @@
           <td data-label="وضعیت"><span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span></td>
           <td data-label="توکن" class="num">{{ s.tokens_used }} / {{ s.tokens_total }}</td>
           <td data-label="پرداخت" class="num">{{ s.paid_amount|money }}</td>
-          <td data-label="پایان" class="cell-sub">{{ s.end_date|date:"Y/m/d H:i" }}</td>
+          <td data-label="پایان" class="cell-sub">{{ s.end_date|jalali:"%Y/%m/%d %H:%M" }}</td>
           <td data-label="" class="actions"><div class="row-actions">
             {% if s.status == 'active' %}
             <form method="post" action="{% url 'platform_admin:subscription_expire' s.pk %}" data-confirm="اشتراک منقضی شود و توکن‌های باقیمانده به تخفیف تبدیل شود؟">{% csrf_token %}

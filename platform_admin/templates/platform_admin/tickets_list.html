@@ -27,7 +27,7 @@
           <td data-label="نوع">{{ t.get_request_type_display }}</td>
           <td data-label="درخواست‌دهنده">{{ t.requested_by|default:"—" }}</td>
           <td data-label="وضعیت"><span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span></td>
-          <td data-label="تاریخ" class="cell-sub">{{ t.created_at|date:"Y/m/d H:i" }}</td>
+          <td data-label="تاریخ" class="cell-sub">{{ t.created_at|jalali:"%Y/%m/%d %H:%M" }}</td>
           <td data-label="" class="actions"><div class="row-actions"><a href="{% url 'platform_admin:ticket_detail' t.pk %}" class="btn btn-soft btn-icon" title="بررسی"><i class="bi bi-eye"></i></a></div></td>
         </tr>
       {% empty %}

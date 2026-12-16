@@ -1,5 +1,8 @@
 {% extends "platform_admin/base.html" %}
 {% load fp_extras %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static "platform_admin/jdp/jalalidatepicker.min.css" %}">{% endblock %}
+{% block extra_js %}{% include "platform_admin/_calendar.html" %}{% endblock %}
 {% block title %}حساب مالی {{ gym.name }}{% endblock %}
 {% block header_title %}حساب مالی و تسویه{% endblock %}
 {% block content %}
@@ -38,18 +41,18 @@
     {% if show_visits %}
     <thead><tr><th>زمان ورود</th><th>رشته</th><th>سهم باشگاه (تومان)</th></tr></thead>
     <tbody>{% for v in page_obj %}
-    <tr><td data-label="زمان ورود">{{ v.created_at|date:"Y/m/d H:i" }}</td><td data-label="رشته">{{ v.sport|default:"—" }}</td><td data-label="سهم">{{ v.price|money }}</td></tr>
+    <tr><td data-label="زمان ورود">{{ v.created_at|jalali:"%Y/%m/%d %H:%M" }}</td><td data-label="رشته">{{ v.sport|default:"—" }}</td><td data-label="سهم">{{ v.price|money }}</td></tr>
     {% empty %}<tr><td colspan="3">ورودی ثبت نشده است.</td></tr>{% endfor %}</tbody>
     {% else %}
     <thead><tr><th>زمان پرداخت</th><th>مبلغ (تومان)</th><th>کد پیگیری</th><th>توضیحات</th><th>ثبت‌کننده</th><th>زمان ثبت</th></tr></thead>
     <tbody>{% for p in page_obj %}
     <tr>
-      <td data-label="زمان پرداخت">{{ p.paid_at|date:"Y/m/d H:i" }}</td>
+      <td data-label="زمان پرداخت">{{ p.paid_at|jalali:"%Y/%m/%d %H:%M" }}</td>
       <td data-label="مبلغ">{{ p.amount|money }}</td>
       <td data-label="کد پیگیری">{{ p.reference }}</td>
       <td data-label="توضیحات">{{ p.note|default:"—" }}</td>
       <td data-label="ثبت‌کننده">{{ p.recorded_by|default:"—" }}</td>
-      <td data-label="زمان ثبت">{{ p.created_at|date:"Y/m/d H:i" }}</td>
+      <td data-label="زمان ثبت">{{ p.created_at|jalali:"%Y/%m/%d %H:%M" }}</td>
     </tr>
     {% empty %}<tr><td colspan="6">پرداختی ثبت نشده است.</td></tr>{% endfor %}</tbody>
     {% endif %}

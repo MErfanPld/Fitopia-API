@@ -8,6 +8,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from accounts.models import SupportTicket
 from landing.models import GymPartnershipRequest, LandingSettings, Partner, Testimonial
 
+from .jalali import jalali
 from .decorators import platform_staff_required
 from .views import _paginate
 
@@ -188,7 +189,7 @@ def partnership_requests(request):
     if status in dict(GymPartnershipRequest.STATUS_CHOICES):
         qs = qs.filter(status=status)
     page = _paginate(request, qs)
-    rows = [{"cells": [o.gym_name, o.owner_name, o.phone, o.city or "—", o.get_status_display(), o.created_at.strftime("%Y/%m/%d %H:%M")],
+    rows = [{"cells": [o.gym_name, o.owner_name, o.phone, o.city or "—", o.get_status_display(), jalali(o.created_at, "%Y/%m/%d %H:%M")],
              "edit_url": "platform_admin:partnership_request_edit", "pk": o.pk} for o in page]
     return render(request, "platform_admin/landing_list.html", {
         "title": "درخواست‌های ثبت باشگاه", "icon": "building-add", "sub": "فرم «ثبت باشگاه» سایت لندینگ",
@@ -226,7 +227,7 @@ def support_tickets(request):
         qs = qs.filter(status=status)
     page = _paginate(request, qs)
     rows = [{"cells": [o.subject, o.user.full_name or o.user.phone_number, o.user.phone_number, o.get_status_display(),
-                       o.created_at.strftime("%Y/%m/%d %H:%M")],
+                       jalali(o.created_at, "%Y/%m/%d %H:%M")],
              "edit_url": "platform_admin:support_ticket_reply", "pk": o.pk} for o in page]
     return render(request, "platform_admin/landing_list.html", {
         "title": "تیکت‌های کاربران اپ", "icon": "life-preserver", "sub": "پیام‌های پشتیبانیِ کاربران اپلیکیشن",

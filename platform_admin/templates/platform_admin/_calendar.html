@@ -1,0 +1,20 @@
+{% load static %}
+<script src="{% static 'platform_admin/jdp/jalalidatepicker.min.js' %}"></script>
+<script>
+  // JalaliDatePicker 1.0.0 parses ASCII digits even in Persian display mode.
+  document.querySelectorAll("input[data-jdp]").forEach(input => {
+    const digits = "۰۱۲۳۴۵۶۷۸۹";
+    const localize = () => { input.value = input.value.replace(/[0-9]/g, d => digits[d]); };
+    input.addEventListener("focus", () => {
+      input.value = input.value.replace(/[۰-۹]/g, d => digits.indexOf(d));
+    });
+    input.addEventListener("blur", localize);
+    input.addEventListener("change", localize);
+  });
+  jalaliDatepicker.startWatch({
+    persianDigits: true,
+    time: Boolean(document.querySelector("input[data-jdp][name=paid_at]")),
+    hasSecond: false,
+    zIndex: 1100
+  });
+</script>

@@ -1,5 +1,8 @@
 {% extends "platform_admin/base.html" %}
 {% load fp_extras %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static "platform_admin/jdp/jalalidatepicker.min.css" %}">{% endblock %}
+{% block extra_js %}{% include "platform_admin/_calendar.html" %}{% endblock %}
 {% block title %}گزارش مالی و تسویه{% endblock %}
 {% block header_title %}گزارش مالی{% endblock %}
 {% block content %}
@@ -8,8 +11,8 @@
 </div>
 <form method="get" class="filter-bar">
   <div class="d-flex gap-2 flex-wrap align-items-center">
-    <label class="small" style="color:var(--fp-muted)">از</label><input type="date" name="from" value="{{ d_from|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:auto">
-    <label class="small" style="color:var(--fp-muted)">تا</label><input type="date" name="to" value="{{ d_to|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:auto">
+    <label class="small" style="color:var(--fp-muted)">از</label><input type="text" data-jdp dir="ltr" autocomplete="off" name="from" value="{{ d_from|jalali }}" class="form-control form-control-sm" style="width:auto">
+    <label class="small" style="color:var(--fp-muted)">تا</label><input type="text" data-jdp dir="ltr" autocomplete="off" name="to" value="{{ d_to|jalali }}" class="form-control form-control-sm" style="width:auto">
     <button class="btn btn-sm btn-fp">اعمال</button>
   </div>
   <a class="btn btn-sm btn-soft" href="?from={{ d_from|date:'Y-m-d' }}&to={{ d_to|date:'Y-m-d' }}&format=csv"><i class="bi bi-download"></i> خروجی CSV تسویه</a>
