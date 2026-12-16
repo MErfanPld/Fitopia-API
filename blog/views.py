@@ -7,9 +7,11 @@ from .models import Article
 class ArticleSummary(serializers.ModelSerializer):
     class Meta:
         model = Article
-        fields = ("slug", "title", "category", "excerpt", "cover", "cover_alt",
+        fields = ("slug", "title", "category", "tags", "excerpt", "cover", "cover_alt",
                   "published_at", "updated_at", "author", "read_minutes")
 
+    category = serializers.StringRelatedField()
+    tags = serializers.StringRelatedField(many=True)
     read_minutes = serializers.SerializerMethodField()
 
     def get_read_minutes(self, article) -> int:
@@ -24,7 +26,7 @@ class ArticleDetailSerializer(ArticleSummary):
 class PublicArticles:
     authentication_classes = []
     permission_classes = [AllowAny]
-    queryset = Article.objects.filter(published=True, published_at__isnull=False)
+    queryset = Article.objects.select_related("category").prefetch_related("tags").filter(published=True, published_at__isnull=False)
 
 
 class ArticleList(PublicArticles, generics.ListAPIView):

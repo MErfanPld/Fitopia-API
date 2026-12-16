@@ -1,12 +1,35 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
+
+
+class BlogLabel(models.Model):
+    name = models.CharField("نام", max_length=80, unique=True)
+
+    class Meta:
+        abstract = True
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Category(BlogLabel):
+    pass
+
+
+class Tag(BlogLabel):
+    pass
 
 
 class Article(models.Model):
     title = models.CharField("عنوان", max_length=200)
     slug = models.SlugField("نشانی مقاله", max_length=180, unique=True, allow_unicode=True,
                             help_text="حروف فارسی یا انگلیسی، عدد و خط تیره؛ پس از انتشار ثابت است.")
-    category = models.CharField("دسته‌بندی", max_length=80)
+    category = models.ForeignKey(Category, verbose_name="دسته‌بندی", on_delete=models.PROTECT)
+    tags = models.ManyToManyField(Tag, verbose_name="برچسب‌ها", blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, editable=False, related_name="blog_articles")
     author = models.CharField("نویسنده", max_length=100, default="تیم فیتوپیا")
     excerpt = models.CharField("خلاصه", max_length=400)
     body = models.TextField("متن مقاله", help_text="هر بند در یک خط؛ برای زیرعنوان از ## و یک فاصله استفاده کنید.")

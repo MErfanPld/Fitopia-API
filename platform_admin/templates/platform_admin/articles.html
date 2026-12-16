@@ -2,28 +2,38 @@
 {% block title %}وبلاگ فیتوپیا{% endblock %}
 {% block header_title %}مقالات وبلاگ{% endblock %}
 {% block content %}
-{% if form %}
-<form method="post" enctype="multipart/form-data" class="mx-auto" style="max-width:850px">
-  {% csrf_token %}
-  {{ form.non_field_errors }}
-  {% for field in form %}
-    <div class="mb-3">
-      {{ field.label_tag }} {{ field }}
-      {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
-      <div class="text-danger">{{ field.errors }}</div>
-    </div>
-  {% endfor %}
-  <p>با برداشتن تیک انتشار عمومی، مقاله به پیش‌نویس برمی‌گردد.</p>
-  <button class="btn btn-primary">ذخیره مقاله</button>
-  <a class="btn btn-link" href="{% url 'platform_admin:article_list' %}">بازگشت</a>
-</form>
-{% else %}
-<a class="btn btn-primary mb-3" href="{% url 'platform_admin:article_create' %}">مقاله جدید</a>
-{% for article in articles %}
-  <div class="d-flex justify-content-between border-bottom py-3">
-    <a href="{% url 'platform_admin:article_edit' article.pk %}">{{ article.title }}</a>
-    <span>{{ article.category }} · {{ article.published|yesno:"منتشر شده,پیش‌نویس" }}</span>
+<div class="page-head">
+  <div><h2><i class="bi bi-journal-text"></i> مقالات وبلاگ</h2><div class="sub">مدیریت محتوای مجله فیتوپیا</div></div>
+  <div class="page-actions">
+    <a class="btn btn-soft" href="{% url 'platform_admin:article_categories' %}"><i class="bi bi-folder"></i> دسته‌بندی‌ها</a>
+    <a class="btn btn-soft" href="{% url 'platform_admin:article_tags' %}"><i class="bi bi-tags"></i> برچسب‌ها</a>
+    <a class="btn btn-fp" href="{% url 'platform_admin:article_create' %}"><i class="bi bi-plus-lg"></i> مقاله جدید</a>
   </div>
-{% empty %}<p>هنوز مقاله‌ای ثبت نشده است.</p>{% endfor %}
-{% endif %}
+</div>
+<div class="filter-bar">
+  {% include "platform_admin/_search.html" with placeholder="عنوان، نویسنده، دسته یا برچسب..." %}
+  <span class="result-count">{{ page_obj.paginator.count }} مقاله</span>
+</div>
+<div class="table-wrap"><div class="table-scroll">
+  <table class="table-modern stack">
+    <thead><tr><th>مقاله</th><th>دسته‌بندی</th><th>برچسب‌ها</th><th>نویسنده</th><th>وضعیت</th><th>آخرین تغییر</th><th></th></tr></thead>
+    <tbody>
+    {% for article in page_obj %}
+      {% url 'platform_admin:article_edit' article.pk as edit_url %}
+      <tr>
+        <td data-label="مقاله" style="white-space:normal;max-width:340px"><a class="row-link" href="{{ edit_url }}">{{ article.title }}</a></td>
+        <td data-label="دسته‌بندی">{{ article.category }}</td>
+        <td data-label="برچسب‌ها" style="white-space:normal">{% for tag in article.tags.all %}<span class="badge badge-muted">{{ tag }}</span> {% empty %}—{% endfor %}</td>
+        <td data-label="نویسنده">{{ article.author }}</td>
+        <td data-label="وضعیت"><span class="badge {{ article.published|yesno:'badge-active,badge-pending' }}">{{ article.published|yesno:"منتشر شده,پیش‌نویس" }}</span></td>
+        <td data-label="آخرین تغییر" class="cell-sub">{{ article.updated_at|date:"Y/m/d" }}</td>
+        <td class="actions"><div class="row-actions"><a class="btn btn-soft btn-sm" href="{{ edit_url }}"><i class="bi bi-pencil"></i> ویرایش</a></div></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7">{% include "platform_admin/_empty.html" with icon="journal-text" text="مقاله‌ای یافت نشد" %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% include "platform_admin/_pagination.html" %}
 {% endblock %}

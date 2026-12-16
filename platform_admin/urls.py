@@ -89,3 +89,11 @@ urlpatterns = [
     path("tickets/", views.tickets_list, name="tickets_list"),
     path("tickets/<int:pk>/", views.ticket_detail, name="ticket_detail"),
 ]
+
+for kind in blog_views.LABELS:
+    urlpatterns += [
+        path(f"blog/{kind}/", blog_views.article_labels, {"kind": kind}, name=f"article_{kind}"),
+        path(f"blog/{kind}/<int:pk>/", blog_views.article_labels, {"kind": kind}, name=f"article_{kind}_edit"),
+        path(f"blog/{kind}/<int:pk>/delete/", blog_views.article_label_delete,
+             {"kind": kind}, name=f"article_{kind}_delete"),
+    ]
