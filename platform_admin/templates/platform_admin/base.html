@@ -446,6 +446,7 @@
     </a>
 
     <div class="nav-section">سایت لندینگ</div>
+    <a href="{% url 'platform_admin:article_list' %}" class="nav-link-fp {% if 'article_' in request.resolver_match.url_name %}active{% endif %}"><i class="bi bi-journal-text"></i> مقالات وبلاگ</a>
     <a href="{% url 'platform_admin:landing_settings' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'landing_settings' %}active{% endif %}">
       <i class="bi bi-sliders"></i> تنظیمات لندینگ
     </a>

@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import blog_views
 from . import views
 from . import crud_views
 from . import owner_views
@@ -67,6 +68,9 @@ urlpatterns = [
     path("reviews/", owner_views.reviews_list, name="reviews_list"),
     path("reviews/<int:pk>/delete/", owner_views.review_delete, name="review_delete"),
 
+    path("blog/", blog_views.article_list, name="article_list"),
+    path("blog/new/", blog_views.article_edit, name="article_create"),
+    path("blog/<int:pk>/", blog_views.article_edit, name="article_edit"),
     path("landing/settings/", lv.landing_settings, name="landing_settings"),
     path("landing/testimonials/", lv.testimonial_list, name="testimonial_list"),
     path("landing/testimonials/new/", lv.testimonial_create, name="testimonial_create"),

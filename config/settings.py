@@ -105,6 +105,7 @@ INSTALLED_APPS = [
     "platform_admin.apps.PlatformAdminConfig",
     "realtime.apps.RealtimeConfig",
     "landing.apps.LandingConfig",
+    "blog.apps.BlogConfig",
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,29 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}وبلاگ فیتوپیا{% endblock %}
+{% block header_title %}مقالات وبلاگ{% endblock %}
+{% block content %}
+{% if form %}
+<form method="post" enctype="multipart/form-data" class="mx-auto" style="max-width:850px">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for field in form %}
+    <div class="mb-3">
+      {{ field.label_tag }} {{ field }}
+      {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+      <div class="text-danger">{{ field.errors }}</div>
+    </div>
+  {% endfor %}
+  <p>با برداشتن تیک انتشار عمومی، مقاله به پیش‌نویس برمی‌گردد.</p>
+  <button class="btn btn-primary">ذخیره مقاله</button>
+  <a class="btn btn-link" href="{% url 'platform_admin:article_list' %}">بازگشت</a>
+</form>
+{% else %}
+<a class="btn btn-primary mb-3" href="{% url 'platform_admin:article_create' %}">مقاله جدید</a>
+{% for article in articles %}
+  <div class="d-flex justify-content-between border-bottom py-3">
+    <a href="{% url 'platform_admin:article_edit' article.pk %}">{{ article.title }}</a>
+    <span>{{ article.category }} · {{ article.published|yesno:"منتشر شده,پیش‌نویس" }}</span>
+  </div>
+{% empty %}<p>هنوز مقاله‌ای ثبت نشده است.</p>{% endfor %}
+{% endif %}
+{% endblock %}
