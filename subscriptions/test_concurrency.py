@@ -49,12 +49,17 @@ class ConcurrentTokenAndPaymentTests(TransactionTestCase):
         return out
 
     def test_parallel_token_consumption_respects_quota(self):
-        from gym.models import Gym
+        from gym.models import Gym, Sport, SportCategory
         from tokens.models import GymToken
         user = User.objects.create_user(phone_number="09112222222", password="StrongPass123", gender="male")
         plan = Plan.objects.create(name="P", price=0, duration_days=7, token_count=2)
         sub = UserSubscription(user=user, plan=plan, paid_amount=0); sub.save()
         gyms = [Gym.objects.create(name=f"G{i}", address="a", phone="1", latitude=1, longitude=1) for i in range(6)]
+        plan.gyms.add(*gyms)
+        sport = Sport.objects.create(name="یوگا", category=SportCategory.objects.create(title="عمومی", slug="all"))
+        for gym in gyms:
+            gym.sports.add(sport)
+            plan.sport_access.create(gym=gym, sport=sport)
         toks = [GymToken.objects.create(subscription=sub, gym=g) for g in gyms]
         it = iter(toks)
         lock = threading.Lock()
@@ -62,7 +67,7 @@ class ConcurrentTokenAndPaymentTests(TransactionTestCase):
         def go():
             with lock:
                 t = next(it)
-            return t.use()
+            return t.use(sport_id=sport.pk)
 
         res = self._run_parallel(go, n=6)
         sub.refresh_from_db()

@@ -25,6 +25,7 @@ urlpatterns = [
     path("gyms/<int:gym_id>/audit-logs/", v.AuditLogListView.as_view()),
 
     # توکن ورود — باشگاه‌دار
+    path("gyms/<int:gym_id>/tokens/sports/", token_staff.AdmissionSportsView.as_view()),
     path(
         "gyms/<int:gym_id>/tokens/lookup/",
         token_staff.GymTokenLookupView.as_view(),

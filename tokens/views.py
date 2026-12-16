@@ -12,6 +12,7 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from gym_panel.permissions import user_has_perm
 from subscriptions.services import union_gym_ids
 
+from subscriptions.sport_access import plan_allows
 from .models import TOKEN_TTL_MINUTES, GymToken, default_valid_until
 from .serializers import (
     GymTokenSerializer,
@@ -140,6 +141,7 @@ class ValidateGymTokenView(views.APIView):
         request=inline_serializer(
             name="ValidateTokenInput",
             fields={
+                "sport_id": drf_serializers.IntegerField(min_value=1),
                 "token_code": drf_serializers.CharField(help_text="کد ۵رقمی"),
                 "gym_id": drf_serializers.IntegerField(
                     required=False,
@@ -241,23 +243,17 @@ class ValidateGymTokenView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        was_universal = token.gym_id is None
-        if was_universal:
-            GymToken.objects.filter(pk=token.pk).update(gym_id=target_gym_id)
-            token.gym_id = target_gym_id
-            from gym.models import Gym
-
-            token.gym = Gym.objects.filter(pk=target_gym_id).first()
-
-        consumed = token.use()
+        sport_id = serializer.validated_data["sport_id"]
+        if not plan_allows(token.subscription.plan_id, target_gym_id, sport_id):
+            return Response({
+                "valid": False, "code": "sport_not_in_plan",
+                "message": "اشتراک کاربر شامل این رشته در این باشگاه نیست.",
+            }, status=403)
+        consumed = token.use(gym_id=target_gym_id, sport_id=sport_id)
         if not consumed:
             from realtime.events import publish_token_rejected
 
             publish_token_rejected(token, reason="not_eligible")
-            if was_universal:
-                GymToken.objects.filter(pk=token.pk, status="active").update(
-                    gym_id=None
-                )
             return Response(
                 {
                     "message": "توکن منقضی یا قبلاً استفاده‌شده است.",

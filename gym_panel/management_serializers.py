@@ -262,7 +262,7 @@ class StaffPermissionAssignSerializer(serializers.Serializer):
 class CheckInSerializer(serializers.Serializer):
     customer_id = serializers.IntegerField()
     method = serializers.ChoiceField(
-        choices=["qr", "token", "manual", "membership"], default="manual"
+        choices=["qr", "manual", "membership"], default="manual"
     )
     sport_id = serializers.IntegerField(required=False, allow_null=True)
 
@@ -278,12 +278,13 @@ class CheckOutSerializer(serializers.Serializer):
 
 
 class GymVisitSerializer(serializers.ModelSerializer):
+    sport_name = serializers.CharField(source="sport.name", read_only=True, default=None)
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
 
     class Meta:
         model = GymVisit
         fields = [
-            "id", "gym", "customer", "customer_name", "sport", "price", "source",
+            "id", "gym", "customer", "customer_name", "sport", "sport_name", "price", "source",
             "method", "check_in_at", "check_out_at", "is_open",
             "registered_by", "guest_name", "guest_phone", "created_at",
         ]

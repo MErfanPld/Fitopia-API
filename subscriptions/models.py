@@ -276,3 +276,15 @@ class PaymentTransaction(models.Model):
 
     def __str__(self):
         return f"#{self.pk} {self.user_id} {self.amount} {self.status}"
+
+
+class PlanSport(models.Model):
+    """Explicit admission rights. A new sport never inherits another sport's access."""
+    plan = models.ForeignKey(Plan, related_name="sport_access", on_delete=models.CASCADE)
+    gym = models.ForeignKey("gym.Gym", on_delete=models.CASCADE)
+    sport = models.ForeignKey("gym.Sport", on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["plan", "gym", "sport"], name="unique_plan_gym_sport"),
+        ]

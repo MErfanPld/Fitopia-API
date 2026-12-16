@@ -1,3 +1,4 @@
+from .plan_forms import PlanAccessForm
 from django.contrib import admin
 from django.utils.html import format_html
 from django.utils import timezone
@@ -18,7 +19,8 @@ class PlanAdmin(admin.ModelAdmin):
     list_editable = ["is_active", "order"]
     list_filter = ["is_active"]
     search_fields = ["name"]
-    filter_horizontal = ["gyms"]
+    form = PlanAccessForm
+    exclude = ("gyms",)
 
     def gyms_count(self, obj):
         return obj.gyms.count()

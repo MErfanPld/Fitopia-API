@@ -5,7 +5,7 @@ from rest_framework.test import APIClient
 from rest_framework import status
 
 from users.models import User
-from gym.models import Gym
+from gym.models import Gym, Sport, SportCategory
 from subscriptions.models import Plan, UserSubscription
 from tokens.models import GymToken
 from gym_panel.models import GymStaffAccess
@@ -41,6 +41,12 @@ class TokenSystemTests(TestCase):
             token_count=5,
         )
         self.plan.gyms.add(self.gym)
+        self.sport = Sport.objects.create(
+            name="بدنسازی", category=SportCategory.objects.create(title="ورزش", slug="sport"),
+        )
+        for gym in self.plan.gyms.all():
+            gym.sports.add(self.sport)
+            self.plan.sport_access.create(gym=gym, sport=self.sport)
         self.sub = UserSubscription.objects.create(
             user=self.user,
             plan=self.plan,
@@ -90,7 +96,7 @@ class TokenSystemTests(TestCase):
         self.client.force_authenticate(user=self.staff)
         response = self.client.post(
             "/api/tokens/validate/",
-            {"token_code": token.token_code},
+            {"sport_id": self.sport.pk, "token_code": token.token_code},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -103,12 +109,12 @@ class TokenSystemTests(TestCase):
         self.client.force_authenticate(user=self.staff)
         self.client.post(
             "/api/tokens/validate/",
-            {"token_code": token.token_code},
+            {"sport_id": self.sport.pk, "token_code": token.token_code},
             format="json",
         )
         response = self.client.post(
             "/api/tokens/validate/",
-            {"token_code": token.token_code},
+            {"sport_id": self.sport.pk, "token_code": token.token_code},
             format="json",
         )
         # توکن مصرف‌شده دیگر active نیست → یافت نشد
@@ -137,7 +143,7 @@ class TokenSystemTests(TestCase):
         self.client.force_authenticate(user=other_staff)
         response = self.client.post(
             "/api/tokens/validate/",
-            {"token_code": token.token_code},
+            {"sport_id": self.sport.pk, "token_code": token.token_code},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
@@ -150,7 +156,67 @@ class TokenSystemTests(TestCase):
         self.client.force_authenticate(user=self.staff)
         response = self.client.post(
             "/api/tokens/validate/",
-            {"token_code": token.token_code},
+            {"sport_id": self.sport.pk, "token_code": token.token_code},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_sport_required_and_scoped_before_lookup_or_charge(self):
+        from gym_panel.models import GymVisit, GymOffering
+
+        self.client.force_authenticate(self.staff)
+        other = Sport.objects.create(name="یوگا", category=self.sport.category)
+        token = GymToken.objects.create(subscription=self.sub)
+        code = {"token_code": token.token_code}
+        base = f"/api/gym-panel/gyms/{self.gym.pk}/tokens/"
+        for action in ("lookup/", "admit/"):
+            self.assertEqual(self.client.post(base + action, code).status_code, 400)
+            self.assertEqual(self.client.post(base + action, dict(code, sport_id=other.pk)).status_code, 400)
+        self.gym.sports.add(other)
+        another_plan = Plan.objects.create(name="B", price=1, duration_days=30, token_count=5)
+        another_plan.gyms.add(self.gym)
+        another_plan.sport_access.create(gym=self.gym, sport=other)
+        denied = dict(code, sport_id=other.pk)
+        for action in ("lookup/", "admit/"):
+            result = self.client.post(base + action, denied)
+            self.assertEqual(result.status_code, 403)
+            self.assertNotIn("user", result.data)
+        self.assertEqual(self.client.post("/api/tokens/validate/", dict(denied, gym_id=self.gym.pk)).status_code, 403)
+        GymOffering.objects.create(gym=self.gym, sport=other, is_active=False)
+        self.assertEqual(self.client.get(base + "sports/").json(), [{"id": self.sport.pk, "name": "بدنسازی"}])
+        allowed = dict(code, sport_id=self.sport.pk)
+        self.assertTrue(self.client.post(base + "lookup/", allowed).data["can_admit"])
+        self.plan.sport_access.all().delete()
+        self.assertEqual(self.client.post(base + "admit/", allowed).status_code, 403)
+        token.refresh_from_db()
+        self.sub.refresh_from_db()
+        self.assertIsNone(token.gym_id)
+        self.assertEqual(token.status, "active")
+        self.assertEqual(self.sub.tokens_used, 0)
+        self.assertFalse(GymVisit.objects.filter(token=token).exists())
+        self.plan.sport_access.create(gym=self.gym, sport=self.sport)
+        self.assertEqual(self.client.post(base + "admit/", allowed).status_code, 200)
+        self.assertEqual(GymVisit.objects.get(token=token).sport_id, self.sport.pk)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.tokens_used, 1)
+
+    def test_plan_edit_keeps_sports_separate_per_gym(self):
+        from platform_admin.forms import PlanForm
+        gym = Gym.objects.create(name="Y", address="a", phone="1", latitude=1, longitude=1)
+        yoga = Sport.objects.create(name="یوگا", category=self.sport.category)
+        gym.sports.add(yoga, self.sport)
+        self.gym.sports.add(yoga)
+        form = PlanForm(dict(name="A", duration_days=30, price=1, token_count=5, order=1,
+                             is_active=True, access=[f"{self.gym.pk}:{self.sport.pk}", f"{gym.pk}:{yoga.pk}"]),
+                        instance=self.plan)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.assertCountEqual(self.plan.gyms.all(), [gym, self.gym])
+        self.assertCountEqual(self.plan.sport_access.values_list("gym_id", "sport_id"),
+                              [(self.gym.pk, self.sport.pk), (gym.pk, yoga.pk)])
+
+    def test_manual_checkin_cannot_claim_token_admission(self):
+        from gym_panel.management_serializers import CheckInSerializer
+        form = CheckInSerializer(data={"customer_id": 1, "method": "token", "sport_id": self.sport.pk})
+        self.assertFalse(form.is_valid())
+        self.assertIn("method", form.errors)

@@ -158,7 +158,11 @@ class RequestGymTokenSerializer(serializers.Serializer):
         return attrs
 
 
-class ValidateGymTokenSerializer(serializers.Serializer):
+class AdmissionSportSerializer(serializers.Serializer):
+    sport_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+
+
+class ValidateGymTokenSerializer(AdmissionSportSerializer):
     token_code = serializers.CharField(
         min_length=5,
         max_length=5,

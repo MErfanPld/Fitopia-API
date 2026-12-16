@@ -15,7 +15,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from config.asgi import application
-from gym.models import Gym
+from gym.models import Gym, Sport, SportCategory
 from gym_panel.models import GymStaffAccess
 from realtime import auth as rt_auth
 from realtime import events
@@ -44,6 +44,12 @@ class RealtimeBase(TransactionTestCase):
         GymStaffAccess.objects.create(user=self.owner, gym=self.gym, role="owner")
         self.plan = Plan.objects.create(name="P", price=0, duration_days=30, token_count=3)
         self.plan.gyms.add(self.gym)
+        self.sport = Sport.objects.create(
+            name="بدنسازی", category=SportCategory.objects.create(title="ورزش", slug="sport"),
+        )
+        for gym in self.plan.gyms.all():
+            gym.sports.add(self.sport)
+            self.plan.sport_access.create(gym=gym, sport=self.sport)
         self.sub = UserSubscription(user=self.user, plan=self.plan, paid_amount=0)
         self.sub.save()
 
@@ -167,7 +173,7 @@ class EventFlowTests(RealtimeBase):
         comm, _, _ = await self.connect(self.user)
         await comm.receive_json_from()
         r = await sync(lambda: self.api(self.owner).post(
-            f"/api/gym-panel/gyms/{self.gym.id}/tokens/admit/", {"token_code": token.token_code}, format="json"))
+            f"/api/gym-panel/gyms/{self.gym.id}/tokens/admit/", {"sport_id": self.sport.pk, "token_code": token.token_code}, format="json"))
         self.assertEqual(r.status_code, 200, r.data)
         appr = await self.recv_event(comm, "token.approved")
         cred = await self.recv_event(comm, "credits.updated")
@@ -189,7 +195,7 @@ class EventFlowTests(RealtimeBase):
         comm, _, _ = await self.connect(self.user)
         await comm.receive_json_from()
         r = await sync(lambda: self.api(self.owner).post(
-            f"/api/gym-panel/gyms/{self.gym.id}/tokens/admit/", {"token_code": token.token_code}, format="json"))
+            f"/api/gym-panel/gyms/{self.gym.id}/tokens/admit/", {"sport_id": self.sport.pk, "token_code": token.token_code}, format="json"))
         self.assertEqual(r.status_code, 400)
         msg = await self.recv_event(comm, "token.rejected")
         self.assertEqual((msg["data"]["token_id"], msg["data"]["reason"]), (token.pk, "not_eligible"))
@@ -286,7 +292,7 @@ class EventFlowTests(RealtimeBase):
         await comm.receive_json_from()
         token = await sync(lambda: GymToken.objects.create(subscription=self.sub, gym=self.gym))
         await sync(lambda: self.api(self.owner).post(
-            f"/api/gym-panel/gyms/{self.gym.id}/tokens/admit/", {"token_code": token.token_code}, format="json"))
+            f"/api/gym-panel/gyms/{self.gym.id}/tokens/admit/", {"sport_id": self.sport.pk, "token_code": token.token_code}, format="json"))
         blob = ""
         for _ in range(3):
             blob += str(await comm.receive_json_from())

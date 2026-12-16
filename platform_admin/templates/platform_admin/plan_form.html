@@ -13,7 +13,19 @@
       <div class="form-section-title"><i class="bi bi-info-circle"></i> مشخصات پلن</div>
       <div class="row">
         {% for field in form %}
-          <div class="{% if field.name == 'gyms' or field.name == 'description' or field.name == 'name' %}col-12{% else %}col-12 col-md-6{% endif %}">{% include "platform_admin/_field.html" with field=field %}</div>
+          {% if field.name == 'access' %}
+            <fieldset class="col-12 mb-3">
+              <legend class="form-label fw-semibold">{{ field.label }}</legend>
+              <p class="form-text">{{ field.help_text }}</p>
+              {{ field.errors }}
+              <input type="search" class="form-control mb-2" id="access-filter" placeholder="جستجوی باشگاه یا رشته" aria-label="جستجوی باشگاه یا رشته">
+              <div class="overflow-auto" style="max-height:24rem">
+                {{ field }}
+              </div>
+            </fieldset>
+          {% else %}
+          <div class="{% if field.name == 'description' or field.name == 'name' %}col-12{% else %}col-12 col-md-6{% endif %}">{% include "platform_admin/_field.html" with field=field %}</div>
+          {% endif %}
         {% endfor %}
       </div>
     </div>
@@ -30,4 +42,28 @@
   </div>
   {% endif %}
 </div>
+{% endblock %}
+{% block extra_css %}
+<style>
+  #id_access > div { padding: .8rem; border-bottom: 1px solid var(--fp-border); }
+  #id_access > div > label { font-weight: 700; }
+  #id_access > div > div { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin-top: .5rem; }
+  #id_access label[for] { cursor: pointer; display: flex; align-items: center; gap: .4rem; }
+  #id_access input { accent-color: var(--fp-primary); width: 1rem; height: 1rem; }
+</style>
+{% endblock %}
+{% block extra_js %}
+<script>
+  const accessFilter = document.getElementById('access-filter');
+  const gymGroups = document.querySelectorAll('#id_access > div');
+  accessFilter.addEventListener('input', () => {
+    const query = accessFilter.value.trim().toLowerCase();
+    gymGroups.forEach(group => {
+      group.hidden = !group.textContent.toLowerCase().includes(query);
+    });
+  });
+  accessFilter.addEventListener('keydown', event => {
+    if (event.key === 'Enter') event.preventDefault();
+  });
+</script>
 {% endblock %}

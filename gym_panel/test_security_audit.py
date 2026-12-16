@@ -133,6 +133,12 @@ class TokenSecurityTests(TestCase):
             name="P", price=1, duration_days=30, token_count=1,
         )
         self.plan.gyms.add(self.gym_a, self.gym_b)
+        self.sport = Sport.objects.create(
+            name="بدنسازی", category=SportCategory.objects.create(title="ورزش", slug="sport"),
+        )
+        for gym in self.plan.gyms.all():
+            gym.sports.add(self.sport)
+            self.plan.sport_access.create(gym=gym, sport=self.sport)
         self.sub = UserSubscription.objects.create(
             user=self.member, plan=self.plan, paid_amount=1,
         )
@@ -140,8 +146,8 @@ class TokenSecurityTests(TestCase):
     def test_quota_cannot_be_exceeded_by_parallel_tokens(self):
         t_a = GymToken.objects.create(subscription=self.sub, gym=self.gym_a)
         t_b = GymToken.objects.create(subscription=self.sub, gym=self.gym_b)
-        self.assertTrue(t_a.use())
-        self.assertFalse(t_b.use())
+        self.assertTrue(t_a.use(sport_id=self.sport.pk))
+        self.assertFalse(t_b.use(sport_id=self.sport.pk))
         self.sub.refresh_from_db()
         self.assertEqual(self.sub.tokens_used, 1)
         t_b.refresh_from_db()
@@ -152,17 +158,17 @@ class TokenSecurityTests(TestCase):
             end_date=timezone.now() - timedelta(minutes=1)
         )
         t = GymToken.objects.create(subscription=self.sub, gym=self.gym_a)
-        self.assertFalse(t.use())
+        self.assertFalse(t.use(sport_id=self.sport.pk))
 
     def test_lookup_hides_pii_of_other_gyms_used_token(self):
         t = GymToken.objects.create(subscription=self.sub, gym=self.gym_a)
-        self.assertTrue(t.use())
+        self.assertTrue(t.use(sport_id=self.sport.pk))
         # مالک باشگاه B هیچ ارتباطی با توکن باشگاه A ندارد
         self.plan.gyms.remove(self.gym_b)
         self.client.force_authenticate(self.owner_b)
         r = self.client.post(
             f"/api/gym-panel/gyms/{self.gym_b.id}/tokens/lookup/",
-            {"token_code": t.token_code}, format="json",
+            {"sport_id": self.sport.pk, "token_code": t.token_code}, format="json",
         )
         self.assertEqual(r.status_code, 400)
         self.assertIsNone(r.data["user"])
@@ -170,7 +176,7 @@ class TokenSecurityTests(TestCase):
         self.client.force_authenticate(self.owner_a)
         r = self.client.post(
             f"/api/gym-panel/gyms/{self.gym_a.id}/tokens/lookup/",
-            {"token_code": t.token_code}, format="json",
+            {"sport_id": self.sport.pk, "token_code": t.token_code}, format="json",
         )
         self.assertEqual(r.data["user"]["full_name"], "Secret Name")
 
@@ -181,7 +187,7 @@ class TokenSecurityTests(TestCase):
         self.client.force_authenticate(acc)
         r = self.client.post(
             f"/api/gym-panel/gyms/{self.gym_a.id}/tokens/admit/",
-            {"token_code": t.token_code}, format="json",
+            {"sport_id": self.sport.pk, "token_code": t.token_code}, format="json",
         )
         self.assertEqual(r.status_code, 403)
         t.refresh_from_db()
@@ -192,7 +198,7 @@ class TokenSecurityTests(TestCase):
         stranger = mk_user("09121000005", "stranger")
         self.client.force_authenticate(stranger)
         r = self.client.post(
-            "/api/tokens/validate/", {"token_code": t.token_code}, format="json",
+            "/api/tokens/validate/", {"sport_id": self.sport.pk, "token_code": t.token_code}, format="json",
         )
         self.assertEqual(r.status_code, 403)
 
@@ -202,7 +208,7 @@ class TokenSecurityTests(TestCase):
         self.client.force_authenticate(self.owner_a)
         r = self.client.post(
             f"/api/gym-panel/gyms/{self.gym_a.id}/tokens/admit/",
-            {"token_code": t.token_code}, format="json",
+            {"sport_id": self.sport.pk, "token_code": t.token_code}, format="json",
         )
         self.assertEqual(r.status_code, 400)
         t.refresh_from_db()

@@ -131,7 +131,7 @@ class GymToken(models.Model):
             ttl_seconds=ttl,
         )
 
-    def use(self):
+    def use(self, *, sport_id, gym_id=None):
         """مصرف توکن + کسر اعتبار اشتراک فقط پس از تایید باشگاه."""
         with transaction.atomic():
             try:
@@ -150,6 +150,10 @@ class GymToken(models.Model):
             ):
                 return False
 
+            if locked.gym_id and gym_id and locked.gym_id != gym_id:
+                return False
+            if not locked.gym_id:
+                locked.gym_id = gym_id
             if not locked.gym_id:
                 return False
 
@@ -167,9 +171,14 @@ class GymToken(models.Model):
             ):
                 return False
 
+            from subscriptions.sport_access import plan_allows
+
+            if not plan_allows(sub.plan_id, locked.gym_id, sport_id):
+                return False
+
             locked.status = "used"
             locked.used_at = timezone.now()
-            locked.save(update_fields=["status", "used_at"])
+            locked.save(update_fields=["status", "used_at", "gym"])
 
             # کسر اعتبار فقط بعد از تایید باشگاه‌دار
             sub.tokens_used = (sub.tokens_used or 0) + CREDITS_PER_ENTRY
@@ -196,14 +205,11 @@ class GymToken(models.Model):
 
             from gym_panel.models import GymVisit, GymCustomer
 
-            price = 0
-            if locked.gym_id:
-                price = locked.gym.settlement_price()
-
             GymVisit.objects.create(
                 gym=locked.gym,
-                sport=None,
-                price=price,
+                sport_id=sport_id,
+                price=locked.gym.settlement_price(at=locked.used_at),
+                method="token",
                 source="token",
                 token=locked,
             )
@@ -219,7 +225,7 @@ class GymToken(models.Model):
                         or "بدون نام"
                     ),
                     "phone": fitopia_user.phone_number or "",
-                    "sport": None,
+                    "sport_id": sport_id,
                     "join_date": timezone.localdate(),
                     "source": "token",
                 },

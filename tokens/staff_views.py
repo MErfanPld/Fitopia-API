@@ -16,8 +16,9 @@ from rest_framework import serializers as drf_serializers
 from gym_panel.permissions import has_gym_access, user_has_perm
 from gym_panel.models import GymVisit
 
+from subscriptions.sport_access import admission_sports, plan_allows
 from .models import GymToken
-from .serializers import GymTokenSerializer
+from .serializers import AdmissionSportSerializer, GymTokenSerializer
 
 
 def _token_user_payload(token):
@@ -51,46 +52,23 @@ def _find_active_token(token_code):
     )
 
 
-def _resolve_for_gym(token, gym_id):
+def _resolve_for_gym(token, gym_id, sport_id):
     """
     بررسی سازگاری توکن با باشگاه اسکن‌کننده.
-    برمی‌گرداند: (ok, error_response_or_None, target_gym_id)
     """
     gym_id = int(gym_id)
 
-    if token.gym_id is not None:
-        if int(token.gym_id) != gym_id:
-            return (
-                False,
-                Response(
-                    {
-                        "valid": False,
-                        "can_admit": False,
-                        "message": "این توکن مخصوص باشگاه دیگری است.",
-                        "token_gym_id": token.gym_id,
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                ),
-                token.gym_id,
-            )
-        return True, None, gym_id
-
-    # بلیت سراسری
-    plan = token.subscription.plan if token.subscription_id else None
-    if not plan or not plan.gyms.filter(id=gym_id).exists():
-        return (
-            False,
-            Response(
-                {
-                    "valid": False,
-                    "can_admit": False,
-                    "message": "این باشگاه در پلن اشتراک کاربر نیست.",
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            ),
-            gym_id,
-        )
-    return True, None, gym_id
+    if token.gym_id is not None and token.gym_id != gym_id:
+        return Response({
+            "valid": False, "can_admit": False, "message": "این توکن مخصوص باشگاه دیگری است.",
+            "token_gym_id": token.gym_id,
+        }, status=400)
+    if not plan_allows(token.subscription.plan_id, gym_id, sport_id):
+        return Response({
+            "valid": False, "can_admit": False, "code": "sport_not_in_plan",
+            "message": "اشتراک کاربر شامل این رشته در این باشگاه نیست.",
+        }, status=403)
+    return None
 
 
 def _staff_may_handle_tokens(user, gym_id):
@@ -108,6 +86,37 @@ def _token_related_to_gym(token, gym_id):
     return bool(plan and plan.gyms.filter(id=gym_id).exists())
 
 
+def _scan_input(request, gym_id):
+    selection = AdmissionSportSerializer(data=request.data)
+    if not selection.is_valid():
+        return None, None, Response({"valid": False, "can_admit": False, "message": "رشته ورزشی را انتخاب کنید."}, status=400)
+    sport_id = selection.validated_data["sport_id"]
+    if not admission_sports(gym_id).filter(pk=sport_id).exists():
+        return None, None, Response({"valid": False, "can_admit": False, "message": "این رشته در باشگاه فعال نیست."}, status=400)
+
+    token_code = str(request.data.get("token_code", "")).strip()
+    if not token_code.isdigit() or len(token_code) != 5:
+        return None, None, Response(
+            {
+                "valid": False,
+                "can_admit": False,
+                "message": "کد توکن باید دقیقاً ۵ رقم باشد.",
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    return token_code, sport_id, None
+
+
+class AdmissionSportsView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, gym_id):
+        if not _staff_may_handle_tokens(request.user, gym_id):
+            return Response({"message": "شما به این باشگاه دسترسی ندارید."}, status=403)
+        return Response(list(admission_sports(gym_id).values("id", "name")))
+
+
 class GymTokenLookupView(views.APIView):
     """بررسی توکن بدون مصرف — فقط نمایش اعتبار و مشخصات کاربر."""
 
@@ -119,6 +128,7 @@ class GymTokenLookupView(views.APIView):
         request=inline_serializer(
             name="GymTokenLookupInput",
             fields={
+                "sport_id": drf_serializers.IntegerField(min_value=1),
                 "token_code": drf_serializers.CharField(help_text="کد ۵رقمی کاربر"),
             },
         ),
@@ -131,16 +141,9 @@ class GymTokenLookupView(views.APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        token_code = str(request.data.get("token_code", "")).strip()
-        if not token_code.isdigit() or len(token_code) != 5:
-            return Response(
-                {
-                    "valid": False,
-                    "can_admit": False,
-                    "message": "کد توکن باید دقیقاً ۵ رقم باشد.",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        token_code, sport_id, error = _scan_input(request, gym_id)
+        if error is not None:
+            return error
 
         token = _find_active_token(token_code)
         if token is None:
@@ -174,13 +177,14 @@ class GymTokenLookupView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        ok, err, _ = _resolve_for_gym(token, gym_id)
-        if not ok:
-            return err
+        error = _resolve_for_gym(token, gym_id, sport_id)
+        if error is not None:
+            return error
 
         is_still_valid = token.is_valid
         return Response(
             {
+                "sport_id": sport_id,
                 "valid": is_still_valid,
                 "can_admit": is_still_valid,
                 "message": "توکن معتبر است." if is_still_valid else "توکن منقضی شده.",
@@ -207,6 +211,7 @@ class GymTokenAdmitView(views.APIView):
         request=inline_serializer(
             name="GymTokenAdmitInput",
             fields={
+                "sport_id": drf_serializers.IntegerField(min_value=1),
                 "token_code": drf_serializers.CharField(help_text="کد ۵رقمی کاربر"),
             },
         ),
@@ -219,15 +224,9 @@ class GymTokenAdmitView(views.APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        token_code = str(request.data.get("token_code", "")).strip()
-        if not token_code.isdigit() or len(token_code) != 5:
-            return Response(
-                {
-                    "valid": False,
-                    "message": "کد توکن باید دقیقاً ۵ رقم باشد.",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        token_code, sport_id, error = _scan_input(request, gym_id)
+        if error is not None:
+            return error
 
         token = _find_active_token(token_code)
         if token is None:
@@ -239,9 +238,9 @@ class GymTokenAdmitView(views.APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        ok, err, target_gym_id = _resolve_for_gym(token, gym_id)
-        if not ok:
-            return err
+        error = _resolve_for_gym(token, gym_id, sport_id)
+        if error is not None:
+            return error
 
         if not token.is_valid:
             return Response(
@@ -255,23 +254,11 @@ class GymTokenAdmitView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # بلیت سراسری را به باشگاه محل اسکن قفل کن
-        was_universal = token.gym_id is None
-        if was_universal:
-            GymToken.objects.filter(pk=token.pk).update(gym_id=target_gym_id)
-            token.gym_id = target_gym_id
-            token.refresh_from_db()
-
-        consumed = token.use()
+        consumed = token.use(gym_id=gym_id, sport_id=sport_id)
         if not consumed:
             from realtime.events import publish_token_rejected
 
             publish_token_rejected(token, reason="not_eligible")
-            if was_universal:
-                # اتصال بلیت سراسری به این باشگاه را در صورت شکست برگردان
-                GymToken.objects.filter(pk=token.pk, status="active").update(
-                    gym_id=None
-                )
             return Response(
                 {
                     "valid": False,
@@ -294,6 +281,7 @@ class GymTokenAdmitView(views.APIView):
                 "message": "ورود تایید شد. توکن مصرف و منقضی شد.",
                 "token": GymTokenSerializer(token).data,
                 "user": _token_user_payload(token),
+                "sport_id": sport_id,
                 "visit_id": visit.id if visit else None,
                 "used_at": token.used_at,
             }
@@ -320,7 +308,7 @@ class GymTokenTodayAdmissionsView(views.APIView):
                 source="token",
                 created_at__date=today,
             )
-            .select_related("token__subscription__user", "customer")
+            .select_related("token__subscription__user", "customer", "sport")
             .order_by("-created_at")[:100]
         )
 
@@ -332,6 +320,7 @@ class GymTokenTodayAdmissionsView(views.APIView):
             results.append(
                 {
                     "visit_id": v.id,
+                    "sport_name": v.sport.name if v.sport_id else None,
                     "token_code": v.token.token_code if v.token_id else None,
                     "used_at": v.token.used_at if v.token_id else v.created_at,
                     "check_in_at": v.check_in_at or v.created_at,

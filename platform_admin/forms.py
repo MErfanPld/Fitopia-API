@@ -5,6 +5,7 @@ from django.utils.text import slugify
 from gym.models import Gym, GymCoach, GymFacility, GymPeakWindow, Sport, SportCategory
 from gym_panel.models import GymStaffAccess
 from subscriptions.models import Plan
+from subscriptions.plan_forms import PlanAccessForm
 
 from .geo_utils import parse_lat_lng
 from .image_validators import IMAGE_HELP, validate_upload_image
@@ -557,12 +558,12 @@ class GymForm(forms.ModelForm):
         return gym
 
 
-class PlanForm(forms.ModelForm):
+class PlanForm(PlanAccessForm):
     class Meta:
         model = Plan
         fields = [
             "name", "description", "price", "duration_days",
-            "token_count", "gyms", "is_active", "order",
+            "token_count", "access", "is_active", "order",
         ]
         widgets = {
             "name": forms.TextInput(attrs=_CTRL),
@@ -570,7 +571,6 @@ class PlanForm(forms.ModelForm):
             "price": forms.NumberInput(attrs=_CTRL),
             "duration_days": forms.NumberInput(attrs=_CTRL),
             "token_count": forms.NumberInput(attrs=_CTRL),
-            "gyms": forms.SelectMultiple(attrs={**_SEL, "size": 8}),
             "is_active": forms.CheckboxInput(attrs=_CHK),
             "order": forms.NumberInput(attrs=_CTRL),
         }
