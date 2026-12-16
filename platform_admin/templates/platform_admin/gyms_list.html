@@ -27,6 +27,7 @@
             <form method="post" action="{% url 'platform_admin:gym_toggle_open' g.pk %}">{% csrf_token %}
               <button class="btn btn-soft btn-sm" title="تغییر وضعیت">{% if g.is_open %}<i class="bi bi-door-closed"></i> بستن{% else %}<i class="bi bi-door-open"></i> باز کردن{% endif %}</button>
             </form>
+            <a href="{% url 'platform_admin:gym_account' g.pk %}" class="btn btn-soft btn-sm">حساب مالی</a>
             <a href="{% url 'platform_admin:gym_detail' g.pk %}" class="btn btn-soft btn-icon" title="ویرایش"><i class="bi bi-pencil"></i></a>
             <form method="post" action="{% url 'platform_admin:gym_delete' g.pk %}" data-confirm="باشگاه «{{ g.name }}» و همهٔ اطلاعات وابسته حذف می‌شود.">{% csrf_token %}
               <button class="btn btn-danger-soft btn-icon" title="حذف"><i class="bi bi-trash"></i></button>

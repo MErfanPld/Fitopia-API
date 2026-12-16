@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import blog_views
+from .gym_accounts import gym_account
 from . import views
 from . import crud_views
 from . import owner_views
@@ -21,6 +22,7 @@ urlpatterns = [
     path("gyms/", views.gyms_list, name="gyms_list"),
     path("gyms/new/", views.gym_create, name="gym_create"),
     path("gyms/<int:pk>/", views.gym_detail, name="gym_detail"),
+    path("gyms/<int:pk>/account/", gym_account, name="gym_account"),
     path("gyms/<int:pk>/delete/", views.gym_delete, name="gym_delete"),
     path("gyms/<int:pk>/toggle-open/", views.gym_toggle_open, name="gym_toggle_open"),
     path("gym-images/<int:pk>/delete/", views.gym_image_delete, name="gym_image_delete"),

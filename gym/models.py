@@ -387,3 +387,25 @@ class GymReview(models.Model):
 
     def __str__(self):
         return f"{self.gym.name} - {self.name}"
+
+
+class GymBankAccount(models.Model):
+    gym = models.OneToOneField(Gym, on_delete=models.CASCADE, related_name="bank_account")
+    encrypted_details = models.BinaryField()
+    next_payment = models.DateTimeField(null=True, blank=True)
+
+
+class GymPayout(models.Model):
+    gym = models.ForeignKey(Gym, on_delete=models.PROTECT, related_name="payouts")
+    amount = models.PositiveBigIntegerField("مبلغ (تومان)")
+    paid_at = models.DateTimeField("زمان پرداخت")
+    reference = models.CharField("کد پیگیری", max_length=80)
+    note = models.CharField("توضیحات", max_length=300, blank=True)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["gym", "reference"], name="unique_gym_payout_reference"),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="positive_gym_payout"),
+        ]

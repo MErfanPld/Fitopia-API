@@ -302,6 +302,9 @@ def gym_detail(request, pk):
 def gym_delete(request, pk):
     gym = get_object_or_404(Gym, pk=pk)
     name = gym.name
+    if gym.payouts.exists():
+        messages.error(request, "باشگاه دارای سابقه پرداخت قابل حذف نیست.")
+        return redirect("platform_admin:gym_account", pk=pk)
     gym.delete()
     messages.warning(request, f"باشگاه «{name}» حذف شد.")
     return redirect("platform_admin:gyms_list")
