@@ -202,7 +202,7 @@ class GymForm(forms.ModelForm):
             "name", "description", "address",
             "phone", "phone_secondary", "primary_contact",
             "latitude", "longitude", "working_hours", "gender",
-            "agreed_visit_price", "off_peak_price", "men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price", "men_open_time", "men_close_time", "women_open_time", "women_close_time",
+            "men_visit_price", "men_off_peak_price", "men_off_peak_price_2", "women_visit_price", "women_off_peak_price", "women_off_peak_price_2", "men_open_time", "men_close_time", "women_open_time", "women_close_time",
             "is_open", "is_popular", "popularity_score",
             "instagram", "telegram", "website", "whatsapp",
             "rules", "cover_image", "sports", "facilities",
@@ -238,12 +238,12 @@ class GymForm(forms.ModelForm):
                 }
             ),
             "gender": forms.Select(attrs={**_SEL, "required": True}),
-            "agreed_visit_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
-            "off_peak_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
             "men_visit_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
             "women_visit_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
             "men_off_peak_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
             "women_off_peak_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
+            "men_off_peak_price_2": forms.NumberInput(attrs={**_CTRL, "min": 0}),
+            "women_off_peak_price_2": forms.NumberInput(attrs={**_CTRL, "min": 0}),
             "is_open": forms.CheckboxInput(attrs=_CHK),
             "is_popular": forms.CheckboxInput(attrs=_CHK),
             "popularity_score": forms.NumberInput(attrs=_CTRL),
@@ -272,8 +272,7 @@ class GymForm(forms.ModelForm):
         self.fields["latitude"].required = False
         self.fields["longitude"].required = False
         self.fields["sports"].required = False
-        self.fields["off_peak_price"].required = False
-        for key in ("men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price"):
+        for key in ("men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price", "men_off_peak_price_2", "women_off_peak_price_2"):
             self.fields[key].required = False
         self.fields["phone_secondary"].required = False
         self.fields["primary_contact"].required = True
@@ -295,7 +294,7 @@ class GymForm(forms.ModelForm):
         self.fields["longitude"].label = "طول جغرافیایی (lng)"
         self.fields["working_hours"].label = "ساعات کاری (متن نهایی)"
         self.fields["gender"].label = "جنسیت باشگاه *"
-        self.fields["agreed_visit_price"].label = "قیمت عادی هر ورود (تومان)"
+
         self.fields["cover_image"].label = (
             "تصویر اصلی باشگاه *" if self.fields["cover_image"].required else "تصویر اصلی باشگاه"
         )
@@ -412,13 +411,14 @@ class GymForm(forms.ModelForm):
             if bool(start) != bool(end):
                 self.add_error(f"off_peak_end_{i}", "شروع و پایان بازه هر دو لازم‌اند.")
         if cleaned.get("gender") == "both":
-            for key in ("men_open_time", "men_close_time", "women_open_time", "women_close_time", "men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price"):
+            for key in ("men_open_time", "men_close_time", "women_open_time", "women_close_time", "men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price", "men_off_peak_price_2", "women_off_peak_price_2"):
                 if cleaned.get(key) is None:
                     self.add_error(key, "برای باشگاه آقایان و بانوان الزامی است.")
         else:
-            for key in ("off_peak_price",):
+            prefix = "women" if cleaned.get("gender") == "women" else "men"
+            for key in (f"{prefix}_visit_price", f"{prefix}_off_peak_price", f"{prefix}_off_peak_price_2"):
                 if cleaned.get(key) is None:
-                    self.add_error(key, "قیمت کم‌تردد الزامی است.")
+                    self.add_error(key, "قیمت این باشگاه الزامی است.")
 
         # اعتبارسنجی کارمند (اگر هر فیلدی پر شده)
         staff_phone = (cleaned.get("staff_phone") or "").strip()

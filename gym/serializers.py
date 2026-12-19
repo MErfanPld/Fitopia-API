@@ -82,7 +82,7 @@ class GymSerializer(serializers.ModelSerializer):
     class Meta:
         model = Gym
         # شرایط تسویهٔ پلتفرم با باشگاه محرمانه است و در API عمومی نمی‌آید
-        exclude = ("agreed_visit_price", "off_peak_percent", "off_peak_price", "men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price")
+        exclude = ("agreed_visit_price", "off_peak_percent", "off_peak_price", "men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price", "men_off_peak_price_2", "women_off_peak_price_2")
 
     def get_is_peak_now(self, obj):
         return obj.is_peak_now()

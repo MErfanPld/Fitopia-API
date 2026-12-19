@@ -54,3 +54,35 @@ class AccountTests(TestCase):
         self.assertEqual(report.context["d_from"], date(2025, 3, 20))
         self.assertEqual(report.context["d_to"], date(2025, 3, 21))
         self.assertContains(report, "۱۴۰۴/۰۱/۰۱")
+
+    def test_weekly_settlement_and_price_windows(self):
+        from datetime import datetime
+        from django.utils import timezone
+        from gym.models import GymPeakWindow, GymWeeklySettlement
+        from gym_panel.models import GymVisit
+        self.gym.gender = "both"
+        self.gym.men_visit_price = 100000
+        self.gym.women_visit_price = 110000
+        self.gym.men_off_peak_price = 70000
+        self.gym.men_off_peak_price_2 = 60000
+        self.gym.women_off_peak_price = 80000
+        self.gym.women_off_peak_price_2 = 65000
+        self.gym.save()
+        GymPeakWindow.objects.create(gym=self.gym, start_time="08:00", end_time="10:00")
+        GymPeakWindow.objects.create(gym=self.gym, start_time="16:00", end_time="18:00")
+        when = lambda hour: timezone.make_aware(datetime(2025, 2, 5, hour), timezone.get_current_timezone())
+        self.assertEqual(self.gym.settlement_price(when(9), "male"), 70000)
+        self.assertEqual(self.gym.settlement_price(when(17), "female"), 65000)
+        self.assertEqual(self.gym.settlement_price(when(12), "female"), 110000)
+        for hour, price, category in ((9, 70000, 1), (12, 110000, 0), (17, 65000, 2)):
+            visit = GymVisit.objects.create(gym=self.gym, price=price, pricing_window=category, source="token")
+            GymVisit.objects.filter(pk=visit.pk).update(created_at=when(hour))
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["ordinary"]["amount"], 110000)
+        self.assertEqual(response.context["quiet_1"]["amount"], 70000)
+        self.assertEqual(response.context["quiet_2"]["amount"], 65000)
+        self.assertEqual(response.context["weeks"][0]["total"], 245000)
+        self.assertRedirects(self.client.post(self.url, {"action": "confirm_week", "period_start": "2025-02-05"}), self.url)
+        self.assertEqual(GymWeeklySettlement.objects.get(gym=self.gym).amount, 245000)
+        self.client.post(self.url, {"action": "confirm_week", "period_start": "2025-02-05"})
+        self.assertEqual(self.gym.payouts.count(), 1)

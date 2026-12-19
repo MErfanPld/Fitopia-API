@@ -32,6 +32,24 @@
     </form>
   </div>
 </div>
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card-fp">اعتبار عادی<br>{{ ordinary.count }} ورود · {{ ordinary.amount|money }} تومان</div></div>
+  <div class="col-md-4"><div class="card-fp">اعتبار کم‌تردد ۱<br>{{ quiet_1.count }} ورود · {{ quiet_1.amount|money }} تومان</div></div>
+  <div class="col-md-4"><div class="card-fp">اعتبار کم‌تردد ۲<br>{{ quiet_2.count }} ورود · {{ quiet_2.amount|money }} تومان</div></div>
+  {% if unknown.count %}<div class="col-md-4"><div class="card-fp">ورودهای قدیمی با نوع قیمت نامشخص<br>{{ unknown.count }} ورود · {{ unknown.amount|money }} تومان</div></div>{% endif %}
+</div>
+<div class="card-fp mb-4">
+  <div class="card-title-fp">تسویه هفتگی، چهارشنبه تا سه‌شنبه</div>
+  <div class="table-scroll"><table class="table-modern stack">
+    <thead><tr><th>دوره</th><th>تعداد ورود</th><th>مبلغ کل (تومان)</th><th>وضعیت پرداخت</th></tr></thead>
+    <tbody>{% for week in weeks %}<tr>
+      <td>{{ week.start|jalali }} تا {{ week.end|jalali }}</td><td>{{ week.count }}</td><td>{{ week.total|money }}</td>
+      <td>{% if week.settlement %}تأییدشده · {{ week.settlement.confirmed_at|jalali:"%Y/%m/%d %H:%M" }}
+      {% elif week.finished %}<form method="post">{% csrf_token %}<input type="hidden" name="period_start" value="{{ week.start|date:'Y-m-d' }}"><button class="btn btn-fp btn-sm" name="action" value="confirm_week">تأیید پرداخت هفته</button></form>
+      {% else %}دوره جاری{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="4">ورودی ثبت نشده است.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
 <div class="page-head"><div class="page-actions">
   <a class="btn {% if not show_visits %}btn-fp{% else %}btn-soft{% endif %}" href="?tab=payments">تاریخچه پرداخت‌ها</a>
   <a class="btn {% if show_visits %}btn-fp{% else %}btn-soft{% endif %}" href="?tab=visits">ریز سهم ورودها</a>
@@ -39,9 +57,9 @@
 <div class="table-wrap"><div class="table-scroll">
   <table class="table-modern stack">
     {% if show_visits %}
-    <thead><tr><th>زمان ورود</th><th>رشته</th><th>سهم باشگاه (تومان)</th></tr></thead>
+    <thead><tr><th>زمان ورود</th><th>رشته</th><th>نوع قیمت</th><th>سهم باشگاه (تومان)</th></tr></thead>
     <tbody>{% for v in page_obj %}
-    <tr><td data-label="زمان ورود">{{ v.created_at|jalali:"%Y/%m/%d %H:%M" }}</td><td data-label="رشته">{{ v.sport|default:"—" }}</td><td data-label="سهم">{{ v.price|money }}</td></tr>
+    <tr><td data-label="زمان ورود">{{ v.created_at|jalali:"%Y/%m/%d %H:%M" }}</td><td data-label="رشته">{{ v.sport|default:"—" }}</td><td data-label="نوع قیمت">{% if v.pricing_window == 1 %}کم‌تردد ۱{% elif v.pricing_window == 2 %}کم‌تردد ۲{% elif v.pricing_window == 3 %}نامشخص{% else %}عادی{% endif %}</td><td data-label="سهم">{{ v.price|money }}</td></tr>
     {% empty %}<tr><td colspan="3">ورودی ثبت نشده است.</td></tr>{% endfor %}</tbody>
     {% else %}
     <thead><tr><th>زمان پرداخت</th><th>مبلغ (تومان)</th><th>کد پیگیری</th><th>توضیحات</th><th>ثبت‌کننده</th><th>زمان ثبت</th></tr></thead>

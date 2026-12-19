@@ -149,11 +149,7 @@
   <div class="fp-section">
     <div class="fp-section-title"><i class="bi bi-cash-coin"></i> قیمت توافقی</div>
     <div class="row g-3">
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.agreed_visit_price.label }}</label>
-        {{ form.agreed_visit_price }}
-      </div>
-      {% for field in form %}{% if field.name == 'off_peak_price' or field.name == 'men_visit_price' or field.name == 'women_visit_price' or field.name == 'men_off_peak_price' or field.name == 'women_off_peak_price' or field.name == 'off_peak_start_1' or field.name == 'off_peak_end_1' or field.name == 'off_peak_start_2' or field.name == 'off_peak_end_2' %}
+      {% for field in form %}{% if field.name == 'off_peak_price' or field.name == 'men_visit_price' or field.name == 'women_visit_price' or field.name == 'men_off_peak_price' or field.name == 'women_off_peak_price' or field.name == 'men_off_peak_price_2' or field.name == 'women_off_peak_price_2' or field.name == 'off_peak_start_1' or field.name == 'off_peak_end_1' or field.name == 'off_peak_start_2' or field.name == 'off_peak_end_2' %}
       <div class="col-md-4" data-gender-price="{{ field.name }}">{% include "platform_admin/_field.html" with field=field %}</div>
       {% endif %}{% endfor %}
     </div>

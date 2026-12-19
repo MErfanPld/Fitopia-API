@@ -111,6 +111,8 @@ class Gym(models.Model):
     men_visit_price = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت عادی آقایان")
     women_visit_price = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت عادی بانوان")
     off_peak_price = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت کم‌تردد")
+    men_off_peak_price_2 = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت کم‌تردد آقایان ۲")
+    women_off_peak_price_2 = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت کم‌تردد بانوان ۲")
     men_off_peak_price = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت کم‌تردد آقایان")
     women_off_peak_price = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت کم‌تردد بانوان")
 
@@ -240,24 +242,34 @@ class Gym(models.Model):
                     return True
         return False
 
+    def settlement_category(self, at=None):
+        """Return the matched pricing window, 0 for ordinary visits."""
+        at = timezone.localtime(at) if at else timezone.localtime()
+        for index, window in enumerate(self.peak_windows.order_by("pk")[:2], 1):
+            if window.weekday is not None and window.weekday != at.weekday():
+                continue
+            t = at.time()
+            if (window.start_time <= window.end_time and window.start_time <= t < window.end_time) or (window.start_time > window.end_time and (t >= window.start_time or t < window.end_time)):
+                return index
+        return 0
+
     def settlement_price(self, at=None, gender=None):
-        """سهم باشگاه در زمان ورود، با قیمت‌های قدیمی به عنوان سازگاری."""
-        gender = gender or ""
-        base = self.agreed_visit_price or 0
-        if self.gender == "both":
-            specific = self.women_visit_price if gender == "female" else self.men_visit_price
-            if specific is not None:
-                base = specific
-        if self.is_peak_now(at):
-            off = self.off_peak_price
-            if self.gender == "both":
-                specific = self.women_off_peak_price if gender == "female" else self.men_off_peak_price
-                if specific is not None:
-                    off = specific
-            if off is not None:
-                return off
-            return int(base * max(0, min(100, int(self.off_peak_percent or 0))) / 100)
-        return base
+        gender = gender or ("female" if self.gender == "women" else "male")
+        ordinary = self.women_visit_price if gender == "female" else self.men_visit_price
+        ordinary = self.agreed_visit_price if ordinary is None else ordinary
+        category = self.settlement_category(at)
+        if category:
+            first = self.women_off_peak_price if gender == "female" else self.men_off_peak_price
+            second = self.women_off_peak_price_2 if gender == "female" else self.men_off_peak_price_2
+            price = first if category == 1 else second
+            if price is not None:
+                return price
+            if category == 2 and first is not None:
+                return first
+            if self.off_peak_price is not None:
+                return self.off_peak_price
+            return int(ordinary * max(0, min(100, int(self.off_peak_percent or 0))) / 100)
+        return ordinary
 
     def __str__(self):
         return self.name
@@ -435,3 +447,16 @@ class GymPayout(models.Model):
             models.UniqueConstraint(fields=["gym", "reference"], name="unique_gym_payout_reference"),
             models.CheckConstraint(condition=models.Q(amount__gt=0), name="positive_gym_payout"),
         ]
+
+
+class GymWeeklySettlement(models.Model):
+    gym = models.ForeignKey(Gym, on_delete=models.PROTECT, related_name="weekly_settlements")
+    period_start = models.DateField("چهارشنبه شروع دوره")
+    amount = models.PositiveBigIntegerField("مبلغ تأییدشده (تومان)")
+    visit_count = models.PositiveIntegerField(default=0)
+    confirmed_at = models.DateTimeField(auto_now_add=True)
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    payout = models.OneToOneField(GymPayout, on_delete=models.PROTECT, related_name="weekly_settlement")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["gym", "period_start"], name="unique_gym_weekly_period")]

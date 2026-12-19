@@ -78,6 +78,7 @@ class GymVisit(models.Model):
         related_name="visits",
         verbose_name="رشته ورزشی",
     )
+    pricing_window = models.PositiveSmallIntegerField(default=0, verbose_name="بازه قیمت، صفر عادی")
     price = models.IntegerField(
         default=0,
         verbose_name="قیمت (تومان) - در لحظه ثبت",
