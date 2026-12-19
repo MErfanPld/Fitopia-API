@@ -104,6 +104,16 @@ class Gym(models.Model):
     open_time = models.TimeField(null=True, blank=True, verbose_name="ساعت شروع کار")
     close_time = models.TimeField(null=True, blank=True, verbose_name="ساعت پایان کار")
 
+    men_open_time = models.TimeField(null=True, blank=True, verbose_name="شروع آقایان")
+    men_close_time = models.TimeField(null=True, blank=True, verbose_name="پایان آقایان")
+    women_open_time = models.TimeField(null=True, blank=True, verbose_name="شروع بانوان")
+    women_close_time = models.TimeField(null=True, blank=True, verbose_name="پایان بانوان")
+    men_visit_price = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت عادی آقایان")
+    women_visit_price = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت عادی بانوان")
+    off_peak_price = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت کم‌تردد")
+    men_off_peak_price = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت کم‌تردد آقایان")
+    women_off_peak_price = models.PositiveIntegerField(null=True, blank=True, verbose_name="قیمت کم‌تردد بانوان")
+
     # قیمت توافقی با پلتفرم (برای تسویه با باشگاه)
     agreed_visit_price = models.PositiveIntegerField(
         default=0,
@@ -184,7 +194,7 @@ class Gym(models.Model):
             days = days or set("0123456")
         return days, ot, ct
 
-    def is_open_now(self, at=None):
+    def is_open_now(self, at=None, gender=None):
         """True/False بر اساس کلید دستی is_open و ساعات کاری (به وقت TIME_ZONE)؛ None یعنی ساعات کاری نامشخص است."""
         if not self.is_open:
             return False
@@ -192,6 +202,11 @@ class Gym(models.Model):
         if sched is None:
             return None
         days, ot, ct = sched
+        if self.gender == "both":
+            if gender == "female" and self.women_open_time and self.women_close_time:
+                ot, ct = self.women_open_time, self.women_close_time
+            elif gender == "male" and self.men_open_time and self.men_close_time:
+                ot, ct = self.men_open_time, self.men_close_time
         local = timezone.localtime(at) if at else timezone.localtime()
         code = lambda d: str((d.weekday() + 1) % 7)  # noqa: E731 — Mon=0 → "1", Sat=5 → "6", Sun=6 → "0"
         now_t = local.time()
@@ -225,20 +240,31 @@ class Gym(models.Model):
                     return True
         return False
 
-    def settlement_price(self, at=None):
-        """مبلغ تسویه با باشگاه برای یک ورود در زمان داده‌شده."""
+    def settlement_price(self, at=None, gender=None):
+        """سهم باشگاه در زمان ورود، با قیمت‌های قدیمی به عنوان سازگاری."""
+        gender = gender or ""
         base = self.agreed_visit_price or 0
+        if self.gender == "both":
+            specific = self.women_visit_price if gender == "female" else self.men_visit_price
+            if specific is not None:
+                base = specific
         if self.is_peak_now(at):
-            return base  # 100%
-        pct = max(0, min(100, int(self.off_peak_percent or 0)))
-        return int(base * pct / 100)
+            off = self.off_peak_price
+            if self.gender == "both":
+                specific = self.women_off_peak_price if gender == "female" else self.men_off_peak_price
+                if specific is not None:
+                    off = specific
+            if off is not None:
+                return off
+            return int(base * max(0, min(100, int(self.off_peak_percent or 0))) / 100)
+        return base
 
     def __str__(self):
         return self.name
 
 
 class GymPeakWindow(models.Model):
-    """بازه ساعت شلوغی (peak) برای هر باشگاه — قیمت توافقی ۱۰۰٪."""
+    """بازه کم‌تردد؛ رکوردهای قدیمی نیز به صورت بازه قیمت کاهش‌یافته محاسبه می‌شوند."""
 
     WEEKDAY_CHOICES = [
         (0, "دوشنبه"),

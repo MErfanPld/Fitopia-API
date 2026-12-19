@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.contrib import messages
 from django.core.cache import cache
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -250,8 +251,9 @@ def gyms_list(request):
 def gym_create(request):
     form = GymForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
-        gym = form.save()
-        n = _save_gallery(request, gym)
+        with transaction.atomic():
+            gym = form.save()
+            n = _save_gallery(request, gym)
         msg = f"باشگاه «{gym.name}» ایجاد شد."
         if n:
             msg += f" ({n} عکس آلبوم)"
@@ -272,8 +274,9 @@ def gym_detail(request, pk):
     gym = get_object_or_404(Gym, pk=pk)
     form = GymForm(request.POST or None, request.FILES or None, instance=gym)
     if request.method == "POST" and form.is_valid():
-        form.save()
-        n = _save_gallery(request, gym)
+        with transaction.atomic():
+            form.save()
+            n = _save_gallery(request, gym)
         msg = "باشگاه ذخیره شد."
         if n:
             msg += f" ({n} عکس جدید به آلبوم اضافه شد)"

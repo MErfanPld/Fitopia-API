@@ -150,24 +150,14 @@ class GymForm(forms.ModelForm):
         label="آلبوم تصاویر باشگاه",
         help_text=IMAGE_HELP + " — چند فایل مجاز",
     )
-    peak_start = forms.TimeField(
-        required=False,
-        label="شروع ساعت شلوغی (peak)",
-        widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}),
-    )
-    peak_end = forms.TimeField(
-        required=False,
-        label="پایان ساعت شلوغی (peak)",
-        widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}),
-    )
-    peak_weekday = forms.TypedChoiceField(
-        required=False,
-        coerce=lambda v: int(v) if v != "" and v is not None else None,
-        empty_value=None,
-        choices=[("", "همه روزها")] + list(GymPeakWindow.WEEKDAY_CHOICES),
-        label="روز بازه شلوغی",
-        widget=forms.Select(attrs=_SEL),
-    )
+    off_peak_start_1 = forms.TimeField(required=False, label="شروع کم‌تردد 1", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    off_peak_end_1 = forms.TimeField(required=False, label="پایان کم‌تردد 1", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    off_peak_start_2 = forms.TimeField(required=False, label="شروع کم‌تردد 2", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    off_peak_end_2 = forms.TimeField(required=False, label="پایان کم‌تردد 2", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    men_open_time = forms.TimeField(required=False, label="شروع آقایان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    men_close_time = forms.TimeField(required=False, label="پایان آقایان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    women_open_time = forms.TimeField(required=False, label="شروع بانوان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    women_close_time = forms.TimeField(required=False, label="پایان بانوان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
 
     # ── کارمند جدید در همان فرم ──
     staff_full_name = forms.CharField(
@@ -212,7 +202,7 @@ class GymForm(forms.ModelForm):
             "name", "description", "address",
             "phone", "phone_secondary", "primary_contact",
             "latitude", "longitude", "working_hours", "gender",
-            "agreed_visit_price", "off_peak_percent",
+            "agreed_visit_price", "off_peak_price", "men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price", "men_open_time", "men_close_time", "women_open_time", "women_close_time",
             "is_open", "is_popular", "popularity_score",
             "instagram", "telegram", "website", "whatsapp",
             "rules", "cover_image", "sports", "facilities",
@@ -249,7 +239,11 @@ class GymForm(forms.ModelForm):
             ),
             "gender": forms.Select(attrs={**_SEL, "required": True}),
             "agreed_visit_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
-            "off_peak_percent": forms.NumberInput(attrs={**_CTRL, "min": 0, "max": 100}),
+            "off_peak_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
+            "men_visit_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
+            "women_visit_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
+            "men_off_peak_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
+            "women_off_peak_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
             "is_open": forms.CheckboxInput(attrs=_CHK),
             "is_popular": forms.CheckboxInput(attrs=_CHK),
             "popularity_score": forms.NumberInput(attrs=_CTRL),
@@ -261,8 +255,8 @@ class GymForm(forms.ModelForm):
             "cover_image": forms.ClearableFileInput(
                 attrs={**_CTRL, "accept": "image/png,image/webp"}
             ),
-            "sports": forms.SelectMultiple(attrs={**_SEL, "size": 6}),
-            "facilities": forms.SelectMultiple(attrs={**_SEL, "size": 6}),
+            "sports": forms.CheckboxSelectMultiple(),
+            "facilities": forms.CheckboxSelectMultiple(),
         }
 
     def __init__(self, *args, **kwargs):
@@ -278,6 +272,9 @@ class GymForm(forms.ModelForm):
         self.fields["latitude"].required = False
         self.fields["longitude"].required = False
         self.fields["sports"].required = False
+        self.fields["off_peak_price"].required = False
+        for key in ("men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price"):
+            self.fields[key].required = False
         self.fields["phone_secondary"].required = False
         self.fields["primary_contact"].required = True
         self.fields["cover_image"].required = is_create or not bool(
@@ -298,8 +295,7 @@ class GymForm(forms.ModelForm):
         self.fields["longitude"].label = "طول جغرافیایی (lng)"
         self.fields["working_hours"].label = "ساعات کاری (متن نهایی)"
         self.fields["gender"].label = "جنسیت باشگاه *"
-        self.fields["agreed_visit_price"].label = "قیمت توافقی هر ورود — peak ۱۰۰٪ (تومان)"
-        self.fields["off_peak_percent"].label = "درصد قیمت زمان خلوت (off-peak)"
+        self.fields["agreed_visit_price"].label = "قیمت عادی هر ورود (تومان)"
         self.fields["cover_image"].label = (
             "تصویر اصلی باشگاه *" if self.fields["cover_image"].required else "تصویر اصلی باشگاه"
         )
@@ -314,6 +310,10 @@ class GymForm(forms.ModelForm):
             )
 
         # پیش‌فرض روزهای کاری: شنبه تا پنجشنبه؛ در ویرایش از مقادیر ذخیره‌شده (یا متن قدیمی) پر می‌شود
+        if not self.is_bound and self.instance.pk:
+            for i, win in enumerate(self.instance.peak_windows.order_by("pk")[:2], 1):
+                self.fields[f"off_peak_start_{i}"].initial = win.start_time
+                self.fields[f"off_peak_end_{i}"].initial = win.end_time
         if not self.is_bound:
             sched = self.instance.working_schedule() if self.instance.pk else None
             if sched:
@@ -352,14 +352,6 @@ class GymForm(forms.ModelForm):
             validate_upload_image(image)
         return image
 
-    def clean_off_peak_percent(self):
-        pct = self.cleaned_data.get("off_peak_percent")
-        if pct is None:
-            return 70
-        if pct < 0 or pct > 100:
-            raise forms.ValidationError("درصد باید بین ۰ تا ۱۰۰ باشد.")
-        return pct
-
     def clean(self):
         cleaned = super().clean()
 
@@ -385,6 +377,9 @@ class GymForm(forms.ModelForm):
         open_t = cleaned.get("work_open_time")
         close_t = cleaned.get("work_close_time")
         days = cleaned.get("work_days") or []
+        if cleaned.get("gender") == "both":
+            open_t = cleaned.get("men_open_time") or open_t
+            close_t = cleaned.get("men_close_time") or close_t
         if open_t and close_t:
             cleaned["working_hours"] = _format_working_hours(days, open_t, close_t)
             # ذخیرهٔ ساخت‌یافته برای محاسبهٔ «الان باز است»
@@ -412,9 +407,18 @@ class GymForm(forms.ModelForm):
                 "حداقل یک رشته از لیست انتخاب کنید یا در فیلد «رشته‌های جدید» بنویسید.",
             )
 
-        ps, pe = cleaned.get("peak_start"), cleaned.get("peak_end")
-        if (ps and not pe) or (pe and not ps):
-            self.add_error("peak_end", "شروع و پایان peak هر دو لازم‌اند.")
+        for i in (1, 2):
+            start, end = cleaned.get(f"off_peak_start_{i}"), cleaned.get(f"off_peak_end_{i}")
+            if bool(start) != bool(end):
+                self.add_error(f"off_peak_end_{i}", "شروع و پایان بازه هر دو لازم‌اند.")
+        if cleaned.get("gender") == "both":
+            for key in ("men_open_time", "men_close_time", "women_open_time", "women_close_time", "men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price"):
+                if cleaned.get(key) is None:
+                    self.add_error(key, "برای باشگاه آقایان و بانوان الزامی است.")
+        else:
+            for key in ("off_peak_price",):
+                if cleaned.get(key) is None:
+                    self.add_error(key, "قیمت کم‌تردد الزامی است.")
 
         # اعتبارسنجی کارمند (اگر هر فیلدی پر شده)
         staff_phone = (cleaned.get("staff_phone") or "").strip()
@@ -543,16 +547,12 @@ class GymForm(forms.ModelForm):
             if facilities:
                 gym.facilities.set(facilities)
 
-            peak_start = self.cleaned_data.get("peak_start")
-            peak_end = self.cleaned_data.get("peak_end")
-            if peak_start and peak_end:
-                GymPeakWindow.objects.create(
-                    gym=gym,
-                    start_time=peak_start,
-                    end_time=peak_end,
-                    weekday=self.cleaned_data.get("peak_weekday"),
-                    label="peak",
-                )
+            gym.peak_windows.all().delete()
+            for i in (1, 2):
+                start = self.cleaned_data.get(f"off_peak_start_{i}")
+                end = self.cleaned_data.get(f"off_peak_end_{i}")
+                if start and end:
+                    GymPeakWindow.objects.create(gym=gym, start_time=start, end_time=end, label=f"کم‌تردد {i}")
 
             self._create_staff(gym)
         return gym
@@ -696,7 +696,7 @@ class CoachForm(forms.ModelForm):
             "image": forms.ClearableFileInput(
                 attrs={**_CTRL, "accept": "image/png,image/webp"}
             ),
-            "sports": forms.SelectMultiple(attrs={**_SEL, "size": 6}),
+            "sports": forms.CheckboxSelectMultiple(),
             "is_active": forms.CheckboxInput(attrs=_CHK),
         }
 

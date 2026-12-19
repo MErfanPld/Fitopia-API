@@ -108,6 +108,7 @@
         {{ form.work_close_time }}
         {% if form.work_close_time.errors %}<div class="text-danger small">{{ form.work_close_time.errors }}</div>{% endif %}
       </div>
+      {% for field in form %}{% if field.name == 'men_open_time' or field.name == 'men_close_time' or field.name == 'women_open_time' or field.name == 'women_close_time' %}<div class="col-md-3" data-gender-time="{{ field.name }}">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}{% endfor %}
       <div class="col-md-4">
         <label class="form-label fw-semibold">{{ form.working_hours.label }}</label>
         {{ form.working_hours }}
@@ -152,22 +153,9 @@
         <label class="form-label fw-semibold">{{ form.agreed_visit_price.label }}</label>
         {{ form.agreed_visit_price }}
       </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.off_peak_percent.label }}</label>
-        {{ form.off_peak_percent }}
-      </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.peak_weekday.label }}</label>
-        {{ form.peak_weekday }}
-      </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.peak_start.label }}</label>
-        {{ form.peak_start }}
-      </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.peak_end.label }}</label>
-        {{ form.peak_end }}
-      </div>
+      {% for field in form %}{% if field.name == 'off_peak_price' or field.name == 'men_visit_price' or field.name == 'women_visit_price' or field.name == 'men_off_peak_price' or field.name == 'women_off_peak_price' or field.name == 'off_peak_start_1' or field.name == 'off_peak_end_1' or field.name == 'off_peak_start_2' or field.name == 'off_peak_end_2' %}
+      <div class="col-md-4" data-gender-price="{{ field.name }}">{% include "platform_admin/_field.html" with field=field %}</div>
+      {% endif %}{% endfor %}
     </div>
   </div>
 
@@ -301,7 +289,7 @@
 <div class="row g-3 mt-1">
   <div class="col-md-12">
     <div class="fp-section">
-      <div class="fp-section-title"><i class="bi bi-clock-history"></i> بازه‌های peak ثبت‌شده</div>
+      <div class="fp-section-title"><i class="bi bi-clock-history"></i> بازه‌های کم‌تردد ثبت‌شده</div>
       {% for p in peaks %}
       <div class="fp-list-item">
         <span>{% if p.weekday is not None %}{{ p.get_weekday_display }}{% else %}همه روزها{% endif %} · {{ p.start_time }}–{{ p.end_time }}</span>

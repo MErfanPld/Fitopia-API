@@ -208,7 +208,7 @@ class GymToken(models.Model):
             GymVisit.objects.create(
                 gym=locked.gym,
                 sport_id=sport_id,
-                price=locked.gym.settlement_price(at=locked.used_at),
+                price=locked.gym.settlement_price(at=locked.used_at, gender=locked.subscription.user.gender),
                 method="token",
                 source="token",
                 token=locked,
