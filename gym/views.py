@@ -91,7 +91,7 @@ class GymListView(generics.ListAPIView):
 
     def get_queryset(self):
         # prefetch: سریالایزر sports/facilities/peak_windows را می‌خواند (جلوگیری از N+1)
-        qs = Gym.objects.public().prefetch_related("sports", "facilities", "peak_windows").order_by("id")
+        qs = Gym.objects.public().prefetch_related("sports", "facilities", "peak_windows", "day_schedules").order_by("id")
         plan = self._plan_from_request()
         if plan is not None:
             qs = qs.filter(plans=plan)

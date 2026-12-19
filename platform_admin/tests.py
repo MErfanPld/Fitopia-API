@@ -108,3 +108,39 @@ class EnamadSnippetTests(TestCase):
         self.assertEqual(r.status_code, 302, r.context and r.context["form"].errors)
         s = LandingSettings.load()
         self.assertEqual((s.enamad_url, s.enamad_image_url), (link, f"https://trustseal.enamad.ir/logo.aspx?id=8683258&Code={code}"))
+
+class GymEditAndScheduleTests(TestCase):
+    def setUp(self):
+        from gym.models import Gym
+        from users.models import User
+        self.admin = User.objects.create_superuser(phone_number="09990000018", password="StrongPass123")
+        self.client.force_login(self.admin)
+        self.gym = Gym.objects.create(name="پرندیس", gender="men", address="تهران", phone="021123", latitude=35.7, longitude=51.4, work_days="6,0,1,2,3,4", open_time="08:00", close_time="22:00")
+
+    def test_edit_legacy_gym_without_new_prices_or_image(self):
+        from gym.models import GymDayHours
+        url = f"/panel/gyms/{self.gym.pk}/"
+        data = {"name": "پرندیس جدید", "address": "تهران", "phone": "021123", "primary_contact": "phone", "gender": "men", "location_input": "35.7, 51.4", "work_days": ["6", "0", "1", "2", "3", "4"], "work_open_time": "08:00", "work_close_time": "22:00", "special_day": "5", "special_gender": "male", "special_open_time": "10:00", "special_close_time": "16:00", "is_open": "on"}
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 302, response.context["form"].errors if response.status_code == 200 else "")
+        self.gym.refresh_from_db()
+        self.assertEqual(self.gym.name, "پرندیس جدید")
+        self.assertEqual(GymDayHours.objects.get(gym=self.gym, weekday=5).open_time.strftime("%H:%M"), "10:00")
+        from datetime import datetime
+        from django.utils import timezone
+        friday = timezone.make_aware(datetime(2025, 2, 7, 11, 0), timezone.get_current_timezone())
+        self.assertTrue(self.gym.is_open_now(friday, "male"))
+        self.assertContains(self.client.get(url), "پرندیس جدید")
+
+    def test_staff_edit(self):
+        from gym_panel.models import GymStaffAccess
+        from users.models import User
+        from django.urls import reverse
+        user = User.objects.create_user(phone_number="09990000019", password="old-pass", gender="male")
+        access = GymStaffAccess.objects.create(gym=self.gym, user=user, role="staff")
+        url = reverse("platform_admin:gym_staff_edit", args=[access.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.post(url, {"full_name": "کارمند جدید", "role": "receptionist", "is_active": "on"}).status_code, 302)
+        access.refresh_from_db(); user.refresh_from_db()
+        self.assertEqual(access.role, "receptionist")
+        self.assertEqual(user.full_name, "کارمند جدید")

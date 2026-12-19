@@ -9,14 +9,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from gym.models import Gym, GymImage, GymPeakWindow, Sport
+from gym.models import Gym, GymImage, GymPeakWindow, GymDayHours, Sport
 from gym_panel.models import GymChangeRequest, GymStaffAccess, GymTicketMessage
 from subscriptions.models import Plan, UserSubscription
 from tokens.models import GymToken
 
 from .jalali import jalali
 from .decorators import platform_staff_required
-from .forms import GymForm, LoginForm, PlanForm, TicketReviewForm, UserEditForm
+from .forms import GymForm, GymStaffEditForm, LoginForm, PlanForm, TicketReviewForm, UserEditForm
 
 User = get_user_model()
 
@@ -297,6 +297,7 @@ def gym_detail(request, pk):
             "staff": staff,
             "images": images,
             "peaks": peaks,
+            "day_schedules": gym.day_schedules.order_by("weekday", "gender"),
         },
     )
 
@@ -519,3 +520,35 @@ def ticket_detail(request, pk):
         "platform_admin/ticket_detail.html",
         {"ticket": ticket, "form": form, "msgs": msgs},
     )
+
+
+@platform_staff_required
+@require_POST
+def gym_day_delete(request, pk):
+    item = get_object_or_404(GymDayHours, pk=pk)
+    gym_pk = item.gym_id
+    item.delete()
+    messages.success(request, "ساعت ویژه حذف شد.")
+    return redirect("platform_admin:gym_detail", pk=gym_pk)
+
+
+@platform_staff_required
+@require_http_methods(["GET", "POST"])
+def gym_staff_edit(request, pk):
+    access = get_object_or_404(GymStaffAccess.objects.select_related("user", "gym"), pk=pk)
+    form = GymStaffEditForm(request.POST or None, initial={
+        "full_name": access.user.full_name, "role": access.role, "is_active": access.is_active,
+    })
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            user = access.user
+            user.full_name = form.cleaned_data["full_name"]
+            if form.cleaned_data["password"]:
+                user.set_password(form.cleaned_data["password"])
+            user.save()
+            access.role = form.cleaned_data["role"]
+            access.is_active = form.cleaned_data["is_active"]
+            access.save(update_fields=["role", "is_active"])
+        messages.success(request, "اطلاعات و دسترسی کارمند ذخیره شد.")
+        return redirect("platform_admin:gym_detail", pk=access.gym_id)
+    return render(request, "platform_admin/gym_staff_edit.html", {"form": form, "access": access})

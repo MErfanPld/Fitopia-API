@@ -201,10 +201,14 @@ class Gym(models.Model):
         if not self.is_open:
             return False
         sched = self.working_schedule()
-        if sched is None:
+        exception = self.day_hours(at, gender)
+        if sched is None and not exception:
             return None
-        days, ot, ct = sched
-        if self.gender == "both":
+        days, ot, ct = sched if sched else (set(), exception.open_time, exception.close_time)
+        if exception:
+            ot, ct = exception.open_time, exception.close_time
+            days = set("0123456")
+        if self.gender == "both" and not exception:
             if gender == "female" and self.women_open_time and self.women_close_time:
                 ot, ct = self.women_open_time, self.women_close_time
             elif gender == "male" and self.men_open_time and self.men_close_time:
@@ -272,6 +276,12 @@ class Gym(models.Model):
                 return self.off_peak_price
             return int(ordinary * max(0, min(100, int(self.off_peak_percent or 0))) / 100)
         return ordinary
+
+    def day_hours(self, at=None, gender=None):
+        local = timezone.localtime(at) if at else timezone.localtime()
+        code = (local.weekday() + 1) % 7
+        selected = "female" if gender == "female" or self.gender == "women" else "male"
+        return next((row for row in self.day_schedules.all() if row.weekday == code and row.gender == selected), None)
 
     def __str__(self):
         return self.name
@@ -464,3 +474,14 @@ class GymWeeklySettlement(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["gym", "period_start"], name="unique_gym_weekly_period")]
+
+
+class GymDayHours(models.Model):
+    gym = models.ForeignKey(Gym, on_delete=models.CASCADE, related_name="day_schedules")
+    weekday = models.PositiveSmallIntegerField(choices=[(6, "شنبه"), (0, "یکشنبه"), (1, "دوشنبه"), (2, "سه‌شنبه"), (3, "چهارشنبه"), (4, "پنجشنبه"), (5, "جمعه")])
+    gender = models.CharField(max_length=6, choices=[("male", "آقایان"), ("female", "بانوان")])
+    open_time = models.TimeField()
+    close_time = models.TimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["gym", "weekday", "gender"], name="unique_gym_day_gender_hours")]

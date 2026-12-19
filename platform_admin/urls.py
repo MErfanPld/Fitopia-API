@@ -27,6 +27,8 @@ urlpatterns = [
     path("gyms/<int:pk>/toggle-open/", views.gym_toggle_open, name="gym_toggle_open"),
     path("gym-images/<int:pk>/delete/", views.gym_image_delete, name="gym_image_delete"),
     path("gym-peaks/<int:pk>/delete/", views.gym_peak_delete, name="gym_peak_delete"),
+    path("gym-days/<int:pk>/delete/", views.gym_day_delete, name="gym_day_delete"),
+    path("gym-staff/<int:pk>/edit/", views.gym_staff_edit, name="gym_staff_edit"),
     path("gym-staff/<int:pk>/delete/", views.gym_staff_delete, name="gym_staff_delete"),
 
     path("facilities/", crud_views.facilities_list, name="facilities_list"),

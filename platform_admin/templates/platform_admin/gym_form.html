@@ -114,6 +114,8 @@
         {{ form.working_hours }}
         <div class="fp-hint">به‌صورت خودکار ساخته می‌شود</div>
       </div>
+      <div class="col-12"><h3 class="h6">ساعت متفاوت برای یک روز، مثلاً جمعه</h3></div>
+      {% for field in form %}{% if field.name == 'special_day' or field.name == 'special_gender' or field.name == 'special_open_time' or field.name == 'special_close_time' %}<div class="col-md-3">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}{% endfor %}
       <div class="col-12">
         <label class="form-label fw-semibold">{{ form.description.label }}</label>
         {{ form.description }}
@@ -264,6 +266,7 @@
           <strong>{{ s.get_role_display }}</strong>
           {% if not s.is_active %}<span class="badge bg-secondary">غیرفعال</span>{% endif %}
         </span>
+        <a class="btn btn-sm btn-soft" href="{% url 'platform_admin:gym_staff_edit' s.pk %}">ویرایش</a>
         <form method="post" action="{% url 'platform_admin:gym_staff_delete' s.pk %}" data-confirm="حذف دسترسی این کارمند؟">
           {% csrf_token %}
           <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
@@ -286,6 +289,7 @@
 </form>
 
 {% if gym %}
+<div class="card-fp mt-3"><div class="card-title-fp">ساعت‌های ویژهٔ روزانه</div>{% for d in day_schedules %}<div class="fp-list-item">{{ d.get_weekday_display }} · {{ d.get_gender_display }} · {{ d.open_time }} تا {{ d.close_time }}<form method="post" action="{% url 'platform_admin:gym_day_delete' d.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">حذف</button></form></div>{% empty %}ثبت نشده{% endfor %}</div>
 <div class="row g-3 mt-1">
   <div class="col-md-12">
     <div class="fp-section">

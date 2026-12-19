@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.text import slugify
 
-from gym.models import Gym, GymCoach, GymFacility, GymPeakWindow, Sport, SportCategory
+from gym.models import Gym, GymCoach, GymFacility, GymPeakWindow, GymDayHours, Sport, SportCategory
 from gym_panel.models import GymStaffAccess
 from subscriptions.models import Plan
 from subscriptions.plan_forms import PlanAccessForm
@@ -163,6 +163,11 @@ class GymForm(forms.ModelForm):
     women_open_time = forms.TimeField(required=False, label="شروع بانوان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
     women_close_time = forms.TimeField(required=False, label="پایان بانوان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
 
+    special_day = forms.ChoiceField(required=False, choices=[("", "انتخاب روز")] + [(str(k), v) for k, v in GymDayHours._meta.get_field("weekday").choices], label="روز با ساعت متفاوت", widget=forms.Select(attrs=_SEL))
+    special_gender = forms.ChoiceField(required=False, choices=[("male", "آقایان"), ("female", "بانوان")], label="گروه", widget=forms.Select(attrs=_SEL))
+    special_open_time = forms.TimeField(required=False, label="شروع این روز", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    special_close_time = forms.TimeField(required=False, label="پایان این روز", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+
     # ── کارمند جدید در همان فرم ──
     staff_full_name = forms.CharField(
         required=False,
@@ -280,9 +285,7 @@ class GymForm(forms.ModelForm):
             self.fields[key].required = False
         self.fields["phone_secondary"].required = False
         self.fields["primary_contact"].required = True
-        self.fields["cover_image"].required = is_create or not bool(
-            getattr(self.instance, "cover_image", None)
-        )
+        self.fields["cover_image"].required = is_create
         self.fields["cover_image"].help_text = IMAGE_HELP
         self.fields["description"].label = "توضیحات (فارسی)"
         self.fields["description"].help_text = (
@@ -406,7 +409,7 @@ class GymForm(forms.ModelForm):
 
         sports = cleaned.get("sports")
         new_sports = (cleaned.get("new_sports") or "").strip()
-        if (not sports or len(sports) == 0) and not new_sports:
+        if not self.instance.pk and (not sports or len(sports) == 0) and not new_sports:
             self.add_error(
                 "sports",
                 "حداقل یک رشته از لیست انتخاب کنید یا در فیلد «رشته‌های جدید» بنویسید.",
@@ -418,14 +421,18 @@ class GymForm(forms.ModelForm):
                 start, end = cleaned.get(f"{gender}_off_peak_start_{slot}"), cleaned.get(f"{gender}_off_peak_end_{slot}")
                 if bool(start) != bool(end):
                     self.add_error(f"{gender}_off_peak_end_{slot}", "شروع و پایان این بازه هر دو لازم‌اند.")
+        if cleaned.get("special_day") and (not cleaned.get("special_open_time") or not cleaned.get("special_close_time")):
+            self.add_error("special_open_time", "شروع و پایان این روز را وارد کنید.")
+        if (cleaned.get("special_open_time") or cleaned.get("special_close_time")) and not cleaned.get("special_day"):
+            self.add_error("special_day", "روز را انتخاب کنید.")
         if cleaned.get("gender") == "both":
             for key in ("men_open_time", "men_close_time", "women_open_time", "women_close_time", "men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price", "men_off_peak_price_2", "women_off_peak_price_2"):
-                if cleaned.get(key) is None:
+                if cleaned.get(key) is None and (not self.instance.pk or getattr(self.instance, key) is not None):
                     self.add_error(key, "برای باشگاه آقایان و بانوان الزامی است.")
         else:
             prefix = "women" if cleaned.get("gender") == "women" else "men"
             for key in (f"{prefix}_visit_price", f"{prefix}_off_peak_price", f"{prefix}_off_peak_price_2"):
-                if cleaned.get(key) is None:
+                if cleaned.get(key) is None and (not self.instance.pk or getattr(self.instance, key) is not None):
                     self.add_error(key, "قیمت این باشگاه الزامی است.")
 
         # اعتبارسنجی کارمند (اگر هر فیلدی پر شده)
@@ -564,6 +571,10 @@ class GymForm(forms.ModelForm):
                     if start and end:
                         GymPeakWindow.objects.create(gym=gym, gender="female" if gender == "women" else "male", slot=slot, start_time=start, end_time=end, label=f"کم‌تردد {slot} {gender}")
 
+            day = self.cleaned_data.get("special_day")
+            if day:
+                group = self.cleaned_data.get("special_gender") if gym.gender == "both" else ("female" if gym.gender == "women" else "male")
+                GymDayHours.objects.update_or_create(gym=gym, weekday=int(day), gender=group or "male", defaults={"open_time": self.cleaned_data["special_open_time"], "close_time": self.cleaned_data["special_close_time"]})
             self._create_staff(gym)
         return gym
 
@@ -778,3 +789,10 @@ class SetPasswordForm(forms.Form):
         pw = self.cleaned_data["new_password"]
         validate_password(pw, self.target)
         return pw
+
+
+class GymStaffEditForm(forms.Form):
+    full_name = forms.CharField(label="نام و نام خانوادگی", max_length=150, required=False, widget=forms.TextInput(attrs=_CTRL))
+    role = forms.ChoiceField(label="نقش", choices=GymStaffAccess.ROLE_CHOICES, widget=forms.Select(attrs=_SEL))
+    is_active = forms.BooleanField(label="دسترسی فعال", required=False, widget=forms.CheckboxInput(attrs=_CHK))
+    password = forms.CharField(label="رمز جدید، در صورت نیاز", required=False, min_length=6, widget=forms.PasswordInput(attrs=_CTRL))

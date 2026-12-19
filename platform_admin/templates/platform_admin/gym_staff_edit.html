@@ -1,0 +1,11 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}ویرایش کارمند{% endblock %}
+{% block header_title %}ویرایش کارمند{% endblock %}
+{% block content %}
+<div class="page-head"><h2>ویرایش {{ access.user.full_name|default:access.user.phone_number }}</h2><a class="btn btn-soft" href="{% url 'platform_admin:gym_detail' access.gym_id %}">بازگشت به باشگاه</a></div>
+<form method="post" class="card-fp" style="max-width:640px">{% csrf_token %}
+<p class="mb-3">شماره ورود {{ access.user.phone_number }}</p>
+{% for field in form %}{% include "platform_admin/_field.html" with field=field %}{% endfor %}
+<button class="btn btn-fp">ذخیره کارمند</button>
+</form>
+{% endblock %}
