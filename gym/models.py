@@ -242,22 +242,24 @@ class Gym(models.Model):
                     return True
         return False
 
-    def settlement_category(self, at=None):
+    def settlement_category(self, at=None, gender=None):
         """Return the matched pricing window, 0 for ordinary visits."""
         at = timezone.localtime(at) if at else timezone.localtime()
-        for index, window in enumerate(self.peak_windows.order_by("pk")[:2], 1):
+        gender = gender or ("female" if self.gender == "women" else "male")
+        windows = self.peak_windows.filter(gender=gender).order_by("slot", "pk")
+        for window in windows:
             if window.weekday is not None and window.weekday != at.weekday():
                 continue
             t = at.time()
             if (window.start_time <= window.end_time and window.start_time <= t < window.end_time) or (window.start_time > window.end_time and (t >= window.start_time or t < window.end_time)):
-                return index
+                return window.slot
         return 0
 
     def settlement_price(self, at=None, gender=None):
         gender = gender or ("female" if self.gender == "women" else "male")
         ordinary = self.women_visit_price if gender == "female" else self.men_visit_price
         ordinary = self.agreed_visit_price if ordinary is None else ordinary
-        category = self.settlement_category(at)
+        category = self.settlement_category(at, gender)
         if category:
             first = self.women_off_peak_price if gender == "female" else self.men_off_peak_price
             second = self.women_off_peak_price_2 if gender == "female" else self.men_off_peak_price_2
@@ -291,6 +293,8 @@ class GymPeakWindow(models.Model):
     gym = models.ForeignKey(
         Gym, on_delete=models.CASCADE, related_name="peak_windows", verbose_name="باشگاه"
     )
+    gender = models.CharField(max_length=6, choices=[("male", "آقایان"), ("female", "بانوان")], default="male")
+    slot = models.PositiveSmallIntegerField(default=1, choices=[(1, "کم‌تردد ۱"), (2, "کم‌تردد ۲")])
     weekday = models.PositiveSmallIntegerField(
         choices=WEEKDAY_CHOICES,
         null=True,

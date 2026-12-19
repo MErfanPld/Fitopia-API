@@ -23,7 +23,7 @@ class GymFacilitySerializer(serializers.ModelSerializer):
 class GymPeakWindowSerializer(serializers.ModelSerializer):
     class Meta:
         model = GymPeakWindow
-        fields = ("id", "weekday", "start_time", "end_time", "label")
+        fields = ("id", "weekday", "gender", "slot", "start_time", "end_time", "label")
 
 
 class GymPriceSerializer(serializers.ModelSerializer):

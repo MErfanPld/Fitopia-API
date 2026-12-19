@@ -17,7 +17,7 @@ class GymCreateRegressionTests(TestCase):
         buf = io.BytesIO(); Image.new("RGB", (800, 600), "red").save(buf, "PNG")
         data = {
             "name": "باشگاه تست", "address": "تهران", "phone": "02100000000", "primary_contact": "phone",
-            "gender": "both", "agreed_visit_price": "100000", "men_visit_price": "100000", "women_visit_price": "100000", "men_off_peak_price": "70000", "women_off_peak_price": "70000", "men_off_peak_price_2": "60000", "women_off_peak_price_2": "60000", "men_open_time": "08:00", "men_close_time": "12:00", "women_open_time": "13:00", "women_close_time": "22:00", "off_peak_start_1": "09:00", "off_peak_end_1": "10:00",
+            "gender": "both", "agreed_visit_price": "100000", "men_visit_price": "100000", "women_visit_price": "100000", "men_off_peak_price": "70000", "women_off_peak_price": "70000", "men_off_peak_price_2": "60000", "women_off_peak_price_2": "60000", "men_open_time": "08:00", "men_close_time": "12:00", "women_open_time": "13:00", "women_close_time": "22:00", "men_off_peak_start_1": "09:00", "men_off_peak_end_1": "10:00", "women_off_peak_start_1": "14:00", "women_off_peak_end_1": "15:00",
             "location_input": "35.7, 51.4", "latitude": "35.7", "longitude": "51.4",
             "work_days": ["0", "1"], "work_open_time": "08:00", "work_close_time": "22:00",
             "sports": [str(sport.id)], "is_open": "on",
@@ -28,7 +28,7 @@ class GymCreateRegressionTests(TestCase):
             self.fail(f"gym not created: {dict(r.context['form'].errors)}")
         g = Gym.objects.get(name="باشگاه تست")
         self.assertEqual(g.popularity_score, 0)
-        self.assertEqual(g.peak_windows.count(), 1)
+        self.assertEqual(g.peak_windows.count(), 2)
         self.assertEqual(self.client.get(f"/panel/gyms/{g.pk}/").status_code, 200)
         # نامعتبر ⇒ خلاصهٔ خطا با نام فیلد نمایش داده شود
         r = self.client.post("/panel/gyms/new/", {"name": ""})

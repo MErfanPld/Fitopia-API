@@ -150,10 +150,14 @@ class GymForm(forms.ModelForm):
         label="آلبوم تصاویر باشگاه",
         help_text=IMAGE_HELP + " — چند فایل مجاز",
     )
-    off_peak_start_1 = forms.TimeField(required=False, label="شروع کم‌تردد 1", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
-    off_peak_end_1 = forms.TimeField(required=False, label="پایان کم‌تردد 1", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
-    off_peak_start_2 = forms.TimeField(required=False, label="شروع کم‌تردد 2", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
-    off_peak_end_2 = forms.TimeField(required=False, label="پایان کم‌تردد 2", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    men_off_peak_start_1 = forms.TimeField(required=False, label="شروع کم‌تردد 1 آقایان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    men_off_peak_end_1 = forms.TimeField(required=False, label="پایان کم‌تردد 1 آقایان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    men_off_peak_start_2 = forms.TimeField(required=False, label="شروع کم‌تردد 2 آقایان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    men_off_peak_end_2 = forms.TimeField(required=False, label="پایان کم‌تردد 2 آقایان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    women_off_peak_start_1 = forms.TimeField(required=False, label="شروع کم‌تردد 1 بانوان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    women_off_peak_end_1 = forms.TimeField(required=False, label="پایان کم‌تردد 1 بانوان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    women_off_peak_start_2 = forms.TimeField(required=False, label="شروع کم‌تردد 2 بانوان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
+    women_off_peak_end_2 = forms.TimeField(required=False, label="پایان کم‌تردد 2 بانوان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
     men_open_time = forms.TimeField(required=False, label="شروع آقایان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
     men_close_time = forms.TimeField(required=False, label="پایان آقایان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
     women_open_time = forms.TimeField(required=False, label="شروع بانوان", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
@@ -310,9 +314,11 @@ class GymForm(forms.ModelForm):
 
         # پیش‌فرض روزهای کاری: شنبه تا پنجشنبه؛ در ویرایش از مقادیر ذخیره‌شده (یا متن قدیمی) پر می‌شود
         if not self.is_bound and self.instance.pk:
-            for i, win in enumerate(self.instance.peak_windows.order_by("pk")[:2], 1):
-                self.fields[f"off_peak_start_{i}"].initial = win.start_time
-                self.fields[f"off_peak_end_{i}"].initial = win.end_time
+            for win in self.instance.peak_windows.all():
+                gender = "women" if win.gender == "female" else "men"
+                if win.slot in (1, 2):
+                    self.fields[f"{gender}_off_peak_start_{win.slot}"].initial = win.start_time
+                    self.fields[f"{gender}_off_peak_end_{win.slot}"].initial = win.end_time
         if not self.is_bound:
             sched = self.instance.working_schedule() if self.instance.pk else None
             if sched:
@@ -406,10 +412,12 @@ class GymForm(forms.ModelForm):
                 "حداقل یک رشته از لیست انتخاب کنید یا در فیلد «رشته‌های جدید» بنویسید.",
             )
 
-        for i in (1, 2):
-            start, end = cleaned.get(f"off_peak_start_{i}"), cleaned.get(f"off_peak_end_{i}")
-            if bool(start) != bool(end):
-                self.add_error(f"off_peak_end_{i}", "شروع و پایان بازه هر دو لازم‌اند.")
+        active_genders = ("men", "women") if cleaned.get("gender") == "both" else (("women",) if cleaned.get("gender") == "women" else ("men",))
+        for gender in active_genders:
+            for slot in (1, 2):
+                start, end = cleaned.get(f"{gender}_off_peak_start_{slot}"), cleaned.get(f"{gender}_off_peak_end_{slot}")
+                if bool(start) != bool(end):
+                    self.add_error(f"{gender}_off_peak_end_{slot}", "شروع و پایان این بازه هر دو لازم‌اند.")
         if cleaned.get("gender") == "both":
             for key in ("men_open_time", "men_close_time", "women_open_time", "women_close_time", "men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price", "men_off_peak_price_2", "women_off_peak_price_2"):
                 if cleaned.get(key) is None:
@@ -548,11 +556,13 @@ class GymForm(forms.ModelForm):
                 gym.facilities.set(facilities)
 
             gym.peak_windows.all().delete()
-            for i in (1, 2):
-                start = self.cleaned_data.get(f"off_peak_start_{i}")
-                end = self.cleaned_data.get(f"off_peak_end_{i}")
-                if start and end:
-                    GymPeakWindow.objects.create(gym=gym, start_time=start, end_time=end, label=f"کم‌تردد {i}")
+            active_genders = ("men", "women") if gym.gender == "both" else (("women",) if gym.gender == "women" else ("men",))
+            for gender in active_genders:
+                for slot in (1, 2):
+                    start = self.cleaned_data.get(f"{gender}_off_peak_start_{slot}")
+                    end = self.cleaned_data.get(f"{gender}_off_peak_end_{slot}")
+                    if start and end:
+                        GymPeakWindow.objects.create(gym=gym, gender="female" if gender == "women" else "male", slot=slot, start_time=start, end_time=end, label=f"کم‌تردد {slot} {gender}")
 
             self._create_staff(gym)
         return gym

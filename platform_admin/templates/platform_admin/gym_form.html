@@ -149,9 +149,13 @@
   <div class="fp-section">
     <div class="fp-section-title"><i class="bi bi-cash-coin"></i> قیمت توافقی</div>
     <div class="row g-3">
-      {% for field in form %}{% if field.name == 'off_peak_price' or field.name == 'men_visit_price' or field.name == 'women_visit_price' or field.name == 'men_off_peak_price' or field.name == 'women_off_peak_price' or field.name == 'men_off_peak_price_2' or field.name == 'women_off_peak_price_2' or field.name == 'off_peak_start_1' or field.name == 'off_peak_end_1' or field.name == 'off_peak_start_2' or field.name == 'off_peak_end_2' %}
+      {% for field in form %}{% if field.name == 'off_peak_price' or field.name == 'men_visit_price' or field.name == 'women_visit_price' or field.name == 'men_off_peak_price' or field.name == 'women_off_peak_price' or field.name == 'men_off_peak_price_2' or field.name == 'women_off_peak_price_2'  %}
       <div class="col-md-4" data-gender-price="{{ field.name }}">{% include "platform_admin/_field.html" with field=field %}</div>
       {% endif %}{% endfor %}
+      <div class="col-12"><h3 class="h6">ساعت‌های کم‌تردد آقایان</h3></div>
+      {% for field in form %}{% if field.name == 'men_off_peak_start_1' or field.name == 'men_off_peak_end_1' or field.name == 'men_off_peak_start_2' or field.name == 'men_off_peak_end_2' %}<div class="col-md-3">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}{% endfor %}
+      <div class="col-12"><h3 class="h6">ساعت‌های کم‌تردد بانوان</h3></div>
+      {% for field in form %}{% if field.name == 'women_off_peak_start_1' or field.name == 'women_off_peak_end_1' or field.name == 'women_off_peak_start_2' or field.name == 'women_off_peak_end_2' %}<div class="col-md-3">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}{% endfor %}
     </div>
   </div>
 
@@ -288,7 +292,7 @@
       <div class="fp-section-title"><i class="bi bi-clock-history"></i> بازه‌های کم‌تردد ثبت‌شده</div>
       {% for p in peaks %}
       <div class="fp-list-item">
-        <span>{% if p.weekday is not None %}{{ p.get_weekday_display }}{% else %}همه روزها{% endif %} · {{ p.start_time }}–{{ p.end_time }}</span>
+        <span>{% if p.weekday is not None %}{{ p.get_weekday_display }}{% else %}همه روزها{% endif %} · {{ p.get_gender_display }} · {{ p.get_slot_display }} · {{ p.start_time }}–{{ p.end_time }}</span>
         <form method="post" action="{% url 'platform_admin:gym_peak_delete' p.pk %}" data-confirm="حذف؟">
           {% csrf_token %}
           <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>

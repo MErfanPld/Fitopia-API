@@ -68,11 +68,13 @@ class AccountTests(TestCase):
         self.gym.women_off_peak_price = 80000
         self.gym.women_off_peak_price_2 = 65000
         self.gym.save()
-        GymPeakWindow.objects.create(gym=self.gym, start_time="08:00", end_time="10:00")
-        GymPeakWindow.objects.create(gym=self.gym, start_time="16:00", end_time="18:00")
+        GymPeakWindow.objects.create(gym=self.gym, gender="male", slot=1, start_time="08:00", end_time="10:00")
+        GymPeakWindow.objects.create(gym=self.gym, gender="female", slot=2, start_time="16:00", end_time="18:00")
         when = lambda hour: timezone.make_aware(datetime(2025, 2, 5, hour), timezone.get_current_timezone())
         self.assertEqual(self.gym.settlement_price(when(9), "male"), 70000)
         self.assertEqual(self.gym.settlement_price(when(17), "female"), 65000)
+        self.assertEqual(self.gym.settlement_price(when(17), "male"), 100000)
+        self.assertEqual(self.gym.settlement_price(when(9), "female"), 110000)
         self.assertEqual(self.gym.settlement_price(when(12), "female"), 110000)
         for hour, price, category in ((9, 70000, 1), (12, 110000, 0), (17, 65000, 2)):
             visit = GymVisit.objects.create(gym=self.gym, price=price, pricing_window=category, source="token")
