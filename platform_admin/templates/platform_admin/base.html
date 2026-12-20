@@ -425,8 +425,11 @@
     </a>
 
     <div class="nav-section">فروش و توکن</div>
-    <a href="{% url 'platform_admin:plans_list' %}" class="nav-link-fp {% if 'plan' in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:plans_list' %}" class="nav-link-fp {% if 'plan' in request.resolver_match.url_name and 'coach_plan' not in request.resolver_match.url_name %}active{% endif %}">
       <i class="bi bi-box-seam"></i> پلن‌ها
+    </a>
+    <a href="{% url 'platform_admin:coach_plans_list' %}" class="nav-link-fp {% if 'coach_plan' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-person-workspace"></i> پلن‌های مربی
     </a>
     <a href="{% url 'platform_admin:subscriptions_list' %}" class="nav-link-fp {% if 'subscription' in request.resolver_match.url_name %}active{% endif %}">
       <i class="bi bi-credit-card"></i> اشتراک‌ها

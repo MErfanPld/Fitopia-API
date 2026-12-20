@@ -6,6 +6,7 @@ from . import views
 from . import crud_views
 from . import owner_views
 from . import landing_views as lv
+from . import coach_plans
 
 app_name = "platform_admin"
 
@@ -58,6 +59,9 @@ urlpatterns = [
     path("plans/new/", views.plan_create, name="plan_create"),
     path("plans/<int:pk>/", views.plan_edit, name="plan_edit"),
     path("plans/<int:pk>/delete/", views.plan_delete, name="plan_delete"),
+    path("coach-plans/", coach_plans.coach_plans_list, name="coach_plans_list"),
+    path("coach-plans/new/", coach_plans.coach_plan_edit, name="coach_plan_create"),
+    path("coach-plans/<int:pk>/", coach_plans.coach_plan_edit, name="coach_plan_edit"),
     path("subscriptions/", views.subscriptions_list, name="subscriptions_list"),
     path("subscriptions/<int:pk>/cancel/", views.subscription_cancel, name="subscription_cancel"),
     path("subscriptions/grant/", owner_views.subscription_grant, name="subscription_grant"),

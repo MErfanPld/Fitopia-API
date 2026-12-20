@@ -130,8 +130,8 @@ class BillingView(views.APIView):
         return Response({
             "plan": CoachPlanSerializer(plan).data if plan else None,
             "ends_at": sub.ends_at if sub else None,
-            "students_used": used, "student_limit": plan.student_limit if plan else 5,
-            "plans": CoachPlanSerializer(CoachPlan.objects.filter(is_active=True), many=True).data,
+            "students_used": used, "student_limit": plan.student_limit if plan else 2,
+            "plans": CoachPlanSerializer(CoachPlan.objects.filter(is_active=True).filter(Q(is_free=True) | Q(price__gt=0)), many=True).data,
             "payments": PlanPaymentSerializer(CoachPlanPayment.objects.filter(user=request.user).select_related("plan")[:20], many=True).data,
         })
 

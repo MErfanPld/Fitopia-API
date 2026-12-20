@@ -5,6 +5,7 @@ member: find coach → request a programme → coach accepts with a price (creat
 → member sees programmes, exercise details, fees/payments history and chats with the coach.
 """
 from django.db import transaction
+from django.contrib.auth import get_user_model
 from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -160,6 +161,7 @@ class CoachRequestAcceptView(views.APIView):
     @transaction.atomic
     def post(self, request, gym_id, pk):
         coach = ensure_coach(request.user, gym_id)
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
         req = get_object_or_404(CoachingRequest.objects.select_for_update().select_related("user"), pk=pk, coach_user=request.user)
         if req.status != "pending":
             raise ValidationError({"detail": "این درخواست قبلاً بررسی شده است."})

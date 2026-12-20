@@ -340,7 +340,7 @@ class CoachPlan(models.Model):
     description = models.CharField("توضیح", max_length=255, blank=True)
     price = models.PositiveIntegerField("قیمت (تومان)", default=0)
     duration_days = models.PositiveIntegerField("مدت (روز)", default=30)
-    student_limit = models.PositiveIntegerField("سقف شاگرد فعال", default=5, help_text="۰ یعنی نامحدود")
+    student_limit = models.PositiveIntegerField("سقف شاگرد فعال", default=2, help_text="۰ یعنی نامحدود")
     features = models.JSONField("ویژگی‌ها", default=list, blank=True)
     is_free = models.BooleanField("پلن رایگان پیش‌فرض", default=False)
     is_active = models.BooleanField("قابل خرید", default=True)

@@ -1,4 +1,6 @@
 from django.db.models import Avg
+from django.db import transaction
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from rest_framework import generics, status, views
@@ -85,10 +87,12 @@ class CoachStudentListCreateView(generics.ListCreateAPIView):
             return CoachStudentCreateSerializer
         return CoachStudentSerializer
 
+    @transaction.atomic
     def perform_create(self, serializer):
         from coach_panel.business import check_student_limit
         coach = self.get_coach()
         if serializer.validated_data.get("is_active", True) and coach.user_id:
+            get_user_model().objects.select_for_update().get(pk=coach.user_id)
             check_student_limit(coach.user)
         serializer.save(coach=coach, gym=coach.gym)
 
@@ -102,10 +106,12 @@ class CoachStudentDetailView(generics.RetrieveUpdateDestroyAPIView):
         coach = ensure_coach(self.request.user, self.kwargs.get("gym_id"))
         return CoachStudent.objects.filter(coach=coach)
 
+    @transaction.atomic
     def perform_update(self, serializer):
         from coach_panel.business import check_student_limit
         inst = serializer.instance
         if serializer.validated_data.get("is_active") and not inst.is_active and inst.coach.user_id:
+            get_user_model().objects.select_for_update().get(pk=inst.coach.user_id)
             check_student_limit(inst.coach.user, exclude_pk=inst.pk)
         serializer.save()
 

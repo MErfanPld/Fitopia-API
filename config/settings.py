@@ -314,7 +314,7 @@ PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "").strip()
 # PAYMENT_MODE: "test" = پرداخت آزمایشی کنترل‌شده توسط بک‌اند (بدون کسر وجه واقعی، تراکنش‌ها is_test=True)؛
 # "production" = فقط درگاه واقعی (PAYMENT_PROVIDER)، هرگز به test برنمی‌گردد؛ خالی = رفتار قدیمی (فقط PAYMENT_PROVIDER).
 # بازگشت از درگاه برای خرید پلن پنل مربی، مثلاً https://coach.fitopia-app.com/app/billing
-COACH_PAYMENT_RESULT_URL = os.environ.get("COACH_PAYMENT_RESULT_URL", "").strip()
+COACH_PAYMENT_RESULT_URL = os.environ.get("COACH_PAYMENT_RESULT_URL", "https://coach.fitopia-app.com/app/billing").strip()
 PAYMENT_MODE = os.environ.get("PAYMENT_MODE", "").strip().lower()
 if PAYMENT_MODE not in ("", "test", "production"):
     raise RuntimeError("PAYMENT_MODE must be '', 'test' or 'production'")

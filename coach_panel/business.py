@@ -43,7 +43,7 @@ def active_student_count(user, exclude_pk=None):
 def check_student_limit(user, exclude_pk=None):
     """Raise a Persian validation error when adding/activating one more student would exceed the plan."""
     plan, _ = current_plan(user)
-    limit = plan.student_limit if plan else 5
+    limit = plan.student_limit if plan else 2
     if limit and active_student_count(user, exclude_pk) >= limit:
         raise ValidationError({"detail": f"سقف پلن «{plan.name if plan else 'رایگان'}» {limit} شاگرد فعال است. "
                                          "برای ثبت شاگرد بیشتر، پلن خود را ارتقا دهید یا شاگردان قدیمی را غیرفعال کنید.",

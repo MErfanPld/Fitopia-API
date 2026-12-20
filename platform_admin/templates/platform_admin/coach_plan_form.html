@@ -1,0 +1,16 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}پلن مربی{% endblock %}
+{% block header_title %}پلن مربی{% endblock %}
+{% block content %}
+<div class="page-head"><div><h2>{% if plan %}ویرایش {{ plan.name }}{% else %}پلن جدید مربی{% endif %}</h2><div class="sub">قیمت به تومان است. مدت را به روز و سقف شاگرد فعال را وارد کنید؛ صفر یعنی نامحدود.</div></div><div class="page-actions"><a href="{% url 'platform_admin:coach_plans_list' %}" class="btn btn-soft">بازگشت</a></div></div>
+<div class="form-card"><form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  {% if plan.is_free %}<div class="alert alert-info">پلن رایگان همیشه فعال، بدون هزینه و با سقف ۲ شاگرد است.</div>{% endif %}
+  <div class="row">{% for field in form %}
+    {% if field.name == 'features' %}
+      <fieldset class="col-12 mb-3"><legend class="form-label fw-semibold">{{ field.label }}</legend>{{ field.errors }}<div class="row g-2">{% for choice in field %}<div class="col-12 col-md-6">{{ choice }}</div>{% endfor %}</div></fieldset>
+    {% else %}<div class="col-12 col-md-6">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}
+  {% endfor %}</div>
+  <div class="form-actions"><button class="btn btn-fp px-4" type="submit">ذخیره پلن</button><a href="{% url 'platform_admin:coach_plans_list' %}" class="btn btn-soft">انصراف</a></div>
+</form></div>
+{% endblock %}

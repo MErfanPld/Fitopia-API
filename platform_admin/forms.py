@@ -5,6 +5,7 @@ from django.utils.text import slugify
 from gym.models import Gym, GymCoach, GymFacility, GymPeakWindow, GymDayHours, Sport, SportCategory
 from gym_panel.models import GymStaffAccess
 from subscriptions.models import Plan
+from coach_panel.models import CoachPlan
 from subscriptions.plan_forms import PlanAccessForm
 
 from .geo_utils import parse_lat_lng
@@ -15,6 +16,53 @@ User = get_user_model()
 _CTRL = {"class": "form-control"}
 _SEL = {"class": "form-select"}
 _CHK = {"class": "form-check-input"}
+
+COACH_FEATURE_CHOICES = [
+    ("برنامهٔ تمرینی", "برنامهٔ تمرینی"),
+    ("برنامهٔ غذایی و مکمل", "برنامهٔ غذایی و مکمل"),
+    ("کتابخانهٔ حرکات", "کتابخانهٔ حرکات"),
+    ("مدیریت مالی", "مدیریت مالی"),
+    ("گفتگو با شاگردان", "گفتگو با شاگردان"),
+    ("پروفایل عمومی مربی", "پروفایل عمومی مربی"),
+    ("گزارش عملکرد شاگرد", "گزارش عملکرد شاگرد"),
+    ("جلسات و برنامه زمانی", "جلسات و برنامه زمانی"),
+    ("عکس پیشرفت و رکوردها", "عکس پیشرفت و رکوردها"),
+]
+
+
+class CoachPlanForm(forms.ModelForm):
+    features = forms.MultipleChoiceField(
+        label="ویژگی‌های پلن", choices=COACH_FEATURE_CHOICES,
+        widget=forms.CheckboxSelectMultiple, required=False,
+    )
+
+    class Meta:
+        model = CoachPlan
+        fields = ("name", "code", "description", "price", "duration_days", "student_limit", "features", "is_active", "sort_order")
+        widgets = {
+            "name": forms.TextInput(attrs=_CTRL),
+            "code": forms.TextInput(attrs=_CTRL),
+            "description": forms.TextInput(attrs=_CTRL),
+            "price": forms.NumberInput(attrs=_CTRL),
+            "duration_days": forms.NumberInput(attrs=_CTRL),
+            "student_limit": forms.NumberInput(attrs=_CTRL),
+            "sort_order": forms.NumberInput(attrs=_CTRL),
+            "is_active": forms.CheckboxInput(attrs=_CHK),
+        }
+
+    def clean(self):
+        data = super().clean()
+        if self.instance.is_free:
+            data.update(price=0, student_limit=2, is_active=True)
+            data["features"] = [label for label, _ in COACH_FEATURE_CHOICES]
+        else:
+            if data.get("is_active") and not data.get("price"):
+                self.add_error("price", "برای فعال‌کردن پلن پولی، قیمت را وارد کنید.")
+            if data.get("student_limit") is not None and 0 < data["student_limit"] <= 2:
+                self.add_error("student_limit", "سقف پلن پولی باید بیش از ۲ شاگرد یا نامحدود باشد.")
+            if data.get("is_active") and not data.get("features"):
+                self.add_error("features", "حداقل یک ویژگی انتخاب کنید.")
+        return data
 
 # ترتیب نمایش رایج ایران: شنبه تا جمعه
 WEEKDAY_FA = [

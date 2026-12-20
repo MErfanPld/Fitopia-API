@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.db.models import Q
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -36,6 +37,7 @@ class LandingContentView(APIView):
     def get(self, request):
         from gym.models import Gym
         from subscriptions.models import Plan
+        from coach_panel.models import CoachPlan
 
         s = LandingSettings.load()
         partners = list(Partner.objects.filter(is_active=True).values_list("name", flat=True))
@@ -46,6 +48,9 @@ class LandingContentView(APIView):
              "token_count": p.token_count, "duration_days": p.duration_days, "gyms_count": p.gyms.count()}
             for p in Plan.objects.filter(is_active=True).prefetch_related("gyms").order_by("order", "price")
         ]
+        coach_plans = list(CoachPlan.objects.filter(is_active=True).filter(Q(is_free=True) | Q(price__gt=0)).order_by("sort_order", "price").values(
+            "id", "name", "description", "price", "duration_days", "student_limit", "features", "is_free"
+        ))
         tutorial = None
         if s.tutorial_video:
             tutorial = {"kind": "video", "url": request.build_absolute_uri(s.tutorial_video.url)}
@@ -61,6 +66,7 @@ class LandingContentView(APIView):
             "testimonials": list(Testimonial.objects.filter(is_active=True).values("id", "name", "role", "text")),
             "partners": partners,
             "plans": plans,
+            "coach_plans": coach_plans,
         })
 
 

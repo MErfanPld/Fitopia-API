@@ -30,19 +30,19 @@ class OnboardingAndLimitTests(TestCase):
         self.assertEqual([g["id"] for g in self.c.get("/api/coach-panel/my-gyms/").data], [gym_id])
         # second call is idempotent
         self.assertEqual(self.c.post("/api/coach-panel/onboard/", {"full_name": "رضا مربی"}, format="json").status_code, 200)
-        # free plan: 5 active students
+        # free plan: 2 active students
         url = f"/api/coach-panel/gyms/{gym_id}/students/"
-        for i in range(5):
+        for i in range(2):
             self.assertEqual(self.c.post(url, {"full_name": f"شاگرد {i}"}, format="json").status_code, 201)
-        r = self.c.post(url, {"full_name": "ششم"}, format="json")
+        r = self.c.post(url, {"full_name": "سوم"}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.data["code"], "student_limit")
         b = self.c.get("/api/coach-panel/billing/").data
-        self.assertEqual((b["students_used"], b["student_limit"], b["plan"]["code"]), (5, 5, "free"))
+        self.assertEqual((b["students_used"], b["student_limit"], b["plan"]["code"]), (2, 2, "free"))
         # deactivating frees a seat; reactivating over the limit is blocked
         first = CoachStudent.objects.filter(coach__user=self.u).first()
         self.c.patch(f"{url}{first.id}/", {"is_active": False}, format="json")
-        self.assertEqual(self.c.post(url, {"full_name": "ششم"}, format="json").status_code, 201)
+        self.assertEqual(self.c.post(url, {"full_name": "سوم"}, format="json").status_code, 201)
         self.assertEqual(self.c.patch(f"{url}{first.id}/", {"is_active": True}, format="json").status_code, 400)
 
     def test_handle_validation(self):
