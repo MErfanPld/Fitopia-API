@@ -37,6 +37,8 @@ class CoachPlanManagementTests(TestCase):
         self.assertEqual(response.status_code, 302)
         plan.refresh_from_db()
         self.assertEqual((plan.price, plan.student_limit, plan.is_active), (0, 2, True))
+        self.assertIn("گفتگو با شاگردان", plan.features)
+        self.assertIn("عکس پیشرفت و رکوردها", plan.features)
 
     def test_coach_cannot_open_platform_plan_management(self):
         coach = User.objects.create_user(phone_number="09330000993", password="TestStrong123", username="not_admin_coach", gender="male")

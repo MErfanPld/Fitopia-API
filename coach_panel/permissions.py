@@ -52,23 +52,27 @@ class IsCoachOnly(BasePermission):
     message = "دسترسی پنل مربی فقط برای مربی است."
 
     def has_permission(self, request, view):
+        from .business import has_feature, required_feature
         if not (request.user and request.user.is_authenticated):
             return False
         if not getattr(request.user, "is_staff_user", False):
             return False
         gym_id = view.kwargs.get("gym_id")
         if GymCoach.objects.filter(user=request.user, is_active=True).exists():
-            if gym_id is None:
-                return True
-            return (
+            allowed = gym_id is None or (
                 GymCoach.objects.filter(
                     user=request.user, gym_id=gym_id, is_active=True
                 ).exists()
                 or has_gym_access(request.user, gym_id)
             )
-        qs = GymStaffAccess.objects.filter(
-            user=request.user, is_active=True, role="coach"
-        )
-        if gym_id is not None:
-            qs = qs.filter(gym_id=gym_id)
-        return qs.exists()
+        else:
+            qs = GymStaffAccess.objects.filter(user=request.user, is_active=True, role="coach")
+            if gym_id is not None:
+                qs = qs.filter(gym_id=gym_id)
+            allowed = qs.exists()
+        if not allowed:
+            return False
+        route = request.resolver_match.url_name if request.resolver_match else ""
+        if not has_feature(request.user, route):
+            raise PermissionDenied({"detail": f"این قابلیت در پلن فعلی شما فعال نیست: {required_feature(route)}", "code": "feature_unavailable"})
+        return True

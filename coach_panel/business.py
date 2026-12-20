@@ -12,6 +12,39 @@ from .models import CoachPlan, CoachPlanPayment, CoachPlanSubscription, CoachPro
 HANDLE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{2,39}$")
 RESERVED_HANDLES = {"admin", "api", "fitopia", "support", "coach", "coaches", "app", "panel", "help", "about"}
 
+# URL names are used at the API boundary, so direct calls cannot bypass plan features.
+# Student CRUD and billing are always available; the student count is enforced separately.
+FEATURE_ROUTES = {
+    "پروفایل عمومی مربی": ("cp-public-profile", "cp-feed", "coach-post"),
+    "مدیریت مالی": ("cp-bank-card", "cp-receipt", "cp-finance"),
+    "درخواست‌های مربیگری": ("cp-request",),
+    "گفتگو با شاگردان": ("cp-chat",),
+    "کتابخانهٔ حرکات": ("cp-exercise",),
+    "برنامهٔ تمرینی": ("cp-template", "cp-training", "cp-workout", "coach-training"),
+    "برنامهٔ غذایی و مکمل": ("coach-diet", "coach-supplement"),
+    "جلسات و برنامه زمانی": ("cp-appointment",),
+    "عکس پیشرفت و رکوردها": ("cp-measurement", "cp-prs", "cp-pr-detail", "cp-progress-photo"),
+    "گزارش عملکرد شاگرد": ("cp-student-report", "cp-progress", "cp-leaderboard", "cp-analytics", "coach-stat", "coach-analytics"),
+}
+
+
+def required_feature(route_name):
+    for label, prefixes in FEATURE_ROUTES.items():
+        if any(route_name.startswith(prefix) for prefix in prefixes):
+            return label
+    return None
+
+
+def has_feature(user, route_name):
+    needed = required_feature(route_name or "")
+    if not needed:
+        return True
+    plan, _ = current_plan(user)
+    if not plan or plan.is_free:
+        return True
+    labels = plan.features or []
+    return needed in labels or any("همهٔ امکانات" in label for label in labels if isinstance(label, str))
+
 
 # ── plans & limits ──────────────────────────────────────────────
 def free_plan():

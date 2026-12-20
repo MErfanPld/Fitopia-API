@@ -74,6 +74,18 @@ class PlanPurchaseTests(TestCase):
         o = APIClient(); o.force_authenticate(mkuser("09330000003"))
         self.assertEqual(o.get(f"/api/coach-panel/billing/payments/{pid}/").status_code, 404)
 
+    def test_paid_plan_only_allows_selected_features(self):
+        self.pro.features = ["برنامهٔ تمرینی"]
+        self.pro.save(update_fields=["features"])
+        payment = self.c.post("/api/coach-panel/billing/purchase/", {"plan_id": self.pro.id}, format="json")
+        self.c.post(f"/api/coach-panel/billing/payments/{payment.data['payment_id']}/test-complete/", {"action": "approve"}, format="json")
+        gym_id = self.c.get("/api/coach-panel/my-gyms/").data[0]["id"]
+        denied = self.c.get(f"/api/coach-panel/gyms/{gym_id}/finance/summary/")
+        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(denied.data["code"], "feature_unavailable")
+        self.assertEqual(self.c.get(f"/api/gym-panel/coach/gyms/{gym_id}/training/").status_code, 200)
+        self.assertEqual(self.c.get("/api/coach-panel/billing/").status_code, 200)
+
     def test_failed_and_free_purchases(self):
         pid = self.c.post("/api/coach-panel/billing/purchase/", {"plan_id": self.pro.id}, format="json").data["payment_id"]
         self.assertEqual(self.c.post(f"/api/coach-panel/billing/payments/{pid}/test-complete/", {"action": "fail"}, format="json").data["status"], "failed")
