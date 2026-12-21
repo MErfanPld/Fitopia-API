@@ -1,4 +1,5 @@
 from django.urls import path, include
+from .onboarding import OwnerOnboardingView
 from .views import (
     GymCoachListCreateView,
     GymCoachUpdateDeleteView,
@@ -17,6 +18,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("gyms/<int:gym_id>/onboarding/", OwnerOnboardingView.as_view(), name="gym-owner-onboarding"),
     path("auth/login/", GymPanelLoginView.as_view(), name="gym-panel-login"),
     path("gyms/", MyGymsView.as_view(), name="gym-panel-my-gyms"),
 

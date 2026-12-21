@@ -1,0 +1,11 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}قوانین باشگاه‌داران{% endblock %}
+{% block header_title %}قوانین باشگاه‌داران{% endblock %}
+{% block content %}
+<div class="page-head"><div><h2>قوانین و مقررات باشگاه‌داران</h2><div class="sub">این متن در اولین ورود مالک باشگاه نمایش داده می‌شود. با تغییر متن، نسخه جدید برای پذیرش دوباره ارائه می‌شود.</div></div></div>
+<div class="form-card"><form method="post">{% csrf_token %}
+  {% if terms %}<p class="text-muted">نسخه جاری: {{ terms.version }}</p>{% endif %}
+  {% for field in form %}<div class="mb-3">{% include "platform_admin/_field.html" with field=field %}</div>{% endfor %}
+  <div class="form-actions"><button class="btn btn-fp px-4" type="submit">ذخیره قوانین</button></div>
+</form></div>
+{% endblock %}

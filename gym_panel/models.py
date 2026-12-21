@@ -3,6 +3,16 @@ from django.conf import settings
 
 
 
+class GymOwnerTerms(models.Model):
+    body = models.TextField(verbose_name="قوانین و مقررات باشگاه‌داران")
+    version = models.PositiveIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "قوانین باشگاه‌داران"
+        verbose_name_plural = "قوانین باشگاه‌داران"
+
+
 class GymStaffAccess(models.Model):
     ROLE_CHOICES = [
         ("owner", "مالک"),
@@ -36,6 +46,10 @@ class GymStaffAccess(models.Model):
     end_date = models.DateField(null=True, blank=True, verbose_name="تاریخ پایان")
     employee_number = models.CharField(max_length=50, blank=True, verbose_name="کد پرسنلی")
 
+    accepted_terms_version = models.PositiveIntegerField(default=0)
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    onboarding_password_set_at = models.DateTimeField(null=True, blank=True)
+    profile_completed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
 
     class Meta:

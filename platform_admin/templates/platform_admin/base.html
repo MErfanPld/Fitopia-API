@@ -449,6 +449,10 @@
       <i class="bi bi-chat-square-text"></i> نظرات کاربران
     </a>
 
+    <a href="{% url 'platform_admin:gym_owner_terms' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'gym_owner_terms' %}active{% endif %}">
+      <i class="bi bi-file-earmark-text"></i> قوانین باشگاه‌داران
+    </a>
+
     <div class="nav-section">سایت لندینگ</div>
     <a href="{% url 'platform_admin:article_list' %}" class="nav-link-fp {% if 'article_' in request.resolver_match.url_name %}active{% endif %}"><i class="bi bi-journal-text"></i> مقالات وبلاگ</a>
     <a href="{% url 'platform_admin:landing_settings' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'landing_settings' %}active{% endif %}">

@@ -7,10 +7,12 @@ from . import crud_views
 from . import owner_views
 from . import landing_views as lv
 from . import coach_plans
+from . import gym_owner_terms
 
 app_name = "platform_admin"
 
 urlpatterns = [
+    path("gym-owner-terms/", gym_owner_terms.gym_owner_terms, name="gym_owner_terms"),
     path("login/", views.login_view, name="login"),
     path("logout/", views.logout_view, name="logout"),
     path("", views.dashboard, name="dashboard"),
