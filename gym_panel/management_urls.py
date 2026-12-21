@@ -1,8 +1,10 @@
 from django.urls import path
 from . import management_views as v
 from tokens import staff_views as token_staff
+from .fitopia_views import FitopiaVisitsView
 
 urlpatterns = [
+    path("gyms/<int:gym_id>/fitopia/visits/", FitopiaVisitsView.as_view(), name="gym-fitopia-visits"),
     path("gyms/<int:gym_id>/offerings/", v.OfferingListCreateView.as_view()),
     path("gyms/<int:gym_id>/offerings/<int:pk>/", v.OfferingDetailView.as_view()),
     path("gyms/<int:gym_id>/courses/", v.CourseListCreateView.as_view()),
