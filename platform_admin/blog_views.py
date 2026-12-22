@@ -61,7 +61,10 @@ def article_edit(request, pk=None):
     if not pk:
         article.created_by = request.user
         article.author = (request.user.full_name or "").strip() or "مدیر فیتوپیا"
-    form = ArticleForm(request.POST if request.method == "POST" else None, request.FILES, instance=article)
+    if request.method == "POST":
+        form = ArticleForm(request.POST, request.FILES, instance=article)
+    else:
+        form = ArticleForm(instance=article)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "مقاله منتشر شد." if article.published else "پیش‌نویس ذخیره شد.")
