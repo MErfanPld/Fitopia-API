@@ -15,20 +15,24 @@
   </section>
   <section class="login-side">
     <div class="login-card" style="box-shadow:var(--fp-shadow)">
-      <h2 class="h5 fw-bold mb-1">ورود به حساب</h2>
+      <div class="mobile-brand"><div class="login-logo"><i class="bi bi-activity" aria-hidden="true"></i></div><strong>پنل مدیریت فیتوپیا</strong></div>
+      <h2 class="login-title h5 fw-bold mb-1">ورود به حساب</h2>
       <p class="small mb-4" style="color:var(--fp-muted)">با شماره موبایل یا نام کاربری ادمین وارد شوید</p>
       <form method="post" autocomplete="on">
         {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
         <div class="mb-3">
           <label class="form-label fw-semibold" for="{{ form.username.id_for_label }}"><i class="bi bi-person ms-1"></i> {{ form.username.label }}</label>
           {{ form.username }}
+          {% if form.username.errors %}<div id="{{ form.username.auto_id }}_error" class="field-error" role="alert">{{ form.username.errors }}</div>{% endif %}
         </div>
         <div class="mb-4">
           <label class="form-label fw-semibold" for="{{ form.password.id_for_label }}"><i class="bi bi-lock ms-1"></i> {{ form.password.label }}</label>
           <div class="input-group">
             {{ form.password }}
-            <button class="btn btn-outline-fp" type="button" id="togglePw" aria-label="نمایش رمز"><i class="bi bi-eye"></i></button>
+            <button class="btn btn-outline-fp" type="button" id="togglePw" aria-label="نمایش رمز" aria-pressed="false"><i class="bi bi-eye"></i></button>
           </div>
+          {% if form.password.errors %}<div id="{{ form.password.auto_id }}_error" class="field-error" role="alert">{{ form.password.errors }}</div>{% endif %}
         </div>
         <button type="submit" class="btn btn-fp w-100 py-2"><i class="bi bi-box-arrow-in-left ms-1"></i> ورود به پنل</button>
       </form>
@@ -42,6 +46,9 @@
   if (tp) tp.addEventListener('click', function () {
     var i = document.querySelector('input[type=password], input[name=password]');
     i.type = i.type === 'password' ? 'text' : 'password';
+    const shown = i.type === 'text';
+    tp.setAttribute('aria-pressed', String(shown)); tp.setAttribute('aria-label', shown ? 'پنهان کردن رمز' : 'نمایش رمز');
+    tp.querySelector('i').className = shown ? 'bi bi-eye-slash' : 'bi bi-eye';
   });
 </script>
 {% endblock %}

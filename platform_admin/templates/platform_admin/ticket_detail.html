@@ -22,8 +22,9 @@
     <div class="card-fp">
       <div class="card-title-fp"><i class="bi bi-reply"></i> اقدام</div>
       <form method="post">{% csrf_token %}
-        <div class="mb-2"><label class="form-label fw-semibold">{{ form.admin_note.label }}</label>{{ form.admin_note }}</div>
-        <div class="mb-3"><label class="form-label fw-semibold">{{ form.message.label }}</label>{{ form.message }}</div>
+        {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% include "platform_admin/_field.html" with field=form.admin_note %}
+        {% include "platform_admin/_field.html" with field=form.message %}
         <div class="d-flex gap-2 flex-wrap">
           {% if ticket.status == 'pending' %}
           <button name="action" value="approve" class="btn btn-success"><i class="bi bi-check-lg"></i> تایید</button>

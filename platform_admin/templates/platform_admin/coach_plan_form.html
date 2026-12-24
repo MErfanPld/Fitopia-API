@@ -6,11 +6,23 @@
 <div class="form-card"><form method="post" novalidate>{% csrf_token %}
   {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
   {% if plan.is_free %}<div class="alert alert-info">پلن رایگان همیشه فعال، بدون هزینه و با سقف ۲ شاگرد است.</div>{% endif %}
-  <div class="row">{% for field in form %}
-    {% if field.name == 'features' %}
-      <fieldset class="col-12 mb-3"><legend class="form-label fw-semibold">{{ field.label }}</legend>{{ field.errors }}<div class="row g-2">{% for choice in field %}<div class="col-12 col-md-6">{{ choice }}</div>{% endfor %}</div></fieldset>
-    {% else %}<div class="col-12 col-md-6">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}
-  {% endfor %}</div>
+  <div class="form-section"><div class="form-section-title"><i class="bi bi-card-text"></i> مشخصات پلن</div><div class="form-grid">
+    {% include "platform_admin/_field.html" with field=form.name %}
+    {% include "platform_admin/_field.html" with field=form.code %}
+    {% include "platform_admin/_field.html" with field=form.description %}
+  </div></div>
+  <div class="form-section"><div class="form-section-title"><i class="bi bi-cash-stack"></i> هزینه و محدودیت‌ها</div><div class="form-grid">
+    {% include "platform_admin/_field.html" with field=form.price %}
+    {% include "platform_admin/_field.html" with field=form.duration_days %}
+    {% include "platform_admin/_field.html" with field=form.student_limit %}
+  </div></div>
+  <div class="form-section"><div class="form-section-title"><i class="bi bi-check2-square"></i> امکانات و دسترسی‌ها</div>
+    {% include "platform_admin/_field.html" with field=form.features %}
+  </div>
+  <div class="form-section"><div class="form-section-title"><i class="bi bi-eye"></i> انتشار و ترتیب نمایش</div><div class="form-grid">
+    {% include "platform_admin/_field.html" with field=form.is_active %}
+    {% include "platform_admin/_field.html" with field=form.sort_order %}
+  </div></div>
   <div class="form-actions"><button class="btn btn-fp px-4" type="submit">ذخیره پلن</button><a href="{% url 'platform_admin:coach_plans_list' %}" class="btn btn-soft">انصراف</a></div>
 </form></div>
 {% endblock %}

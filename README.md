@@ -5,6 +5,8 @@
 ریپازیتوری: `https://github.com/MErfanPld/Fitopia-API`  
 شاخه کاری: **`master`**
 
+راهنمای [فرم مدیریت باشگاه و ساعات/تعرفه‌های جنسیتی](docs/platform-admin-gym-editor.md).
+
 ---
 
 ## فهرست

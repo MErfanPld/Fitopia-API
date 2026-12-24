@@ -5,7 +5,7 @@
 {% block content %}
 <div class="page-head">
   <div class="d-flex align-items-center gap-3">
-    <div class="user-avatar" style="width:52px;height:52px;font-size:1.1rem;border-radius:14px">{{ obj.full_name|default:obj|slice:":1" }}</div>
+    <div class="user-avatar" style="width:52px;height:52px;font-size:1.1rem;border-radius:14px">{{ obj.full_name|default:obj.username|default:"؟"|slice:":1" }}</div>
     <div><h2 style="margin:0">{{ obj.full_name|default:"بدون نام" }}</h2>
       <div class="sub" dir="ltr" style="text-align:right">{{ obj.phone_number|default:obj.username }}</div></div>
   </div>
@@ -16,23 +16,22 @@
 </div>
 <div class="row g-3">
   <div class="col-12 col-lg-7">
-    <form method="post" novalidate>{% csrf_token %}
-      <div class="form-section">
-        <div class="form-section-title"><i class="bi bi-person-lines-fill"></i> اطلاعات و دسترسی‌ها</div>
-        <div class="row">
-          {% for field in form %}
-            <div class="{% if field.field.widget.input_type == 'checkbox' %}col-12 col-md-4{% else %}col-12 col-md-6{% endif %}">{% include "platform_admin/_field.html" with field=field %}</div>
-          {% endfor %}
-        </div>
-      </div>
+    <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="form-section"><div class="form-section-title"><i class="bi bi-person-lines-fill"></i> اطلاعات شخصی</div><div class="form-grid">
+        {% for field in form %}{% if field.name != 'is_active' and field.name != 'is_staff' and field.name != 'is_staff_user' %}{% include "platform_admin/_field.html" with field=field %}{% endif %}{% endfor %}
+      </div></div>
+      <div class="form-section"><div class="form-section-title"><i class="bi bi-shield-lock"></i> وضعیت حساب و دسترسی‌ها</div><div class="form-grid">
+        {% for field in form %}{% if field.name == 'is_active' or field.name == 'is_staff' or field.name == 'is_staff_user' %}{% include "platform_admin/_field.html" with field=field %}{% endif %}{% endfor %}
+      </div></div>
       <div class="form-actions"><button class="btn btn-fp px-4"><i class="bi bi-check2"></i> ذخیره تغییرات</button></div>
     </form>
   </div>
   <div class="col-12 col-lg-5">
     <div class="form-section">
       <div class="form-section-title"><i class="bi bi-key"></i> تغییر رمز (پشتیبانی)</div>
-      <form method="post" action="{% url 'platform_admin:user_set_password' obj.pk %}" data-confirm="رمز تغییر کند و همهٔ نشست‌های کاربر بسته شود؟">{% csrf_token %}
-        <input type="password" name="new_password" class="form-control mb-2" placeholder="رمز جدید (حداقل ۸ کاراکتر)" autocomplete="new-password" required minlength="8">
+      <form method="post" action="{% url 'platform_admin:user_set_password' obj.pk %}" data-confirm="رمز تغییر کند و توکن‌های تمدید کاربر لغو شوند؟">{% csrf_token %}
+        <label class="form-label fw-semibold" for="new-password">رمز جدید</label><input id="new-password" type="password" name="new_password" class="form-control mb-2" placeholder="رمز جدید (حداقل ۸ کاراکتر)" autocomplete="new-password" required minlength="8">
         <button class="btn btn-soft w-100"><i class="bi bi-shield-lock"></i> ثبت رمز جدید</button>
       </form>
     </div>

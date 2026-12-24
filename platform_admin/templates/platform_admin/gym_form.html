@@ -1,368 +1,314 @@
 {% extends "platform_admin/base.html" %}
-{% block title %}{{ title }}{% endblock %}
-{% block header_title %}باشگاه{% endblock %}
+{% load static %}
+{% block title %}{{ title }} | مدیریت باشگاه{% endblock %}
+{% block header_title %}مدیریت باشگاه{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'platform_admin/gym-form.css' %}">{% endblock %}
 {% block content %}
-<style>
-  .fp-section{border:1px solid var(--fp-border);border-radius:16px;padding:1.2rem 1.3rem;margin-bottom:1rem;background:var(--fp-surface);box-shadow:var(--fp-shadow)}
-  .fp-section-title{font-weight:700;font-size:.92rem;margin-bottom:1rem;padding-bottom:.7rem;border-bottom:1px solid var(--fp-border);display:flex;align-items:center;gap:.5rem;color:var(--fp-text)}
-  .fp-section-title i{color:var(--fp-primary)}
-  .fp-hint{font-size:.78rem;color:var(--fp-muted);margin-top:.25rem}
-  .gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:.75rem}
-  .gallery-item{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:1;border:1px solid var(--fp-border);background:var(--fp-surface-2)}
-  .gallery-item img{width:100%;height:100%;object-fit:cover}
-  .gallery-item form{position:absolute;top:6px;left:6px}
-  .gallery-item button{border:0;border-radius:8px;background:var(--fp-bad);color:#fff;width:28px;height:28px;font-size:.75rem}
-  .fp-sticky-actions{position:sticky;bottom:0;z-index:5;padding:.8rem 1rem;margin-top:.5rem;background:color-mix(in srgb,var(--fp-surface) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--fp-border);border-radius:14px;display:flex;gap:.5rem;flex-wrap:wrap;box-shadow:0 -6px 24px rgba(0,0,0,.08)}
-  #loc-status{font-size:.8rem;margin-top:.35rem}
-  #loc-status.ok{color:var(--fp-ok)}
-  #loc-status.err{color:var(--fp-bad)}
-  .day-checks{display:flex;flex-wrap:wrap;gap:.5rem 1rem}
-  .day-checks label{display:flex;align-items:center;gap:.35rem;font-size:.9rem}
-</style>
+<div class="gym-editor">
+  <div class="page-head gym-page-head">
+    <div>
+      <span class="gym-eyebrow"><i class="bi bi-building" aria-hidden="true"></i> مدیریت باشگاه‌ها</span>
+      <h2>{{ title }}</h2>
+      <div class="sub">مشخصات، ساعات کاری هر گروه، مبلغ تسویه، تعرفه‌های رشته‌ها و رسانه‌ها را در یک فرم مدیریت کنید.</div>
+    </div>
+    <div class="page-actions">
+      {% if gym %}
+        <a class="btn btn-soft" href="{% url 'platform_admin:gym_account' gym.pk %}"><i class="bi bi-wallet2" aria-hidden="true"></i> حساب مالی و تسویه</a>
+      {% endif %}
+      <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-soft"><i class="bi bi-arrow-right" aria-hidden="true"></i> فهرست باشگاه‌ها</a>
+    </div>
+  </div>
+  {% if form.errors or day_hours.total_error_count or day_rates.total_error_count or sport_prices.total_error_count or videos.total_error_count or banners.total_error_count %}
+  <div class="gym-error-summary" role="alert" tabindex="-1" id="gym-error-summary">
+    <div><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i><strong>باشگاه ذخیره نشد.</strong></div>
+    <p>موارد مشخص‌شده را اصلاح کنید و دوباره ذخیره کنید. مقادیر فرم شما حفظ شده‌اند؛ در صورت انتخاب فایل، ممکن است لازم باشد دوباره آن را انتخاب کنید.</p>
+    {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+    <ul>
+      {% for field in form %}
+        {% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}</a>: {{ error }}</li>{% endfor %}
+      {% endfor %}
+      {% if day_hours.total_error_count %}<li><a href="#day_hours">ساعت متفاوت روزانه</a> — {{ day_hours.total_error_count }} خطا</li>{% endif %}
+      {% if day_rates.total_error_count %}<li><a href="#day_rates">بازه‌های کم‌تردد مخصوص روز</a> — {{ day_rates.total_error_count }} خطا</li>{% endif %}
+      {% if sport_prices.total_error_count %}<li><a href="#sport_prices">تعرفه رشته‌ها</a> — {{ sport_prices.total_error_count }} خطا</li>{% endif %}
+      {% if videos.total_error_count %}<li><a href="#videos">ویدیوها</a> — {{ videos.total_error_count }} خطا</li>{% endif %}
+      {% if banners.total_error_count %}<li><a href="#banners">بنرها</a> — {{ banners.total_error_count }} خطا</li>{% endif %}
+    </ul>
+  </div>
+  {% endif %}
+  <div class="gym-editor-layout">
+    <aside class="gym-editor-nav" aria-label="بخش‌های فرم باشگاه">
+      <div class="gym-nav-top">
+        <strong>مراحل ویرایش</strong>
+        <span data-section-progress aria-live="polite">۱ از ۷</span>
+      </div>
+      <nav class="gym-section-links">
+        <a href="#gym-identity" class="active" aria-current="location"><span class="gym-nav-step">۱</span> اطلاعات و موقعیت</a>
+        <a href="#gym-contact"><span class="gym-nav-step">۲</span> تماس و ارتباط</a>
+        <a href="#gym-schedule"><span class="gym-nav-step">۳</span> ساعات و تسویه</a>
+        <a href="#gym-sports"><span class="gym-nav-step">۴</span> رشته‌ها و تعرفه‌ها</a>
+        <a href="#gym-media"><span class="gym-nav-step">۵</span> تصاویر و رسانه</a>
+        <a href="#gym-staff"><span class="gym-nav-step">۶</span> کارکنان</a>
+        <a href="#gym-rules"><span class="gym-nav-step">۷</span> قوانین و توضیحات</a>
+      </nav>
+      <div class="gym-nav-tip"><i class="bi bi-info-circle" aria-hidden="true"></i> همهٔ بخش‌ها در پایان با یک دکمه ذخیره می‌شوند.</div>
+    </aside>
 
-<div class="page-head">
-  <div><h2><i class="bi bi-building{% if not gym %}-add{% endif %}"></i> {{ title }}</h2></div>
-  <div class="page-actions">
-    {% if gym %}
-    <a class="btn btn-soft" href="{% url 'platform_admin:gym_account' gym.pk %}">حساب مالی و تسویه</a>
-    <form method="post" action="{% url 'platform_admin:gym_delete' gym.pk %}" data-confirm="باشگاه حذف شود؟">
+    <form method="post" enctype="multipart/form-data" id="gym-form" class="gym-main-form">
       {% csrf_token %}
-      <button class="btn btn-outline-danger"><i class="bi bi-trash"></i> حذف</button>
-    </form>
-    {% endif %}
-    <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-soft"><i class="bi bi-arrow-right"></i> بازگشت</a>
-  </div>
-</div>
+      {# Legacy compatibility fields are replaced by the structured days and formsets. #}
 
-{% if form.non_field_errors %}
-<div class="alert alert-danger">{{ form.non_field_errors }}</div>
-{% endif %}
-{% if form.errors %}
-<div class="alert alert-danger" role="alert">
-  <strong>باشگاه ذخیره نشد.</strong> موارد زیر را اصلاح کنید:
-  <ul class="mb-0 mt-2">
-    {% for field in form %}{% for e in field.errors %}<li>{{ field.label }}: {{ e }}</li>{% endfor %}{% endfor %}
-  </ul>
-</div>
-{% endif %}
-
-<form method="post" enctype="multipart/form-data" id="gym-form">{% csrf_token %}
-
-  <div class="fp-section">
-    <div class="fp-section-title"><i class="bi bi-info-circle"></i> اطلاعات پایه</div>
-    <div class="row g-3">
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.name.label }}</label>
-        {{ form.name }}
-        {% if form.name.errors %}<div class="text-danger small">{{ form.name.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-3">
-        <label class="form-label fw-semibold">{{ form.gender.label }}</label>
-        {{ form.gender }}
-        {% if form.gender.errors %}<div class="text-danger small">{{ form.gender.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-3">
-        <label class="form-label fw-semibold">وضعیت</label>
-        <div class="form-check mt-2">{{ form.is_open }} <label class="form-check-label">{{ form.is_open.label }}</label></div>
-        <div class="form-check">{{ form.is_popular }} <label class="form-check-label">{{ form.is_popular.label }}</label></div>
-      </div>
-      <div class="col-12">
-        <label class="form-label fw-semibold">{{ form.address.label }}</label>
-        {{ form.address }}
-        {% if form.address.errors %}<div class="text-danger small">{{ form.address.errors }}</div>{% endif %}
-      </div>
-      <div class="col-12">
-        <label class="form-label fw-semibold">{{ form.location_input.label }} *</label>
-        {{ form.location_input }}
-        <div class="fp-hint">لینک گوگل‌مپ یا نشان را paste کنید</div>
-        <div id="loc-status"></div>
-        {% if form.location_input.errors %}<div class="text-danger small">{{ form.location_input.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.latitude.label }}</label>
-        {{ form.latitude }}
-      </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.longitude.label }}</label>
-        {{ form.longitude }}
-      </div>
-    </div>
-  </div>
-
-  {# ── ساعات کاری ── #}
-  <div class="fp-section">
-    <div class="fp-section-title"><i class="bi bi-clock"></i> روزهای کاری و استثناها</div>
-    <div class="row g-3">
-      <div class="col-12">
-        <label class="form-label fw-semibold">{{ form.work_days.label }}</label>
-        <div class="day-checks">{{ form.work_days }}</div>
-        <div class="fp-hint">روزهای باز بودن باشگاه را تیک بزنید</div>
-      </div>
-      <div class="col-12"><h3 class="h6">ساعت متفاوت برای یک روز، مثلاً جمعه</h3></div>
-      {% for field in form %}{% if field.name == 'special_day' or field.name == 'special_gender' or field.name == 'special_open_time' or field.name == 'special_close_time' %}<div class="col-md-3">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}{% endfor %}
-      <div class="col-12">
-        <label class="form-label fw-semibold">{{ form.description.label }}</label>
-        {{ form.description }}
-        <div class="fp-hint">{{ form.description.help_text }} — مثلاً «پنجشنبه‌ها تا ۲۰» یا تعطیلات</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="fp-section">
-    <div class="fp-section-title"><i class="bi bi-telephone"></i> تماس</div>
-    <div class="row g-3">
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.phone.label }}</label>
-        {{ form.phone }}
-        {% if form.phone.errors %}<div class="text-danger small">{{ form.phone.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.phone_secondary.label }}</label>
-        {{ form.phone_secondary }}
-      </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.primary_contact.label }}</label>
-        {{ form.primary_contact }}
-        {% if form.primary_contact.errors %}<div class="text-danger small">{{ form.primary_contact.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-3"><label class="form-label fw-semibold">{{ form.whatsapp.label }}</label>{{ form.whatsapp }}</div>
-      <div class="col-md-3"><label class="form-label fw-semibold">{{ form.instagram.label }}</label>{{ form.instagram }}</div>
-      <div class="col-md-3"><label class="form-label fw-semibold">{{ form.telegram.label }}</label>{{ form.telegram }}</div>
-      <div class="col-md-3"><label class="form-label fw-semibold">{{ form.website.label }}</label>{{ form.website }}</div>
-    </div>
-  </div>
-
-  <div class="fp-section">
-    <div class="fp-section-title"><i class="bi bi-cash-coin"></i> ساعت کاری و تعرفه هر ورود</div>
-    <p class="form-text">همه قیمت‌ها و ساعت‌ها الزامی‌اند. در ساعت کاری، خارج از دو بازه کم‌تردد، قیمت عادی محاسبه می‌شود.</p>
-    {% for group, label, rows in form.tariff_groups %}
-    <fieldset data-tariff="{{ group }}" class="mt-3 border rounded-3 p-3">
-      <legend class="h6 fw-bold">{{ label }}</legend>
-      {% for name, price, start, end in rows %}
-      <div class="row g-2 align-items-center border-top py-3">
-        <strong class="col-md-3">{{ name }}</strong>
-        <div class="col-md-3"><label class="form-label" for="{{ price.id_for_label }}">قیمت (تومان)</label>{{ price }}{{ price.errors }}</div>
-        <div class="col-6 col-md-3"><label class="form-label" for="{{ start.id_for_label }}">شروع</label>{{ start }}{{ start.errors }}</div>
-        <div class="col-6 col-md-3"><label class="form-label" for="{{ end.id_for_label }}">پایان</label>{{ end }}{{ end.errors }}</div>
-      </div>
-      {% endfor %}
-    </fieldset>
-    {% endfor %}
-  </div>
-
-  <div class="fp-section">
-    <div class="fp-section-title"><i class="bi bi-trophy"></i> رشته‌ها و امکانات</div>
-    <div class="row g-3">
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.sports.label }}</label>
-        {{ form.sports }}
-        {% if form.sports.errors %}<div class="text-danger small">{{ form.sports.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.facilities.label }}</label>
-        {{ form.facilities }}
-      </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.new_sports.label }}</label>
-        {{ form.new_sports }}
-      </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.new_facilities.label }}</label>
-        {{ form.new_facilities }}
-      </div>
-    </div>
-  </div>
-
-  <div class="fp-section">
-    <div class="fp-section-title"><i class="bi bi-images"></i> تصاویر</div>
-    <div class="row g-3">
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.cover_image.label }}</label>
-        {{ form.cover_image }}
-        <div class="fp-hint text-warning">حداکثر ۶۰۰ کیلوبایت — فقط PNG یا WebP</div>
-        {% if form.cover_image.errors %}<div class="text-danger small">{{ form.cover_image.errors }}</div>{% endif %}
-        {% if gym and gym.cover_image %}
-        <div class="mt-2"><img src="{{ gym.cover_image.url }}" alt="cover" style="max-height:120px;border-radius:10px"></div>
-        {% endif %}
-      </div>
-      <div class="col-md-6">
-        <label class="form-label fw-semibold">{{ form.gallery_images.label }}</label>
-        {{ form.gallery_images }}
-        <div class="fp-hint text-warning">حداکثر ۶۰۰KB — PNG/WebP — چند فایل</div>
-      </div>
-    </div>
-    {% if images %}
-    <div class="mt-3">
-      <div class="fw-semibold mb-2">آلبوم ({{ images|length }})</div>
-      <div class="gallery-grid">
-        {% for img in images %}
-        <div class="gallery-item">
-          <img src="{{ img.image.url }}" alt="">
-          <form method="post" action="{% url 'platform_admin:gym_image_delete' img.pk %}" data-confirm="حذف؟">
-            {% csrf_token %}
-            <button type="submit"><i class="bi bi-x"></i></button>
-          </form>
+      <section id="gym-identity" class="gym-section" aria-labelledby="gym-identity-title">
+        <header class="gym-section-header">
+          <div class="gym-step-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></div>
+          <div><h3 id="gym-identity-title">۱. اطلاعات پایه و موقعیت</h3><p>مشخصات نمایشی، گروه‌های پذیرش و موقعیت دقیق روی نقشه.</p></div>
+        </header>
+        <div class="gym-field-grid gym-grid-3">
+          <div class="gym-grid-span-2">{% include "platform_admin/_gym_field.html" with field=form.name %}</div>
+          {% include "platform_admin/_gym_field.html" with field=form.gender custom_label="گروه‌های پذیرش باشگاه" custom_help="انتخاب شما مشخص می‌کند کدام برنامه و مبلغ تسویه باید تکمیل شود." %}
+          <div class="gym-grid-full">{% include "platform_admin/_gym_field.html" with field=form.address %}</div>
+          <div class="gym-grid-full gym-location-card">
+            {% include "platform_admin/_gym_field.html" with field=form.location_input custom_label="موقعیت روی نقشه" custom_help="لینک کامل گوگل‌مپ/نشان یا مختصات، مانند 35.6892, 51.3890. می‌توانید دو مقدار پایین را مستقیماً وارد کنید." %}
+            <div class="gym-location-status" id="loc-status" aria-live="polite"></div>
+            <div class="gym-field-grid gym-grid-2">
+              {% include "platform_admin/_gym_field.html" with field=form.latitude %}
+              {% include "platform_admin/_gym_field.html" with field=form.longitude %}
+            </div>
+          </div>
         </div>
-        {% endfor %}
+        <div class="gym-status-fields">
+          {% include "platform_admin/_gym_field.html" with field=form.is_open custom_label="پذیرش فعال (وضعیت دستی)" custom_help="در حالت غیرفعال، ساعات کاری هم اجازهٔ پذیرش نمی‌دهد." %}
+          {% include "platform_admin/_gym_field.html" with field=form.is_popular custom_label="باشگاه محبوب" %}
+          {% include "platform_admin/_gym_field.html" with field=form.popularity_score custom_label="امتیاز محبوبیت" %}
+        </div>
+      </section>
+
+      <section id="gym-contact" class="gym-section" aria-labelledby="gym-contact-title">
+        <header class="gym-section-header">
+          <div class="gym-step-icon"><i class="bi bi-telephone" aria-hidden="true"></i></div>
+          <div><h3 id="gym-contact-title">۲. تماس و شبکه‌های اجتماعی</h3><p>شماره اصلی و راه‌های ارتباطی که به مخاطب معرفی می‌شود.</p></div>
+        </header>
+        <div class="gym-field-grid gym-grid-3">
+          {% include "platform_admin/_gym_field.html" with field=form.phone %}
+          {% include "platform_admin/_gym_field.html" with field=form.phone_secondary %}
+          {% include "platform_admin/_gym_field.html" with field=form.primary_contact %}
+          {% include "platform_admin/_gym_field.html" with field=form.whatsapp %}
+          {% include "platform_admin/_gym_field.html" with field=form.instagram %}
+          {% include "platform_admin/_gym_field.html" with field=form.telegram %}
+          <div class="gym-grid-full">{% include "platform_admin/_gym_field.html" with field=form.website %}</div>
+        </div>
+      </section>
+
+      <section id="gym-schedule" class="gym-section" aria-labelledby="gym-schedule-title">
+        <header class="gym-section-header">
+          <div class="gym-step-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></div>
+          <div><h3 id="gym-schedule-title">۳. ساعات کاری و مبلغ تسویه</h3><p>روزها و ساعت هر گروه جداگانه تنظیم می‌شود.</p></div>
+        </header>
+        <div class="gym-info-callout">
+          <i class="bi bi-cash-coin" aria-hidden="true"></i>
+          <div><strong>مبلغ توافقی هر ورود (تسویه با باشگاه)</strong><p>این مبلغ، پرداخت فیتوپیا به باشگاه برای هر ورود تأییدشده است و با شهریهٔ مشتری یا قیمت رشتهٔ ورزشی تفاوت دارد. خارج از بازه‌های کم‌تردد، مبلغ عادی اعمال می‌شود.</p></div>
+        </div>
+        <nav class="gym-gender-jumps" aria-label="رفتن به برنامهٔ گروه">
+          <a href="#gym-tariff-men" data-gender-jump="men"><i class="bi bi-gender-male" aria-hidden="true"></i> برنامهٔ آقایان</a>
+          <a href="#gym-tariff-women" data-gender-jump="women"><i class="bi bi-gender-female" aria-hidden="true"></i> برنامهٔ بانوان</a>
+        </nav>
+        <div class="gym-tariff-grid" id="gym-tariff-groups">
+          {% for group, label, rows in form.tariff_groups %}
+            <fieldset class="gym-gender-card{% if group == 'women' %} women{% else %} men{% endif %}" data-tariff="{{ group }}" id="gym-tariff-{{ group }}" aria-labelledby="gym-gender-{{ group }}">
+              <legend id="gym-gender-{{ group }}">
+                <span class="gym-gender-icon"><i class="bi {% if group == 'women' %}bi-gender-female{% else %}bi-gender-male{% endif %}" aria-hidden="true"></i></span>
+                برنامهٔ {{ label }}
+              </legend>
+              {% if group == "women" %}
+                {{ form.women_work_days_present }}
+                {% with days=form.women_work_days %}
+                  <fieldset class="gym-days{% if days.errors %} has-error{% endif %}" data-days>
+                    <legend>{{ days.label }}</legend>
+                    <div class="gym-day-grid">
+                    {% for choice in days %}<label class="gym-day" for="{{ choice.id_for_label }}">{{ choice.tag }}<span>{{ choice.choice_label }}</span></label>{% endfor %}
+                    </div>
+                    {% if days.errors %}<div class="gym-errors" id="{{ days.auto_id }}_errors">{{ days.errors }}</div>{% endif %}
+                  </fieldset>
+                {% endwith %}
+              {% else %}
+                {{ form.men_work_days_present }}
+                {% with days=form.men_work_days %}
+                  <fieldset class="gym-days{% if days.errors %} has-error{% endif %}" data-days>
+                    <legend>{{ days.label }}</legend>
+                    <div class="gym-day-grid">
+                    {% for choice in days %}<label class="gym-day" for="{{ choice.id_for_label }}">{{ choice.tag }}<span>{{ choice.choice_label }}</span></label>{% endfor %}
+                    </div>
+                    {% if days.errors %}<div class="gym-errors" id="{{ days.auto_id }}_errors">{{ days.errors }}</div>{% endif %}
+                  </fieldset>
+                {% endwith %}
+              {% endif %}
+              {% for name, price, start, end in rows %}
+                {% if forloop.first %}
+                  <div class="gym-rate-row gym-rate-regular{% if price.errors or start.errors or end.errors %} has-error{% endif %}" data-tariff-row data-slot="0">
+                    <div class="gym-rate-row-head"><strong>ساعت کاری و مبلغ عادی</strong><span class="gym-count-badge">الزامی</span></div>
+                {% else %}
+                  <details class="gym-rate-row gym-rate-optional{% if price.errors or start.errors or end.errors %} has-error{% endif %}" data-tariff-row data-slot="{{ forloop.counter0 }}" {% if price.errors or start.errors or end.errors or start.value or end.value or price.value != None and price.value != "" %}open{% endif %}>
+                    <summary class="gym-rate-row-head"><strong>{{ name }}</strong><span class="gym-subsection-meta"><span class="gym-count-badge">اختیاری</span><i class="bi bi-chevron-down gym-chevron" aria-hidden="true"></i></span></summary>
+                {% endif %}
+                  <div class="gym-rate-fields">
+                    {% include "platform_admin/_gym_field.html" with field=start custom_label="شروع" optional=True %}
+                    {% include "platform_admin/_gym_field.html" with field=end custom_label="پایان" optional=True %}
+                    {% include "platform_admin/_gym_field.html" with field=price custom_label="مبلغ هر ورود (تومان)" optional=True %}
+                  </div>
+                  {% if not forloop.first %}
+                    <p class="gym-hint mt-2 mb-0">در صورت نبود این بازه، خالی بگذارید. برای نرخ مخصوص یک روز، مبلغ را اینجا و زمان را در بخش زیر ثبت کنید.</p>
+                  </details>
+                  {% else %}</div>{% endif %}
+              {% endfor %}
+            </fieldset>
+          {% endfor %}
+        </div>
+
+        {% include "platform_admin/_gym_formset.html" with formset=day_hours heading="ساعت متفاوت یا تعطیلی یک روز" icon="bi-calendar2-week" hint="در صورت تفاوت برنامهٔ یک روز با ساعت عادی، روز و گروه را مشخص کنید؛ برای تعطیلی کامل همان روز، گزینهٔ تعطیل را انتخاب کنید." add_label="افزودن استثنای روزانه" %}
+        {% include "platform_admin/_gym_formset.html" with formset=day_rates heading="بازه‌های کم‌تردد مخصوص روز" icon="bi-calendar2-event" hint="برای بازهٔ متفاوت یک روز، روز، گروه و تعرفهٔ کم‌تردد ۱ یا ۲ را انتخاب کنید. مبلغ مربوط به همان گروه و تعرفه در بالا تعیین می‌شود." add_label="افزودن بازهٔ روزانه" %}
+
+        <details class="gym-subsection gym-legacy-pricing" {% if form.agreed_visit_price.errors or form.off_peak_percent.errors or form.off_peak_price.errors or form.working_hours.errors %}open{% endif %}>
+          <summary><span class="gym-subsection-title"><i class="bi bi-sliders2" aria-hidden="true"></i>مقادیر سازگاری و متن ساعات کاری</span><i class="bi bi-chevron-down gym-chevron" aria-hidden="true"></i></summary>
+          <div class="gym-subsection-body">
+            <p class="gym-hint">مقادیر پایهٔ زیر برای سازگاری با توافق‌های قدیمی است؛ نرخ‌های اختصاصی هر گروه اولویت دارند.</p>
+            <div class="gym-field-grid gym-grid-3">
+              {% include "platform_admin/_gym_field.html" with field=form.agreed_visit_price %}
+              {% include "platform_admin/_gym_field.html" with field=form.off_peak_percent %}
+              {% include "platform_admin/_gym_field.html" with field=form.off_peak_price %}
+              <div class="gym-grid-full">{% include "platform_admin/_gym_field.html" with field=form.working_hours custom_label="متن ساعات کاری (خودکار)" custom_help="این متن پس از ذخیره از برنامهٔ ساخت‌یافته به‌روزرسانی می‌شود." %}</div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section id="gym-sports" class="gym-section" aria-labelledby="gym-sports-title">
+        <header class="gym-section-header">
+          <div class="gym-step-icon"><i class="bi bi-trophy" aria-hidden="true"></i></div>
+          <div><h3 id="gym-sports-title">۴. رشته‌ها، امکانات و شهریهٔ مشتری</h3><p>رشته‌های ارائه‌شده، امکانات و قیمت هر رشته را مستقل از تسویه مشخص کنید.</p></div>
+        </header>
+        <input type="hidden" name="sports_present" value="1">
+        <input type="hidden" name="facilities_present" value="1">
+        <div class="gym-choice-grid">
+          {% include "platform_admin/_gym_choices.html" with field=form.sports %}
+          {% include "platform_admin/_gym_choices.html" with field=form.facilities %}
+        </div>
+        <div class="gym-field-grid gym-grid-2 mt-3">
+          {% include "platform_admin/_gym_field.html" with field=form.new_sports %}
+          {% include "platform_admin/_gym_field.html" with field=form.new_facilities %}
+        </div>
+        <div class="gym-info-callout gym-info-neutral">
+          <i class="bi bi-receipt" aria-hidden="true"></i><div><strong>تعرفهٔ رشته‌های ورزشی (قیمت مشتری)</strong><p>مبلغ تک‌جلسه، ماهانه، سه‌ماهه و سالانه را برای رشتهٔ مربوط ثبت کنید. اگر تعرفه مشخص نیست ردیف اضافه نکنید؛ مبلغ صفر را فقط در صورت رایگان‌بودن ثبت کنید.</p></div>
+        </div>
+        {% include "platform_admin/_gym_formset.html" with formset=sport_prices heading="تعرفه‌های رشته‌ها" icon="bi-list-ul" hint="برای هر رشته فقط یک ردیف تعریف کنید. رشته باید از فهرست رشته‌های باشگاه انتخاب شده باشد." add_label="افزودن تعرفهٔ رشته" %}
+      </section>
+
+      <section id="gym-media" class="gym-section" aria-labelledby="gym-media-title">
+        <header class="gym-section-header">
+          <div class="gym-step-icon"><i class="bi bi-images" aria-hidden="true"></i></div>
+          <div><h3 id="gym-media-title">۵. تصاویر و رسانه‌ها</h3><p>تصویر اصلی، آلبوم، ویدیوها و بنرهای باشگاه.</p></div>
+        </header>
+        <div class="gym-media-grid">
+          <div class="gym-upload-card">
+            {% include "platform_admin/_gym_field.html" with field=form.cover_image custom_help="حداکثر ۶۰۰ کیلوبایت، فقط PNG یا WebP." %}
+            {% if gym and gym.cover_image %}
+            <figure class="gym-current-cover"><img src="{{ gym.cover_image.url }}" alt="تصویر اصلی فعلی {{ gym.name }}" loading="lazy"><figcaption>تصویر فعلی</figcaption></figure>
+            {% endif %}
+          </div>
+          <div class="gym-upload-card">
+            {% include "platform_admin/_gym_field.html" with field=form.gallery_images custom_help="می‌توانید چند فایل PNG یا WebP هم‌زمان انتخاب کنید؛ حداکثر ۶۰۰ کیلوبایت برای هر فایل." %}
+          </div>
+        </div>
+        {% if images %}
+          <div class="gym-existing-title"><h4>آلبوم فعلی</h4><span class="gym-count-badge">{{ images|length }} تصویر</span></div>
+          <div class="gym-gallery">
+            {% for image in images %}
+              <figure class="gym-gallery-item">
+                <img src="{{ image.image.url }}" alt="تصویر {{ forloop.counter }} آلبوم {{ gym.name }}" loading="lazy">
+                <button form="gym-image-delete-{{ image.pk }}" type="submit" class="btn btn-danger-soft btn-icon" title="حذف تصویر {{ forloop.counter }}" aria-label="حذف تصویر {{ forloop.counter }}">
+                  <i class="bi bi-trash" aria-hidden="true"></i>
+                </button>
+              </figure>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% include "platform_admin/_gym_formset.html" with formset=videos heading="ویدیوها" icon="bi-play-btn" hint="نشانی ویدیو و عنوان مربوط را ثبت کنید؛ این بخش ویدیوهای معرفی باشگاه است." add_label="افزودن ویدیو" %}
+        {% include "platform_admin/_gym_formset.html" with formset=banners heading="بنرهای باشگاه" icon="bi-card-image" hint="تصویر بنر در فرمت PNG یا WebP و حداکثر ۶۰۰ کیلوبایت." add_label="افزودن بنر" %}
+      </section>
+
+      <section id="gym-staff" class="gym-section" aria-labelledby="gym-staff-title">
+        <header class="gym-section-header">
+          <div class="gym-step-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></div>
+          <div><h3 id="gym-staff-title">۶. کارکنان و دسترسی</h3><p>افزودن کارمند جدید یا مشاهدهٔ دسترسی کارکنان فعلی.</p></div>
+        </header>
+        <details class="gym-subsection" {% if form.staff_full_name.value or form.staff_phone.value or form.staff_role.value or form.staff_username.errors or form.staff_password.errors or form.staff_role.errors or form.staff_gender.errors or form.staff_phone.errors or form.staff_full_name.errors %}open{% endif %}>
+          <summary><span class="gym-subsection-title"><i class="bi bi-person-plus" aria-hidden="true"></i>افزودن کارمند به این باشگاه</span><span class="gym-subsection-meta"><span class="gym-count-badge">اختیاری</span><i class="bi bi-chevron-down gym-chevron" aria-hidden="true"></i></span></summary>
+          <div class="gym-subsection-body">
+            <p class="gym-hint">در صورت تکمیل اطلاعات، با ذخیرهٔ باشگاه کارمند ایجاد یا به همین باشگاه متصل می‌شود. اگر قصد افزودن کارمند ندارید، این بخش را خالی بگذارید.</p>
+            <div class="gym-field-grid gym-grid-3">
+              {% include "platform_admin/_gym_field.html" with field=form.staff_full_name %}
+              {% include "platform_admin/_gym_field.html" with field=form.staff_phone %}
+              {% include "platform_admin/_gym_field.html" with field=form.staff_role %}
+              {% include "platform_admin/_gym_field.html" with field=form.staff_username %}
+              {% include "platform_admin/_gym_field.html" with field=form.staff_password custom_help="برای کارمند جدید، رمز عبور حداقل ۸ کاراکتر و مطابق معیارهای امنیتی." %}
+              {% include "platform_admin/_gym_field.html" with field=form.staff_gender %}
+            </div>
+          </div>
+        </details>
+        {% if staff %}
+          <div class="gym-existing-title"><h4>کارکنان فعلی</h4></div>
+          <div class="gym-staff-list">
+            {% for person in staff %}
+              <div class="gym-staff-person">
+                <div class="gym-person-name">
+                  <strong>{{ person.user.full_name|default:person.user }}</strong>
+                  <span dir="ltr">{{ person.user.phone_number }}</span>
+                </div>
+                <span class="gym-person-role">{{ person.get_role_display }}{% if not person.is_active %} <span class="badge badge-muted">غیرفعال</span>{% endif %}</span>
+                <div class="gym-row-actions">
+                  <a class="btn btn-sm btn-soft" href="{% url 'platform_admin:gym_staff_edit' person.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i> ویرایش</a>
+                  <button form="gym-staff-delete-{{ person.pk }}" type="submit" class="btn btn-sm btn-outline-danger" aria-label="حذف دسترسی {{ person.user.full_name|default:person.user }}"><i class="bi bi-trash" aria-hidden="true"></i> حذف</button>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </section>
+
+      <section id="gym-rules" class="gym-section" aria-labelledby="gym-rules-title">
+        <header class="gym-section-header">
+          <div class="gym-step-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></div>
+          <div><h3 id="gym-rules-title">۷. قوانین و توضیحات</h3><p>اطلاعات تکمیلی نمایشی و ضوابط پذیرش مشتری.</p></div>
+        </header>
+        <div class="gym-field-grid gym-grid-2">
+          {% include "platform_admin/_gym_field.html" with field=form.description %}
+          {% include "platform_admin/_gym_field.html" with field=form.rules %}
+        </div>
+      </section>
+
+      <div class="gym-save-bar">
+        <div class="gym-save-note"><i class="bi bi-check2-circle" aria-hidden="true"></i><span>ذخیره تغییرات باشگاه<small>همهٔ تنظیمات و تغییرات ردیف‌ها با هم ثبت می‌شوند.</small></span></div>
+        <div class="gym-row-actions">
+          <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-soft">انصراف</a>
+          <button type="submit" class="btn btn-fp gym-save-button"><i class="bi bi-check-lg" aria-hidden="true"></i> ذخیره باشگاه</button>
+        </div>
       </div>
-    </div>
-    {% endif %}
+    </form>
   </div>
 
-  {# ── کارکنان ── #}
-  <div class="fp-section">
-    <div class="fp-section-title"><i class="bi bi-person-badge"></i> افزودن کارمند به همین باشگاه</div>
-    <p class="fp-hint mb-3">با ذخیره باشگاه، اگر فیلدها پر باشند یک کارمند ساخته یا به باشگاه وصل می‌شود.</p>
-    <div class="row g-3">
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.staff_full_name.label }}</label>
-        {{ form.staff_full_name }}
-        {% if form.staff_full_name.errors %}<div class="text-danger small">{{ form.staff_full_name.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.staff_phone.label }}</label>
-        {{ form.staff_phone }}
-        {% if form.staff_phone.errors %}<div class="text-danger small">{{ form.staff_phone.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.staff_role.label }}</label>
-        {{ form.staff_role }}
-        {% if form.staff_role.errors %}<div class="text-danger small">{{ form.staff_role.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.staff_username.label }}</label>
-        {{ form.staff_username }}
-      </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.staff_password.label }}</label>
-        {{ form.staff_password }}
-        {% if form.staff_password.errors %}<div class="text-danger small">{{ form.staff_password.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.staff_gender.label }}</label>
-        {{ form.staff_gender }}
-        {% if form.staff_gender.errors %}<div class="text-danger small">{{ form.staff_gender.errors }}</div>{% endif %}
-      </div>
-    </div>
-
-    {% if staff %}
-    <div class="mt-3">
-      <div class="fw-semibold mb-2">کارکنان فعلی</div>
-      {% for s in staff %}
-      <div class="fp-list-item">
-        <span>
-          {{ s.user.full_name|default:s.user }} · {{ s.user.phone_number }} ·
-          <strong>{{ s.get_role_display }}</strong>
-          {% if not s.is_active %}<span class="badge bg-secondary">غیرفعال</span>{% endif %}
-        </span>
-        <a class="btn btn-sm btn-soft" href="{% url 'platform_admin:gym_staff_edit' s.pk %}">ویرایش</a>
-        <form method="post" action="{% url 'platform_admin:gym_staff_delete' s.pk %}" data-confirm="حذف دسترسی این کارمند؟">
-          {% csrf_token %}
-          <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
-        </form>
-      </div>
+  {# Independent POST forms; visible buttons refer to them using form=. #}
+  {% if gym %}
+    <div class="gym-external-forms" hidden>
+      {% for image in images %}
+        <form id="gym-image-delete-{{ image.pk }}" method="post" action="{% url 'platform_admin:gym_image_delete' image.pk %}" data-confirm="این تصویر از آلبوم باشگاه حذف شود؟">{% csrf_token %}</form>
+      {% endfor %}
+      {% for person in staff %}
+        <form id="gym-staff-delete-{{ person.pk }}" method="post" action="{% url 'platform_admin:gym_staff_delete' person.pk %}" data-confirm="دسترسی این کارمند به باشگاه حذف شود؟">{% csrf_token %}</form>
       {% endfor %}
     </div>
-    {% endif %}
-  </div>
-
-  <div class="fp-section">
-    <div class="fp-section-title"><i class="bi bi-journal-text"></i> قوانین</div>
-    {{ form.rules }}
-  </div>
-
-  <div class="fp-sticky-actions">
-    <button type="submit" class="btn btn-fp"><i class="bi bi-check2-circle"></i> ذخیره باشگاه</button>
-    <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-outline-fp">انصراف</a>
-  </div>
-</form>
-
-{% if gym %}
-<div class="card-fp mt-3"><div class="card-title-fp">ساعت‌های ویژهٔ روزانه</div>{% for d in day_schedules %}<div class="fp-list-item">{{ d.get_weekday_display }} · {{ d.get_gender_display }} · {{ d.open_time }} تا {{ d.close_time }}<form method="post" action="{% url 'platform_admin:gym_day_delete' d.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">حذف</button></form></div>{% empty %}ثبت نشده{% endfor %}</div>
-<div class="row g-3 mt-1">
-  <div class="col-md-12">
-    <div class="fp-section">
-      <div class="fp-section-title"><i class="bi bi-clock-history"></i> بازه‌های کم‌تردد ثبت‌شده</div>
-      {% for p in peaks %}
-      <div class="fp-list-item">
-        <span>{% if p.weekday is not None %}{{ p.get_weekday_display }}{% else %}همه روزها{% endif %} · {{ p.get_gender_display }} · {{ p.get_slot_display }} · {{ p.start_time }}–{{ p.end_time }}</span>
-        <form method="post" action="{% url 'platform_admin:gym_peak_delete' p.pk %}" data-confirm="حذف؟">
-          {% csrf_token %}
-          <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
-        </form>
-      </div>
-      {% empty %}<p class="small" style="color:var(--fp-muted)">ندارد</p>{% endfor %}
+    <div class="gym-danger-zone">
+      <div><strong>حذف باشگاه</strong><p>حذف باشگاه، عملی جدا از ویرایش و ذخیره اطلاعات است.</p></div>
+      <form method="post" action="{% url 'platform_admin:gym_delete' gym.pk %}" data-confirm="باشگاه «{{ gym.name }}» و اطلاعات وابسته حذف شوند؟">{% csrf_token %}<button class="btn btn-outline-danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i> حذف باشگاه</button></form>
     </div>
-  </div>
+  {% endif %}
 </div>
-{% endif %}
-
-<script>
-(function () {
-  function parseLatLng(text) {
-    if (!text) return null;
-    var s = String(text).trim();
-    var m;
-    m = s.match(/^(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)$/);
-    if (m) return [parseFloat(m[1]), parseFloat(m[2])];
-    m = s.match(/@(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)/);
-    if (m) return [parseFloat(m[1]), parseFloat(m[2])];
-    m = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
-    if (m) return [parseFloat(m[1]), parseFloat(m[2])];
-    m = s.match(/[?&](?:q|query|ll|center|destination)=(-?\d{1,2}(?:\.\d+)?)[,\s]+(-?\d{1,3}(?:\.\d+)?)/i);
-    if (m) return [parseFloat(m[1]), parseFloat(m[2])];
-    m = s.match(/(?:lat|latitude)=(-?\d+\.\d+).{0,80}?(?:lng|lon|longitude)=(-?\d+\.\d+)/i);
-    if (m) return [parseFloat(m[1]), parseFloat(m[2])];
-    m = s.match(/(?:lng|lon|longitude)=(-?\d+\.\d+).{0,80}?(?:lat|latitude)=(-?\d+\.\d+)/i);
-    if (m) return [parseFloat(m[2]), parseFloat(m[1])];
-    m = s.match(/(-?\d{2}\.\d{3,}),\s*(-?\d{2}\.\d{3,})/);
-    if (m) return [parseFloat(m[1]), parseFloat(m[2])];
-    return null;
-  }
-  var input = document.getElementById('id_location_input');
-  var lat = document.getElementById('id_latitude');
-  var lng = document.getElementById('id_longitude');
-  var status = document.getElementById('loc-status');
-  if (input && lat && lng) {
-    function apply() {
-      var c = parseLatLng(input.value);
-      if (c) {
-        lat.value = c[0]; lng.value = c[1];
-        if (status) { status.className = 'ok'; status.textContent = 'مختصات: ' + c[0] + ', ' + c[1]; }
-      } else if (input.value.trim() && status) {
-        status.className = 'err'; status.textContent = 'مختصات پیدا نشد';
-      }
-    }
-    input.addEventListener('paste', function () { setTimeout(apply, 0); });
-    input.addEventListener('change', apply);
-    input.addEventListener('blur', apply);
-  }
-
-  const gender = document.getElementById('id_gender');
-  function updateTariffs() {
-    document.querySelectorAll('[data-tariff]').forEach(group => {
-      group.hidden = gender.value !== 'both' && gender.value !== group.dataset.tariff;
-      group.querySelectorAll('input').forEach(input => {
-        input.disabled = group.hidden;
-        input.required = !group.hidden;
-      });
-    });
-  }
-  gender.addEventListener('change', updateTariffs);
-  updateTariffs();
-  const links = document.createElement('nav');
-  links.className = 'd-flex flex-wrap gap-2 mb-3';
-  links.setAttribute('aria-label', 'بخش‌های فرم باشگاه');
-  document.querySelectorAll('#gym-form .fp-section-title').forEach((heading, i) => {
-    heading.id = 'gym-section-' + i;
-    heading.style.scrollMarginTop = '6rem';
-    const link = document.createElement('a');
-    link.className = 'btn btn-soft btn-sm';
-    link.href = '#' + heading.id;
-    link.textContent = heading.textContent.trim();
-    links.append(link);
-  });
-  document.getElementById('gym-form').before(links);
-})();
-</script>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'platform_admin/gym-form.js' %}" defer></script>{% endblock %}

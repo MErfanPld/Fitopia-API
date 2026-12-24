@@ -21,14 +21,7 @@
   <div class="form-section">
     <div class="form-section-title"><i class="bi bi-tags"></i> دسته‌بندی و برچسب‌ها</div>
     {% include "platform_admin/_field.html" with field=form.category %}
-    <fieldset class="mb-3">
-      <legend class="form-label fw-semibold">برچسب‌ها</legend>
-      <div class="d-flex flex-wrap gap-3">
-        {% for tag in form.tags %}<label class="form-check d-flex gap-2">{{ tag.tag }} {{ tag.choice_label }}</label>
-        {% empty %}<span class="form-text">هنوز برچسبی تعریف نشده است.</span>{% endfor %}
-      </div>
-      {{ form.tags.errors }}
-    </fieldset>
+    {% include "platform_admin/_field.html" with field=form.tags %}
     <div class="d-flex gap-2 flex-wrap">
       <a class="btn btn-soft btn-sm" target="_blank" rel="noopener" href="{% url 'platform_admin:article_categories' %}">مدیریت دسته‌بندی‌ها</a>
       <a class="btn btn-soft btn-sm" target="_blank" rel="noopener" href="{% url 'platform_admin:article_tags' %}">مدیریت برچسب‌ها</a>

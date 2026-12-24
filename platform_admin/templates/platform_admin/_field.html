@@ -1,16 +1,25 @@
-{# یک فیلد فرم با برچسب، راهنما و خطا. استفاده: include "_field.html" with field=form.x #}
-{% if field.field.widget.input_type == 'checkbox' %}
-<div class="form-check form-switch my-2">
+{# Shared bound field: preserve Django widget semantics and accessible error/help IDs. #}
+{% if field.field %}
+{% if field.is_hidden %}
   {{ field }}
-  <label class="form-check-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
-  {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-  {% for e in field.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
-</div>
+  {% for e in field.errors %}<div class="field-error" role="alert">{{ e }}</div>{% endfor %}
 {% else %}
-<div class="mb-3">
-  <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span style="color:var(--fp-bad)">*</span>{% endif %}</label>
-  {{ field }}
-  {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
-  {% for e in field.errors %}<div class="field-error"><i class="bi bi-exclamation-circle"></i> {{ e }}</div>{% endfor %}
+<div class="field-wrap {% if field.use_fieldset or field.widget_type == 'textarea' or field.field.widget.input_type == 'file' %}field-full{% endif %} {% if field.errors %}field-invalid{% endif %}">
+  {% if field.use_fieldset %}
+  <fieldset class="field-choice-list"{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}>
+    <legend class="form-label fw-semibold">{{ field.label }}{% if field.field.required and '*' not in field.label %} <span class="required-mark" aria-hidden="true">*</span>{% endif %}</legend>
+    {{ field }}
+  </fieldset>
+  {% elif field.field.widget.input_type == 'checkbox' %}
+    <div class="form-check form-switch my-2">{{ field }} <label class="form-check-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+  {% else %}
+    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required and '*' not in field.label %} <span class="required-mark" aria-hidden="true">*</span>{% endif %}</label>
+    {{ field }}
+  {% endif %}
+  {% if field.help_text %}<div class="form-text" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+  {% if field.field.disabled %}<div class="form-text">این فیلد برای این حساب قابل تغییر نیست.</div>{% endif %}
+  {% if field.errors %}<div id="{{ field.auto_id }}_error" class="field-error" role="alert">{% for e in field.errors %}<div><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ e }}</div>{% endfor %}</div>{% endif %}
 </div>
+{% endif %}
+
 {% endif %}

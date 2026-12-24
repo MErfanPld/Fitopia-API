@@ -142,6 +142,7 @@ class TopPopularGymsAPIView(APIView):
         gyms = (
             Gym.objects.public()
             .filter(is_popular=True)
+            .prefetch_related("sports", "facilities", "peak_windows", "day_schedules")
             .order_by("-popularity_score")[:5]
         )
 
@@ -352,6 +353,8 @@ class NearbyGymsAPIView(APIView):
         nearby_gyms.sort(
             key=lambda item: item["distance"]
         )
+        from django.db.models import prefetch_related_objects
+        prefetch_related_objects([item["gym"] for item in nearby_gyms], "sports", "facilities", "peak_windows", "day_schedules")
 
         results = []
 
@@ -406,6 +409,8 @@ class GymDetailAPIView(
             "banners",
             "coaches",
             "reviews",
+            "peak_windows",
+            "day_schedules",
         )
     )
 

@@ -8,7 +8,7 @@
     {% page_window page_obj as pages %}
     {% if pages.0 > 1 %}<li class="page-item"><a class="page-link" href="{% qs page=1 %}">1</a></li>{% if pages.0 > 2 %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}{% endif %}
     {% for n in pages %}
-      <li class="page-item {% if n == page_obj.number %}active{% endif %}"><a class="page-link" href="{% qs page=n %}">{{ n }}</a></li>
+      <li class="page-item {% if n == page_obj.number %}active{% endif %}"><a class="page-link" href="{% qs page=n %}"{% if n == page_obj.number %} aria-current="page"{% endif %}>{{ n }}</a></li>
     {% endfor %}
     {% with last=page_obj.paginator.num_pages %}
     {% if pages|last < last %}{% if pages|last < last|add:"-1" %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}<li class="page-item"><a class="page-link" href="{% qs page=last %}">{{ last }}</a></li>{% endif %}

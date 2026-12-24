@@ -20,6 +20,7 @@ from tokens.models import GymToken
 from .decorators import platform_staff_required
 from .forms import GrantSubscriptionForm, HomeSliderForm, SetPasswordForm
 from .views import _paginate
+from .user_security import may_manage_platform_account
 
 User = get_user_model()
 
@@ -124,8 +125,8 @@ def user_set_password(request, pk):
     from rest_framework_simplejwt.token_blacklist.models import (
         BlacklistedToken, OutstandingToken)
     user = get_object_or_404(User, pk=pk)
-    if user.is_superuser and not request.user.is_superuser:
-        messages.error(request, "اجازه تغییر رمز سوپریوزر را ندارید.")
+    if not may_manage_platform_account(request.user,user):
+        messages.error(request, "فقط مدیر کل می‌تواند رمز ادمین‌های پلتفرم را تغییر دهد.")
         return redirect("platform_admin:user_detail", pk=pk)
     form = SetPasswordForm(request.POST, user=user)
     if form.is_valid():
@@ -133,7 +134,7 @@ def user_set_password(request, pk):
         user.save(update_fields=["password"])
         for t in OutstandingToken.objects.filter(user=user):
             BlacklistedToken.objects.get_or_create(token=t)
-        messages.success(request, "رمز تغییر کرد و نشست‌های قبلی کاربر بسته شد.")
+        messages.success(request, "رمز تغییر کرد و توکن‌های تمدید قبلی باطل شدند. توکن دسترسی قبلی تا پایان اعتبار کوتاه خود معتبر است.")
     else:
         for errs in form.errors.values():
             for e in errs:

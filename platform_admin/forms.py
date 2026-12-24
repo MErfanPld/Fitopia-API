@@ -170,6 +170,12 @@ class GymForm(forms.ModelForm):
         widget=forms.CheckboxSelectMultiple,
         help_text="روزهای باز بودن باشگاه (فارسی)",
     )
+    men_work_days = forms.MultipleChoiceField(required=False, label="روزهای کاری آقایان", choices=WEEKDAY_FA, widget=forms.CheckboxSelectMultiple)
+    women_work_days = forms.MultipleChoiceField(required=False, label="روزهای کاری بانوان", choices=WEEKDAY_FA, widget=forms.CheckboxSelectMultiple)
+    men_work_days_present = forms.BooleanField(required=False, initial=True, widget=forms.HiddenInput)
+    women_work_days_present = forms.BooleanField(required=False, initial=True, widget=forms.HiddenInput)
+    sports_present = forms.BooleanField(required=False, initial=True, widget=forms.HiddenInput)
+    facilities_present = forms.BooleanField(required=False, initial=True, widget=forms.HiddenInput)
     work_open_time = forms.TimeField(
         required=False,
         label="ساعت شروع کار",
@@ -219,7 +225,7 @@ class GymForm(forms.ModelForm):
 
     # ── کارمند جدید در همان فرم ──
     staff_full_name = forms.CharField(
-        required=False,
+        required=False, max_length=255,
         label="نام کارمند",
         widget=forms.TextInput(attrs={**_CTRL, "placeholder": "نام و نام خانوادگی"}),
     )
@@ -231,15 +237,15 @@ class GymForm(forms.ModelForm):
         ),
     )
     staff_username = forms.CharField(
-        required=False,
+        required=False, max_length=150,
         label="نام کاربری (اختیاری)",
         widget=forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
     )
     staff_password = forms.CharField(
         required=False,
         label="رمز عبور کارمند",
-        widget=forms.PasswordInput(attrs={**_CTRL, "placeholder": "حداقل ۶ کاراکتر"}),
-        min_length=6,
+        widget=forms.PasswordInput(attrs={**_CTRL, "placeholder": "حداقل ۸ کاراکتر؛ فقط کاربر جدید"}),
+        min_length=8, max_length=128, strip=False,
     )
     staff_role = forms.ChoiceField(
         required=False,
@@ -262,6 +268,7 @@ class GymForm(forms.ModelForm):
             "latitude", "longitude", "working_hours", "gender",
             "men_visit_price", "men_off_peak_price", "men_off_peak_price_2", "women_visit_price", "women_off_peak_price", "women_off_peak_price_2", "men_open_time", "men_close_time", "women_open_time", "women_close_time",
             "is_open", "is_popular", "popularity_score",
+            "agreed_visit_price", "off_peak_percent", "off_peak_price",
             "instagram", "telegram", "website", "whatsapp",
             "rules", "cover_image", "sports", "facilities",
         ]
@@ -304,7 +311,10 @@ class GymForm(forms.ModelForm):
             "women_off_peak_price_2": forms.NumberInput(attrs={**_CTRL, "min": 0}),
             "is_open": forms.CheckboxInput(attrs=_CHK),
             "is_popular": forms.CheckboxInput(attrs=_CHK),
-            "popularity_score": forms.NumberInput(attrs=_CTRL),
+            "popularity_score": forms.NumberInput(attrs={**_CTRL, "min": 0}),
+            "agreed_visit_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
+            "off_peak_price": forms.NumberInput(attrs={**_CTRL, "min": 0}),
+            "off_peak_percent": forms.NumberInput(attrs={**_CTRL, "min": 0, "max": 100}),
             "instagram": forms.URLInput(attrs={**_CTRL, "dir": "ltr"}),
             "telegram": forms.URLInput(attrs={**_CTRL, "dir": "ltr"}),
             "website": forms.URLInput(attrs={**_CTRL, "dir": "ltr"}),
@@ -368,22 +378,76 @@ class GymForm(forms.ModelForm):
                 f"{self.instance.latitude}, {self.instance.longitude}"
             )
 
-        # پیش‌فرض روزهای کاری: شنبه تا پنجشنبه؛ در ویرایش از مقادیر ذخیره‌شده (یا متن قدیمی) پر می‌شود
-        if not self.is_bound and self.instance.pk:
-            for win in self.instance.peak_windows.filter(weekday__isnull=True):
-                gender = "women" if win.gender == "female" else "men"
+        from .gym_admin_forms import active_groups
+        self.original_gender = self.instance.gender
+        self.original_slot_prices = {}
+        self.original_windows = {}
+        self.original_days = {}
+        self.original_schedule = {}
+        self.gender_days = {}
+        self.general_windows = {}
+        self.slot_requested = {}
+        self.active_genders = active_groups(self.data.get("gender")) if self.is_bound else active_groups(self.instance.gender)
+        for key in ("agreed_visit_price", "off_peak_price", "off_peak_percent"):
+            self.fields[key].required = False
+        self.fields["off_peak_percent"].validators.append(__import__("django.core.validators", fromlist=["MaxValueValidator"]).MaxValueValidator(100))
+        self.fields["agreed_visit_price"].help_text = "تعرفه پایه توافقی؛ فقط در نبود تعرفه گروه استفاده می‌شود."
+        self.fields["off_peak_price"].help_text = "تعرفه عمومی قدیمی؛ فقط در نبود مبلغ گروه استفاده می‌شود."
+        self.fields["off_peak_percent"].help_text = "درصد کم‌تردد قدیمی؛ مبنای جایگزین در نبود تعرفه صریح."
+        self.fields["popularity_score"].label = "امتیاز محبوبیت"
+        self.fields["staff_password"].help_text = "فقط برای حساب جدید. رمز حساب موجود از این فرم قابل تغییر نیست."
+        if self.instance.pk:
+            for win in self.instance.peak_windows.filter(weekday__isnull=True).order_by("pk"):
+                group = "women" if win.gender == "female" else "men"
                 if win.slot in (1, 2):
-                    self.fields[f"{gender}_off_peak_start_{win.slot}"].initial = win.start_time
-                    self.fields[f"{gender}_off_peak_end_{win.slot}"].initial = win.end_time
-        if not self.is_bound:
-            sched = self.instance.working_schedule() if self.instance.pk else None
+                    self.original_windows.setdefault((group, win.slot), (win.start_time, win.end_time))
+            sched = self.instance.working_schedule()
             if sched:
                 self.fields["work_days"].initial = sorted(sched[0])
-                if self.instance.gender in ("men", "women"):
-                    self.initial[f"{self.instance.gender}_open_time"] = sched[1]
-                    self.initial[f"{self.instance.gender}_close_time"] = sched[2]
-            else:
-                self.fields["work_days"].initial = ["6", "0", "1", "2", "3", "4"]
+        else:
+            self.fields["work_days"].initial = ["6", "0", "1", "2", "3", "4"]
+
+        for group, model_gender in (("men","male"),("women","female")):
+            schedule = self.instance.working_schedule(model_gender) if self.instance.pk else None
+            if schedule is None and self.instance.pk:
+                base = self.instance.working_schedule()
+                raw_days = getattr(self.instance, group + "_work_days")
+                own_open = getattr(self.instance, group + "_open_time")
+                own_close = getattr(self.instance, group + "_close_time")
+                if raw_days is not None or base is not None or (own_open is not None and own_close is not None):
+                    days = set(d for d in raw_days.split(",") if d) if raw_days is not None else (base[0] if base else set())
+                    schedule = (days, own_open if own_open is not None and own_close is not None else (base[1] if base else None),
+                                own_close if own_open is not None and own_close is not None else (base[2] if base else None))
+            days = sorted(schedule[0]) if schedule is not None else []
+            if not self.instance.pk:
+                days = ["6", "0", "1", "2", "3", "4"]
+            self.original_days[group] = getattr(self.instance, group + "_work_days")
+            self.original_schedule[group] = schedule
+            if schedule is not None:
+                for i,suffix in ((1,"open_time"),(2,"close_time")):
+                    key = f"{group}_{suffix}"
+                    if self.initial.get(key) is None:
+                        self.initial[key] = schedule[i]
+            self.fields[group + "_work_days"].initial = days
+            for slot in (1,2):
+                start, end = self.original_windows.get((group,slot),(None,None))
+                self.fields[f"{group}_off_peak_start_{slot}"].initial = start
+                self.fields[f"{group}_off_peak_end_{slot}"].initial = end
+                price_key = group + "_off_peak_price" + ("_2" if slot==2 else "")
+                self.original_slot_prices[(group,slot)] = getattr(self.instance, price_key)
+            if self.is_bound and group not in self.active_genders:
+                for key in (group + "_work_days", group + "_work_days_present", group + "_visit_price",
+                            group + "_open_time", group + "_close_time", group + "_off_peak_price",
+                            group + "_off_peak_price_2", group + "_off_peak_start_1", group + "_off_peak_end_1",
+                            group + "_off_peak_start_2", group + "_off_peak_end_2"):
+                    self.fields[key].disabled = True
+                    # Inactive legacy fallback times must not be written into
+                    # the group's actual stored fields.
+                    if key in (group + "_open_time", group + "_close_time"):
+                        self.initial[key] = getattr(self.instance, key)
+
+        self.sports_requested = self.is_bound and ("sports" in self.data or "sports_present" in self.data or bool(self.data.get("new_sports")))
+        self.facilities_requested = self.is_bound and ("facilities" in self.data or "facilities_present" in self.data or bool(self.data.get("new_facilities")))
 
     def tariff_groups(self):
         for gender, label in (("men", "آقایان"), ("women", "بانوان")):
@@ -405,14 +469,49 @@ class GymForm(forms.ModelForm):
             raise forms.ValidationError("آدرس اجباری است.")
         return address
 
-    def clean_phone(self):
-        phone = (self.cleaned_data.get("phone") or "").strip()
-        if not phone:
-            raise forms.ValidationError("شماره تماس ۱ اجباری است.")
+    def _contact_phone(self, name, optional=False):
+        import re
+        phone = (self.cleaned_data.get(name) or "").strip().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+        if not phone and optional:
+            return ""
+        if self.instance.pk and phone == getattr(self.instance, name):
+            return phone
+        phone = re.sub(r"[\s()\-]", "", phone)
+        if not re.fullmatch(r"\+?[0-9]{6,15}", phone):
+            raise forms.ValidationError("شماره تماس معتبر وارد کنید.")
         return phone
 
+    def clean_phone(self):
+        return self._contact_phone("phone")
+
     def clean_phone_secondary(self):
-        return (self.cleaned_data.get("phone_secondary") or "").strip()
+        return self._contact_phone("phone_secondary", optional=True)
+
+    def clean_agreed_visit_price(self):
+        value = self.cleaned_data.get("agreed_visit_price")
+        return self.instance.agreed_visit_price if value is None else value
+
+    def clean_off_peak_percent(self):
+        value = self.cleaned_data.get("off_peak_percent")
+        return self.instance.off_peak_percent if value is None else value
+
+    def clean_off_peak_price(self):
+        if "off_peak_price" not in self.data:
+            return self.instance.off_peak_price
+        return self.cleaned_data.get("off_peak_price")
+
+    def clean_new_sports(self):
+        return self._clean_inline_names("new_sports")
+
+    def clean_new_facilities(self):
+        return self._clean_inline_names("new_facilities")
+
+    def _clean_inline_names(self, field):
+        import re
+        items = [x.strip() for x in re.split("[,،]", (self.cleaned_data.get(field) or "")) if x.strip()]
+        if any(len(x)>100 for x in items) or len(items)>50:
+            raise forms.ValidationError("حداکثر ۵۰ مورد، با حداکثر ۱۰۰ نویسه برای هر مورد مجاز است.")
+        return ",".join(dict.fromkeys(items))
 
     def clean_cover_image(self):
         image = self.cleaned_data.get("cover_image")
@@ -423,118 +522,190 @@ class GymForm(forms.ModelForm):
         return image
 
     def clean(self):
+        import math
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+        from accounts.otp import normalize_phone
+        from .gym_admin_forms import active_groups, fits_window, relative_window
         cleaned = super().clean()
-
         loc = (cleaned.get("location_input") or "").strip()
-        lat = cleaned.get("latitude")
-        lng = cleaned.get("longitude")
+        lat, lng = cleaned.get("latitude"), cleaned.get("longitude")
         if loc:
             parsed = parse_lat_lng(loc)
-            if not parsed:
-                self.add_error(
-                    "location_input",
-                    "مختصات از لینک استخراج نشد. لینک کامل گوگل‌مپ/نشان یا «lat, lng» وارد کنید.",
-                )
+            if parsed:
+                cleaned["latitude"], cleaned["longitude"] = lat,lng = parsed
             else:
-                cleaned["latitude"], cleaned["longitude"] = parsed
-                lat, lng = parsed
-        if lat is None or lng is None:
-            self.add_error(
-                "location_input",
-                "موقعیت اجباری است: لینک نقشه را paste کنید یا lat و lng را پر کنید.",
-            )
+                self.add_error("location_input", "مختصات از لینک استخراج نشد. لینک کامل یا lat, lng وارد کنید.")
+        if lat is None or lng is None or not all(math.isfinite(v) for v in (lat,lng)) or not (-90<=lat<=90 and -180<=lng<=180):
+            self.add_error("location_input", "مختصات معتبر موقعیت باشگاه اجباری است.")
 
         group = cleaned.get("gender")
-        if group in ("men", "women"):
-            for suffix in ("open_time", "close_time"):
-                key = f"{group}_{suffix}"
+        self.active_genders = active_groups(group)
+        self.legacy_special_gender = None
+        self.day_values = {}
+        parts = []
+        all_days = set()
+        primary_group = "women" if group=="women" else "men"
+        for gender in self.active_genders:
+            explicit_days = gender + "_work_days_present" in self.data or gender + "_work_days" in self.data
+            if explicit_days:
+                days = cleaned.get(gender+"_work_days") or []
+                value = ",".join(d for d,_ in WEEKDAY_FA if d in days)
+            elif "work_days" in self.data:
+                days = cleaned.get("work_days") or []
+                value = ",".join(d for d,_ in WEEKDAY_FA if d in days)
+            elif self.original_days[gender] is not None:
+                value = self.original_days[gender]
+                days = [d for d in value.split(",") if d]
+            else:
+                schedule = self.original_schedule[gender]
+                days = sorted(schedule[0]) if schedule else ["6","0","1","2","3","4"]
+                value = None
+            self.day_values[gender] = value
+            self.gender_days[gender] = days
+            all_days.update(days)
+            open_key, close_key = gender+"_open_time", gender+"_close_time"
+            for key, suffix in ((open_key,"open_time"), (close_key,"close_time")):
                 if key not in self.data:
-                    cleaned[key] = cleaned.get(f"work_{suffix}")
-        days = cleaned.get("work_days") or []
-        primary_group = "women" if group == "women" else "men"
-        open_t = cleaned.get(f"{primary_group}_open_time")
-        close_t = cleaned.get(f"{primary_group}_close_time")
-        if open_t and close_t:
-            cleaned["working_hours"] = _format_working_hours(days, open_t, close_t)
-            if group == "both" and cleaned.get("women_open_time") and cleaned.get("women_close_time"):
-                cleaned["working_hours"] = (
-                    "آقایان " + cleaned["working_hours"] + "، بانوان " +
-                    _format_working_hours(days, cleaned["women_open_time"], cleaned["women_close_time"])
-                )
-            # ذخیرهٔ ساخت‌یافته برای محاسبهٔ «الان باز است»
-            self.instance.work_days = ",".join(str(d) for d in days)
-            self.instance.open_time, self.instance.close_time = open_t, close_t
-        primary = cleaned.get("primary_contact") or Gym.PRIMARY_CONTACT_PHONE
-        secondary = cleaned.get("phone_secondary") or ""
-        if primary == Gym.PRIMARY_CONTACT_SECONDARY and not secondary:
-            self.add_error(
-                "primary_contact",
-                "برای انتخاب شماره ۲ به‌عنوان پیش‌فرض، ابتدا شماره تماس ۲ را وارد کنید.",
-            )
-
-        sports = cleaned.get("sports")
-        new_sports = (cleaned.get("new_sports") or "").strip()
-        if not self.instance.pk and (not sports or len(sports) == 0) and not new_sports:
-            self.add_error(
-                "sports",
-                "حداقل یک رشته از لیست انتخاب کنید یا در فیلد «رشته‌های جدید» بنویسید.",
-            )
-
-        active_genders = ("men", "women") if cleaned.get("gender") == "both" else (("women",) if cleaned.get("gender") == "women" else ("men",))
-        for gender in active_genders:
-            opening, closing = f"{gender}_open_time", f"{gender}_close_time"
+                    if group in ("men","women") and "work_"+suffix in self.data:
+                        cleaned[key] = cleaned.get("work_"+suffix)
+                    elif self.instance.pk and self.original_schedule[gender] is not None:
+                        cleaned[key] = self.original_schedule[gender][1 if suffix=="open_time" else 2]
+            opening, closing = cleaned.get(open_key), cleaned.get(close_key)
+            ordinary_key = gender + "_visit_price"
+            if ordinary_key not in self.data and self.instance.pk:
+                cleaned[ordinary_key] = getattr(self.instance, ordinary_key)
+            if cleaned.get(ordinary_key) is None and ordinary_key not in self.errors:
+                legacy_actual = self.instance.pk and getattr(self.instance,ordinary_key) is None and (cleaned.get("agreed_visit_price") or 0)>0
+                if not legacy_actual:
+                    self.add_error(ordinary_key, "قیمت عادی را وارد کنید.")
+            if days or opening is not None or closing is not None:
+                if opening is None and open_key not in self.errors:
+                    self.add_error(open_key, "شروع ساعت کاری را وارد کنید.")
+                if closing is None and close_key not in self.errors:
+                    self.add_error(close_key, "پایان ساعت کاری را وارد کنید.")
+                if opening is not None and opening == closing:
+                    self.add_error(close_key, "شروع و پایان ساعات کاری باید متفاوت باشند.")
+            label = "آقایان" if gender=="men" else "بانوان"
+            if not days and value == "":
+                part = "بدون روز کاری ثابت"
+            else:
+                ordered = [d for d,_ in WEEKDAY_FA if d in days]
+                part = _format_working_hours(ordered,opening,closing)
+            if part:
+                parts.append(label+" "+part if group=="both" else part)
             windows = []
-            for price, start, end in [
-                (f"{gender}_visit_price", opening, closing),
-                (f"{gender}_off_peak_price", f"{gender}_off_peak_start_1", f"{gender}_off_peak_end_1"),
-                (f"{gender}_off_peak_price_2", f"{gender}_off_peak_start_2", f"{gender}_off_peak_end_2"),
-            ]:
-                for key in (price, start, end):
-                    if cleaned.get(key) is None and key not in self.errors:
-                        self.add_error(key, "این فیلد الزامی است.")
-                if not cleaned.get(start) or not cleaned.get(end) or start == opening:
+            for slot in (1,2):
+                price_key = gender+"_off_peak_price"+("_2" if slot==2 else "")
+                start_key,end_key = f"{gender}_off_peak_start_{slot}",f"{gender}_off_peak_end_{slot}"
+                requested = any(key in self.data for key in (price_key,start_key,end_key))
+                self.slot_requested[(gender,slot)] = requested
+                old = self.original_windows.get((gender,slot))
+                if not requested:
+                    cleaned[price_key] = self.original_slot_prices[(gender,slot)]
+                    cleaned[start_key], cleaned[end_key] = old or (None,None)
+                price,start,end = cleaned.get(price_key),cleaned.get(start_key),cleaned.get(end_key)
+                self.general_windows[(gender,slot)] = None
+                if start is None and end is None:
+                    # Price-only is validated jointly against weekday windows.
                     continue
-                def minutes(key):
-                    t = cleaned[key]
-                    return t.hour * 60 + t.minute
+                for key in (price_key,start_key,end_key):
+                    unchanged_fallback = key == price_key and self.original_slot_prices[(gender,slot)] is None and old == (start,end)
+                    if cleaned.get(key) is None and key not in self.errors and not unchanged_fallback:
+                        self.add_error(key, "مبلغ، شروع و پایان بازه باید کامل باشند.")
+                if start is None or end is None:
+                    continue
+                self.general_windows[(gender,slot)] = (start,end, (start,end)!=old)
+                if start==end:
+                    self.add_error(end_key, "شروع و پایان بازه باید متفاوت باشند.")
+                    continue
+                if opening is None or closing is None or not fits_window(opening,closing,start,end):
+                    self.add_error(end_key, "بازه باید داخل ساعت کاری باشد.")
+                    continue
+                offset,duration = relative_window(opening,start,end)
+                if any(offset < right and left < offset+duration for left,right in windows):
+                    self.add_error(start_key, "دو بازه کم‌تردد نباید هم‌پوشانی داشته باشند.")
+                windows.append((offset,offset+duration))
 
-                origin = minutes(opening) if cleaned.get(opening) else 0
-                offset = (minutes(start) - origin) % 1440
-                duration = (minutes(end) - minutes(start)) % 1440
-                if not duration:
-                    self.add_error(end, "شروع و پایان بازه باید متفاوت باشند.")
-                elif cleaned.get(opening) and cleaned.get(closing) and offset + duration > ((minutes(closing) - origin) % 1440 or 1440):
-                    self.add_error(end, "بازه باید داخل ساعت کاری باشد.")
-                elif any(offset < right and left < offset + duration for left, right in windows):
-                    self.add_error(start, "دو بازه کم‌تردد نباید هم‌پوشانی داشته باشند.")
-                else:
-                    windows.append((offset, offset + duration))
-        if cleaned.get("special_day") and (not cleaned.get("special_open_time") or not cleaned.get("special_close_time")):
-            self.add_error("special_open_time", "شروع و پایان این روز را وارد کنید.")
-        if (cleaned.get("special_open_time") or cleaned.get("special_close_time")) and not cleaned.get("special_day"):
+        if parts:
+            cleaned["working_hours"] = "، ".join(parts)
+        else:
+            cleaned["working_hours"] = self.instance.working_hours or ""
+        self.shared_days = ",".join(d for d,_ in WEEKDAY_FA if d in all_days)
+        self.shared_open_time = cleaned.get(primary_group+"_open_time")
+        self.shared_close_time = cleaned.get(primary_group+"_close_time")
+
+        primary = cleaned.get("primary_contact") or Gym.PRIMARY_CONTACT_PHONE
+        if primary == Gym.PRIMARY_CONTACT_SECONDARY and not cleaned.get("phone_secondary"):
+            self.add_error("primary_contact", "برای انتخاب شماره ۲، ابتدا شماره تماس ۲ را وارد کنید.")
+
+        if self.instance.pk and not ("sports" in self.data or "sports_present" in self.data):
+            cleaned["sports"] = self.instance.sports.all()
+        if self.instance.pk and not ("facilities" in self.data or "facilities_present" in self.data):
+            cleaned["facilities"] = self.instance.facilities.all()
+        if (not self.instance.pk or self.sports_requested) and not cleaned.get("sports") and not cleaned.get("new_sports"):
+            self.add_error("sports", "حداقل یک رشته ورزشی انتخاب کنید یا بنویسید.")
+
+        day = cleaned.get("special_day")
+        special_open,special_close = cleaned.get("special_open_time"),cleaned.get("special_close_time")
+        if day:
+            if not special_open or not special_close:
+                self.add_error("special_open_time", "شروع و پایان این روز را وارد کنید.")
+            elif special_open==special_close:
+                self.add_error("special_close_time", "شروع و پایان باید متفاوت باشند.")
+            selected_gender = cleaned.get("special_gender") if group=="both" else ("female" if group=="women" else "male")
+            if selected_gender not in ("male","female"):
+                self.add_error("special_gender", "گروه این روز را انتخاب کنید.")
+            else:
+                self.legacy_special_gender = selected_gender
+        elif special_open or special_close:
             self.add_error("special_day", "روز را انتخاب کنید.")
-        # اعتبارسنجی کارمند (اگر هر فیلدی پر شده)
-        staff_phone = (cleaned.get("staff_phone") or "").strip()
-        staff_name = (cleaned.get("staff_full_name") or "").strip()
-        staff_pass = cleaned.get("staff_password") or ""
-        staff_role = cleaned.get("staff_role") or ""
-        any_staff = any([staff_phone, staff_name, staff_pass, staff_role])
-        if any_staff:
-            if not staff_phone:
-                self.add_error("staff_phone", "موبایل کارمند لازم است.")
-            if not staff_name:
-                self.add_error("staff_full_name", "نام کارمند لازم است.")
-            if not staff_role:
-                self.add_error("staff_role", "نقش کارمند را انتخاب کنید.")
-            if not staff_pass and not User.objects.filter(phone_number=staff_phone).exists():
-                self.add_error(
-                    "staff_password",
-                    "برای کاربر جدید رمز عبور لازم است (حداقل ۶ کاراکتر).",
-                )
-            gender = cleaned.get("staff_gender")
-            if not gender and not User.objects.filter(phone_number=staff_phone).exists():
-                self.add_error("staff_gender", "جنسیت کارمند جدید اجباری است.")
 
+        # New account provisioning and attaching existing accounts are distinct.
+        raw_phone = cleaned.get("staff_phone") or ""
+        staff_name = cleaned.get("staff_full_name") or ""
+        password = cleaned.get("staff_password") or ""
+        role = cleaned.get("staff_role") or ""
+        username = cleaned.get("staff_username") or ""
+        staff_gender = cleaned.get("staff_gender") or ""
+        self.staff_existing_id = None
+        if any([raw_phone,staff_name,password,role,username,staff_gender]):
+            if not raw_phone:
+                self.add_error("staff_phone", "موبایل کارمند لازم است.")
+            else:
+                try:
+                    cleaned["staff_phone"] = phone = normalize_phone(raw_phone)
+                except DRFValidationError:
+                    self.add_error("staff_phone", "شماره موبایل معتبر وارد کنید.")
+                    phone = None
+                if phone:
+                    existing = User.objects.filter(phone_number=phone).first()
+                    if existing:
+                        self.staff_existing_id = existing.pk
+                        if existing.is_staff or existing.is_superuser or not existing.is_active:
+                            self.add_error("staff_phone", "این حساب برای اتصال به باشگاه مجاز نیست.")
+                        if password:
+                            self.add_error("staff_password", "برای اتصال کاربر موجود نباید رمز عبور وارد شود.")
+                        if username and username != existing.username:
+                            self.add_error("staff_username", "نام کاربری حساب موجود قابل تغییر نیست.")
+                    else:
+                        if not staff_name:
+                            self.add_error("staff_full_name", "نام کارمند جدید لازم است.")
+                        if not staff_gender:
+                            self.add_error("staff_gender", "جنسیت کارمند جدید لازم است.")
+                        if not password:
+                            self.add_error("staff_password", "برای کاربر جدید رمز عبور معتبر لازم است.")
+                        else:
+                            candidate = User(phone_number=phone, full_name=staff_name, username=username or None, gender=staff_gender)
+                            try:
+                                validate_password(password, candidate)
+                            except DjangoValidationError as exc:
+                                self.add_error("staff_password", exc)
+                        if username and User.objects.filter(username=username).exists():
+                            self.add_error("staff_username", "نام کاربری قبلاً استفاده شده است.")
+            if not role:
+                self.add_error("staff_role", "نقش کارمند را انتخاب کنید.")
         return cleaned
 
     def _create_inline_sports(self):
@@ -543,18 +714,15 @@ class GymForm(forms.ModelForm):
             return []
         category = SportCategory.objects.order_by("id").first()
         if not category:
-            category = SportCategory.objects.create(title="عمومی", slug="general")
+            category, _ = SportCategory.objects.get_or_create(slug="general", defaults={"title":"عمومی"})
         created = []
         for part in raw.split(","):
             name = part.strip()
             if not name:
                 continue
-            sport, _ = Sport.objects.get_or_create(
-                name=name, defaults={"category": category}
-            )
-            if sport.category_id is None:
-                sport.category = category
-                sport.save(update_fields=["category"])
+            sport = Sport.objects.filter(name__iexact=name).order_by("pk").first()
+            if sport is None:
+                sport = Sport.objects.create(name=name, category=category)
             created.append(sport)
         return created
 
@@ -567,92 +735,106 @@ class GymForm(forms.ModelForm):
             title = part.strip()
             if not title:
                 continue
-            fac, _ = GymFacility.objects.get_or_create(title=title)
+            fac = GymFacility.objects.filter(title__iexact=title).order_by("pk").first()
+            if fac is None:
+                fac = GymFacility.objects.create(title=title)
             created.append(fac)
         return created
 
     def _create_staff(self, gym):
-        phone = (self.cleaned_data.get("staff_phone") or "").strip()
+        phone = self.cleaned_data.get("staff_phone")
         if not phone:
             return None
-        role = self.cleaned_data.get("staff_role") or "staff"
-        full_name = (self.cleaned_data.get("staff_full_name") or "").strip()
-        username = (self.cleaned_data.get("staff_username") or "").strip() or None
-        password = self.cleaned_data.get("staff_password") or ""
-        gender = self.cleaned_data.get("staff_gender") or "male"
-
-        user = User.objects.filter(phone_number=phone).first()
-        if user is None:
-            user = User(
-                phone_number=phone,
-                full_name=full_name,
-                username=username,
-                gender=gender,
-                is_active=True,
-            )
-            if password:
-                user.set_password(password)
-            else:
-                user.set_unusable_password()
-            user.save()
+        user = User.objects.select_for_update().filter(phone_number=phone).first()
+        if user is not None:
+            if user.pk != self.staff_existing_id or user.is_staff or user.is_superuser or not user.is_active or self.cleaned_data.get("staff_password"):
+                raise forms.ValidationError("حساب کارمند تغییر کرده یا برای اتصال مجاز نیست؛ صفحه را تازه‌سازی کنید.")
         else:
-            if full_name and not user.full_name:
-                user.full_name = full_name
-                user.save(update_fields=["full_name"])
-            if password:
-                user.set_password(password)
-                user.save(update_fields=["password"])
-
+            if self.staff_existing_id is not None:
+                raise forms.ValidationError("حساب کارمند تغییر کرده است؛ صفحه را تازه‌سازی کنید.")
+            user = User(
+                phone_number=phone, full_name=self.cleaned_data["staff_full_name"],
+                username=self.cleaned_data.get("staff_username") or None,
+                gender=self.cleaned_data["staff_gender"], is_active=True, is_staff_user=True,
+            )
+            user.set_password(self.cleaned_data["staff_password"])
+            user.save()
         access, created = GymStaffAccess.objects.get_or_create(
-            user=user,
-            gym=gym,
-            defaults={"role": role, "is_active": True},
+            user=user, gym=gym, defaults={"role":self.cleaned_data["staff_role"], "is_active":True},
         )
         if not created:
-            access.role = role
+            access.role = self.cleaned_data["staff_role"]
             access.is_active = True
-            access.save(update_fields=["role", "is_active"])
+            access.save(update_fields=["role","is_active"])
+        if not user.is_staff_user:
+            # This flag enables only the role-scoped gym panel and is an
+            # explicit consequence of attaching the account; never change
+            # its password, identity, is_staff or is_superuser.
+            user.is_staff_user = True
+            user.save(update_fields=["is_staff_user"])
         return access
 
     def save(self, commit=True):
         gym = super().save(commit=False)
-        lat = self.cleaned_data.get("latitude")
-        lng = self.cleaned_data.get("longitude")
-        if lat is not None:
-            gym.latitude = lat
-        if lng is not None:
-            gym.longitude = lng
-        wh = self.cleaned_data.get("working_hours")
-        if wh:
-            gym.working_hours = wh
+        for group in self.active_genders:
+            setattr(gym,group+"_work_days",self.day_values[group])
+        # Legacy inactive groups may have relied on the original shared
+        # schedule. Materialize only missing fallback values before changing
+        # the shared schedule, without overwriting explicit historical data.
+        if gym.pk:
+            new_legacy_days = set(self.shared_days.split(",")) - {""}
+            if not new_legacy_days and self.shared_open_time is not None and self.shared_close_time is not None:
+                new_legacy_days = set("0123456")
+            for group in ("men","women"):
+                old = self.original_schedule[group]
+                if group in self.active_genders or old is None:
+                    continue
+                if self.original_days[group] is None and set(old[0]) != new_legacy_days:
+                    setattr(gym,group+"_work_days",",".join(d for d,_ in WEEKDAY_FA if d in old[0]))
+                old_open,old_close = old[1:]
+                if (old_open,old_close)!=(self.shared_open_time,self.shared_close_time) and old_open is not None and old_close is not None:
+                    if getattr(gym,group+"_open_time") is None and getattr(gym,group+"_close_time") is None:
+                        setattr(gym,group+"_open_time",old_open)
+                        setattr(gym,group+"_close_time",old_close)
+        gym.work_days = self.shared_days
+        gym.open_time, gym.close_time = self.shared_open_time, self.shared_close_time
+        if not commit:
+            return gym
 
-        if commit:
+        from django.db import transaction
+        with transaction.atomic():
             gym.save()
             self.save_m2m()
-
             sports = list(self.cleaned_data.get("sports") or [])
             sports.extend(self._create_inline_sports())
-            if sports:
-                gym.sports.set(sports)
-
+            gym.sports.set(sports)
             facilities = list(self.cleaned_data.get("facilities") or [])
             facilities.extend(self._create_inline_facilities())
-            if facilities:
-                gym.facilities.set(facilities)
+            gym.facilities.set(facilities)
 
-            gym.peak_windows.filter(weekday__isnull=True).delete()
-            active_genders = ("men", "women") if gym.gender == "both" else (("women",) if gym.gender == "women" else ("men",))
-            for gender in active_genders:
-                for slot in (1, 2):
-                    start = self.cleaned_data.get(f"{gender}_off_peak_start_{slot}")
-                    end = self.cleaned_data.get(f"{gender}_off_peak_end_{slot}")
-                    if start and end:
-                        GymPeakWindow.objects.create(gym=gym, gender="female" if gender == "women" else "male", slot=slot, start_time=start, end_time=end, label=f"کم‌تردد {slot} {gender}")
-
-            day = self.cleaned_data.get("special_day")
-            if day:
-                group = self.cleaned_data.get("special_gender") if gym.gender == "both" else ("female" if gym.gender == "women" else "male")
-                GymDayHours.objects.update_or_create(gym=gym, weekday=int(day), gender=group or "male", defaults={"open_time": self.cleaned_data["special_open_time"], "close_time": self.cleaned_data["special_close_time"]})
+            for group in self.active_genders:
+                for slot in (1,2):
+                    if not self.slot_requested.get((group,slot)):
+                        continue
+                    rows = gym.peak_windows.filter(weekday__isnull=True, gender="female" if group=="women" else "male", slot=slot).order_by("pk")
+                    general = self.general_windows.get((group,slot))
+                    if general is None:
+                        rows.delete()
+                        continue
+                    start,end,changed = general
+                    row = rows.first()
+                    if row is None:
+                        GymPeakWindow.objects.create(gym=gym, gender="female" if group=="women" else "male", slot=slot,
+                                                     start_time=start,end_time=end,label=f"کم‌تردد {slot}")
+                    elif changed:
+                        row.start_time,row.end_time = start,end
+                        row.save(update_fields=["start_time","end_time"])
+                        # Do not silently drop duplicate legacy rows.
+            if self.cleaned_data.get("special_day"):
+                GymDayHours.objects.update_or_create(
+                    gym=gym,weekday=int(self.cleaned_data["special_day"]),gender=self.legacy_special_gender,
+                    defaults={"is_closed":False,"open_time":self.cleaned_data["special_open_time"],"close_time":self.cleaned_data["special_close_time"]},
+                )
             self._create_staff(gym)
         return gym
 

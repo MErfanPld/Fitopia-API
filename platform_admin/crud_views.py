@@ -14,9 +14,9 @@ from .forms import (
     FacilityForm,
     SportCategoryForm,
     SportForm,
-    UserCreateForm,
 )
 from .views import _paginate
+from .user_security import SafeUserCreateForm, may_manage_platform_account
 
 User = get_user_model()
 
@@ -26,7 +26,7 @@ User = get_user_model()
 @platform_staff_required
 @require_http_methods(["GET", "POST"])
 def user_create(request):
-    form = UserCreateForm(request.POST or None)
+    form = SafeUserCreateForm(request.POST or None, request.FILES or None, actor=request.user)
     if request.method == "POST" and form.is_valid():
         user = form.save()
         messages.success(request, f"کاربر «{user}» ایجاد شد.")
@@ -42,11 +42,18 @@ def user_create(request):
 @require_POST
 def user_delete(request, pk):
     user = get_object_or_404(User, pk=pk)
-    if user.is_superuser and not request.user.is_superuser:
-        messages.error(request, "اجازه حذف سوپریوزر را ندارید.")
+    if not may_manage_platform_account(request.user,user):
+        messages.error(request, "فقط مدیر کل می‌تواند حساب ادمین پلتفرم را حذف کند.")
         return redirect("platform_admin:user_detail", pk=pk)
     if user.pk == request.user.pk:
         messages.error(request, "نمی‌توانید خودتان را حذف کنید.")
+        return redirect("platform_admin:user_detail", pk=pk)
+    if user.is_superuser and not User.objects.filter(is_superuser=True, is_active=True).exclude(pk=user.pk).exists():
+        messages.error(request, "آخرین مدیر کل فعال قابل حذف نیست.")
+        return redirect("platform_admin:user_detail", pk=pk)
+    from gym_panel.models import GymStaffAccess
+    if user.subscriptions.exists() or GymStaffAccess.objects.filter(user=user).exists():
+        messages.error(request, "این کاربر دارای سابقه عملیاتی است؛ به جای حذف، حساب را غیرفعال کنید.")
         return redirect("platform_admin:user_detail", pk=pk)
     name = str(user)
     user.delete()

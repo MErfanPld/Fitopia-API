@@ -16,7 +16,8 @@ from tokens.models import GymToken
 
 from .jalali import jalali
 from .decorators import platform_staff_required
-from .forms import GymForm, GymStaffEditForm, LoginForm, PlanForm, TicketReviewForm, UserEditForm
+from .user_security import SafeUserEditForm, may_manage_platform_account
+from .forms import GymForm, GymStaffEditForm, LoginForm, PlanForm, TicketReviewForm
 
 User = get_user_model()
 
@@ -26,12 +27,14 @@ def _paginate(request, qs, per_page=20):
     return paginator.get_page(request.GET.get("page"))
 
 
-def _save_gallery(request, gym):
-    files = request.FILES.getlist("gallery_images")
+def _save_gallery(form, gym, created_rows):
+    """Use only the files that passed the bound GymForm."""
     count = 0
-    for f in files:
+    for f in form.cleaned_data.get("gallery_images", []):
         if f:
-            GymImage.objects.create(gym=gym, image=f)
+            row = GymImage(gym=gym, image=f)
+            created_rows.append(row)
+            row.save()
             count += 1
     return count
 
@@ -101,6 +104,7 @@ def login_view(request):
     return render(request, "platform_admin/login.html", {"form": form})
 
 
+@require_POST
 def logout_view(request):
     logout(request)
     messages.info(request, "با موفقیت خارج شدید.")
@@ -213,104 +217,162 @@ def users_list(request):
 @require_http_methods(["GET", "POST"])
 def user_detail(request, pk):
     user_obj = get_object_or_404(User, pk=pk)
-    if (
-        request.method == "POST"
-        and user_obj.is_superuser
-        and not request.user.is_superuser
-    ):
-        messages.error(request, "اجازه ویرایش سوپریوزر را ندارید.")
-        return redirect("platform_admin:user_detail", pk=pk)
-    form = UserEditForm(request.POST or None, instance=user_obj)
+    can_manage_user = may_manage_platform_account(request.user,user_obj)
+    form = SafeUserEditForm(request.POST or None, request.FILES or None, instance=user_obj, actor=request.user)
     if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "کاربر به‌روزرسانی شد.")
-        return redirect("platform_admin:user_detail", pk=pk)
+        with transaction.atomic():
+            if user_obj.is_superuser and not form.cleaned_data.get("is_active") and not User.objects.select_for_update().filter(is_superuser=True,is_active=True).exclude(pk=user_obj.pk).exists():
+                form.add_error("is_active","آخرین مدیر کل فعال قابل غیرفعال‌کردن نیست.")
+            else:
+                form.save()
+                messages.success(request, "کاربر به‌روزرسانی شد.")
+                return redirect("platform_admin:user_detail", pk=pk)
     subs = user_obj.subscriptions.select_related("plan").order_by("-created_at")[:20]
     return render(
         request,
         "platform_admin/user_detail.html",
-        {"obj": user_obj, "form": form, "subs": subs},
+        {"obj": user_obj, "form": form, "subs": subs, "can_manage_user": can_manage_user},
     )
 
 
 @platform_staff_required
 def gyms_list(request):
-    q = request.GET.get("q", "").strip()
-    qs = Gym.objects.annotate(staff_count=Count("staff_accesses")).order_by("name")
+    q = request.GET.get("q", "").strip()[:200]
+    gender = request.GET.get("gender", "")
+    status = request.GET.get("status", "")
+    popular = request.GET.get("popular", "")
+    sport = request.GET.get("sport", "")
+    qs = Gym.objects.annotate(
+        staff_count=Count("staff_accesses", distinct=True),
+        sport_count=Count("sports", distinct=True),
+        priced_sport_count=Count("prices__sport", distinct=True),
+    ).order_by("name", "pk")
     if q:
-        qs = qs.filter(Q(name__icontains=q) | Q(address__icontains=q) | Q(phone__icontains=q))
-    return render(
-        request,
-        "platform_admin/gyms_list.html",
-        {"page_obj": _paginate(request, qs), "q": q},
-    )
+        qs = qs.filter(Q(name__icontains=q) | Q(address__icontains=q) | Q(phone__icontains=q) | Q(phone_secondary__icontains=q))
+    if gender in {"men","women","both"}:
+        qs = qs.filter(gender=gender)
+    if status in {"open","closed"}:
+        qs = qs.filter(is_open=status=="open")
+    if popular in {"yes","no"}:
+        qs = qs.filter(is_popular=popular=="yes")
+    if sport.isascii() and sport.isdigit() and len(sport)<=10:
+        qs = qs.filter(sports__id=int(sport))
+    return render(request,"platform_admin/gyms_list.html", {
+        "page_obj":_paginate(request,qs), "q":q, "gender":gender,
+        "status":status, "popular":popular, "sport":sport,
+        "sports":Sport.objects.order_by("name"),
+    })
 
 
-@platform_staff_required
-@require_http_methods(["GET", "POST"])
-def gym_create(request):
-    form = GymForm(request.POST or None, request.FILES or None)
-    if request.method == "POST" and form.is_valid():
+def _save_gym_editor(form, sets):
+    from django.core.exceptions import ValidationError
+    from django.db import IntegrityError
+    from gym.models import GymBanner
+    from .gym_admin_forms import save_related
+
+    original_cover = ""
+    if form.instance.pk:
+        original_cover = Gym.objects.filter(pk=form.instance.pk).values_list("cover_image",flat=True).first() or ""
+    originals = dict(GymBanner.objects.filter(gym_id=form.instance.pk).values_list("pk","image")) if form.instance.pk else {}
+    gallery_rows = []
+    try:
         with transaction.atomic():
             gym = form.save()
-            n = _save_gallery(request, gym)
-        msg = f"باشگاه «{gym.name}» ایجاد شد."
-        if n:
-            msg += f" ({n} عکس آلبوم)"
-        if form.cleaned_data.get("staff_phone"):
-            msg += " کارمند نیز ثبت شد."
-        messages.success(request, msg)
-        return redirect("platform_admin:gym_detail", pk=gym.pk)
-    return render(
-        request,
-        "platform_admin/gym_form.html",
-        {"form": form, "title": "افزودن باشگاه", "gym": None, "images": [], "peaks": [], "staff": []},
-    )
+            count = _save_gallery(form,gym,gallery_rows)
+            save_related(gym,sets)
+        return gym,count
+    except Exception as exc:
+        # Storage writes occur outside the DB transaction. Remove only newly
+        # written, now-unreferenced files; never remove existing media.
+        fields = []
+        if "cover_image" in form.files:
+            fields.append((form.instance.cover_image,original_cover))
+        fields.extend((row.image,"") for row in gallery_rows)
+        for row in sets["banners"].forms:
+            if row.add_prefix("image") in row.files:
+                fields.append((row.instance.image,originals.get(row.instance.pk,"")))
+        for f, old in fields:
+            name = getattr(f,"name",None)
+            if name and name!=old and getattr(f,"_committed",False):
+                if not (Gym.objects.filter(cover_image=name).exists() or GymImage.objects.filter(image=name).exists()
+                        or GymBanner.objects.filter(image=name).exists()):
+                    try:
+                        f.storage.delete(name)
+                    except OSError:
+                        pass
+        if isinstance(exc,ValidationError):
+            form.add_error(None,exc)
+        elif isinstance(exc,(IntegrityError,OSError)):
+            form.add_error(None,"ذخیره انجام نشد؛ اطلاعات یا فایل تغییر کرده است. دوباره تلاش کنید.")
+        else:
+            raise
+        return None,0
+
+
+def _gym_editor_context(form, sets, gym=None):
+    if gym is None:
+        return {"form":form,"title":"افزودن باشگاه","gym":None,"images":[],"peaks":[],"staff":[],"day_schedules":[],**sets}
+    return {
+        "form":form,"title":f"ویرایش باشگاه: {gym.name}","gym":gym,
+        "staff":gym.staff_accesses.select_related("user").order_by("-created_at")[:50],
+        "images":list(gym.images.all()), "peaks":gym.peak_windows.filter(weekday__isnull=False),
+        "day_schedules":gym.day_schedules.order_by("weekday","gender"), **sets,
+    }
 
 
 @platform_staff_required
-@require_http_methods(["GET", "POST"])
-def gym_detail(request, pk):
-    gym = get_object_or_404(Gym, pk=pk)
-    form = GymForm(request.POST or None, request.FILES or None, instance=gym)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            form.save()
-            n = _save_gallery(request, gym)
-        msg = "باشگاه ذخیره شد."
-        if n:
-            msg += f" ({n} عکس جدید به آلبوم اضافه شد)"
-        if form.cleaned_data.get("staff_phone"):
-            msg += " کارمند ثبت/به‌روز شد."
-        messages.success(request, msg)
-        return redirect("platform_admin:gym_detail", pk=pk)
-    staff = gym.staff_accesses.select_related("user").order_by("-created_at")[:50]
-    images = list(gym.images.all())
-    peaks = gym.peak_windows.filter(weekday__isnull=False)
-    return render(
-        request,
-        "platform_admin/gym_form.html",
-        {
-            "form": form,
-            "title": f"ویرایش باشگاه: {gym.name}",
-            "gym": gym,
-            "staff": staff,
-            "images": images,
-            "peaks": peaks,
-            "day_schedules": gym.day_schedules.order_by("weekday", "gender"),
-        },
-    )
+@require_http_methods(["GET","POST"])
+def gym_create(request):
+    from .gym_admin_forms import editor_formsets, validate_related
+    form = GymForm(request.POST if request.method=="POST" else None,request.FILES if request.method=="POST" else None)
+    sets = editor_formsets(request,form)
+    if request.method=="POST" and validate_related(form,sets):
+        gym,count = _save_gym_editor(form,sets)
+        if gym:
+            message = f"باشگاه «{gym.name}» ایجاد شد."
+            if count:
+                message += f" ({count} عکس آلبوم)"
+            if form.cleaned_data.get("staff_phone"):
+                message += " کارمند نیز ثبت شد."
+            messages.success(request,message)
+            return redirect("platform_admin:gym_detail",pk=gym.pk)
+    return render(request,"platform_admin/gym_form.html",_gym_editor_context(form,sets))
+
+
+@platform_staff_required
+@require_http_methods(["GET","POST"])
+def gym_detail(request,pk):
+    from .gym_admin_forms import editor_formsets, validate_related
+    # Acquire the gym row lock before reading its current fields and related rows.
+    # This serializes changes through this editor, including general windows.
+    with transaction.atomic():
+        qs = Gym.objects.select_for_update() if request.method=="POST" else Gym.objects.all()
+        gym = get_object_or_404(qs,pk=pk)
+        form = GymForm(request.POST if request.method=="POST" else None,request.FILES if request.method=="POST" else None,instance=gym)
+        sets = editor_formsets(request,form)
+        if request.method=="POST" and validate_related(form,sets):
+            updated,count = _save_gym_editor(form,sets)
+            if updated:
+                message = "باشگاه ذخیره شد."
+                if count:
+                    message += f" ({count} عکس جدید به آلبوم اضافه شد)"
+                if form.cleaned_data.get("staff_phone"):
+                    message += " کارمند ثبت/به‌روز شد."
+                messages.success(request,message)
+                return redirect("platform_admin:gym_detail",pk=pk)
+        return render(request,"platform_admin/gym_form.html",_gym_editor_context(form,sets,gym))
 
 
 @platform_staff_required
 @require_POST
 def gym_delete(request, pk):
-    gym = get_object_or_404(Gym, pk=pk)
-    name = gym.name
-    if gym.payouts.exists():
-        messages.error(request, "باشگاه دارای سابقه پرداخت قابل حذف نیست.")
-        return redirect("platform_admin:gym_account", pk=pk)
-    gym.delete()
+    with transaction.atomic():
+        gym = get_object_or_404(Gym.objects.select_for_update(), pk=pk)
+        name = gym.name
+        if any(manager.exists() for manager in (gym.payouts,gym.weekly_settlements,gym.visits,gym.tokens,gym.customers)):
+            messages.error(request, "باشگاه دارای سابقه پرداخت، مراجعه، بلیت یا مشتری قابل حذف نیست.")
+            return redirect("platform_admin:gym_account", pk=pk)
+        gym.delete()
     messages.warning(request, f"باشگاه «{name}» حذف شد.")
     return redirect("platform_admin:gyms_list")
 
@@ -348,10 +410,12 @@ def gym_peak_delete(request, pk):
 @platform_staff_required
 @require_POST
 def gym_staff_delete(request, pk):
-    access = get_object_or_404(GymStaffAccess, pk=pk)
-    gym_id = access.gym_id
-    access.delete()
-    messages.warning(request, "دسترسی کارمند از باشگاه حذف شد.")
+    with transaction.atomic():
+        access = get_object_or_404(GymStaffAccess.objects.select_for_update(), pk=pk)
+        gym_id = access.gym_id
+        access.is_active = False
+        access.save(update_fields=["is_active"])
+    messages.warning(request, "دسترسی کارمند غیرفعال شد؛ سابقه آن حفظ شده است.")
     return redirect("platform_admin:gym_detail", pk=gym_id)
 
 
@@ -540,15 +604,28 @@ def gym_staff_edit(request, pk):
         "full_name": access.user.full_name, "role": access.role, "is_active": access.is_active,
     })
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            user = access.user
-            user.full_name = form.cleaned_data["full_name"]
-            if form.cleaned_data["password"]:
-                user.set_password(form.cleaned_data["password"])
-            user.save()
-            access.role = form.cleaned_data["role"]
-            access.is_active = form.cleaned_data["is_active"]
-            access.save(update_fields=["role", "is_active"])
-        messages.success(request, "اطلاعات و دسترسی کارمند ذخیره شد.")
-        return redirect("platform_admin:gym_detail", pk=access.gym_id)
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError
+        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+        password = form.cleaned_data["password"]
+        if not may_manage_platform_account(request.user,access.user):
+            form.add_error(None,"فقط مدیر کل می‌تواند حساب ادمین پلتفرم را ویرایش کند.")
+        elif password:
+            try: validate_password(password,access.user)
+            except ValidationError as exc: form.add_error("password",exc)
+        if not form.errors:
+            with transaction.atomic():
+                user = access.user
+                user.full_name = form.cleaned_data["full_name"]
+                if password:
+                    user.set_password(password)
+                user.save(update_fields=["full_name"] + (["password"] if password else []))
+                if password:
+                    for token in OutstandingToken.objects.filter(user=user):
+                        BlacklistedToken.objects.get_or_create(token=token)
+                access.role = form.cleaned_data["role"]
+                access.is_active = form.cleaned_data["is_active"]
+                access.save(update_fields=["role", "is_active"])
+            messages.success(request, "اطلاعات و دسترسی کارمند ذخیره شد.")
+            return redirect("platform_admin:gym_detail", pk=access.gym_id)
     return render(request, "platform_admin/gym_staff_edit.html", {"form": form, "access": access})

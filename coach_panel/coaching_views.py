@@ -237,7 +237,9 @@ class CoachReceiptReviewView(views.APIView):
     @transaction.atomic
     def post(self, request, gym_id, pk, action):
         coach = ensure_coach(request.user, gym_id)
-        r = get_object_or_404(PaymentReceipt.objects.select_for_update().select_related("student", "fee"), pk=pk, student__coach=coach)
+        # The fee is nullable. PostgreSQL rejects FOR UPDATE on the nullable
+        # side of an outer join; lock the receipt/student and use the fee ID.
+        r = get_object_or_404(PaymentReceipt.objects.select_for_update().select_related("student"), pk=pk, student__coach=coach)
         if r.status != "pending":
             raise ValidationError({"detail": "این فیش قبلاً بررسی شده است."})
         note = (request.data.get("note") or "")[:255]
@@ -245,7 +247,7 @@ class CoachReceiptReviewView(views.APIView):
             amount = int(request.data.get("amount") or r.amount)
             if amount <= 0:
                 raise ValidationError({"amount": "مبلغ نامعتبر است."})
-            r.payment = CoachPayment.objects.create(coach=coach, gym=coach.gym, student=r.student, fee=r.fee, amount=amount,
+            r.payment = CoachPayment.objects.create(coach=coach, gym=coach.gym, student=r.student, fee_id=r.fee_id, amount=amount,
                                                     paid_at=r.paid_at, method="card",
                                                     note=f"فیش کارت‌به‌کارت{f' — پیگیری {r.ref_number}' if r.ref_number else ''}"[:255])
             r.amount, r.status = amount, "approved"

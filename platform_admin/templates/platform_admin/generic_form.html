@@ -18,9 +18,39 @@
   {% endif %}
   <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-    <div class="form-section">
+    {% if request.resolver_match.url_name == 'landing_settings' %}
+      <div class="form-section"><div class="form-section-title"><i class="bi bi-play-btn"></i> ویدیوی آموزشی</div><div class="form-grid">
+        {% include "platform_admin/_field.html" with field=form.tutorial_video %}
+        {% include "platform_admin/_field.html" with field=form.tutorial_url %}
+      </div></div>
+      <div class="form-section"><div class="form-section-title"><i class="bi bi-telephone"></i> اطلاعات تماس</div><div class="form-grid">
+        {% include "platform_admin/_field.html" with field=form.contact_phone %}
+        {% include "platform_admin/_field.html" with field=form.contact_email %}
+        {% include "platform_admin/_field.html" with field=form.address %}
+      </div></div>
+      <div class="form-section"><div class="form-section-title"><i class="bi bi-share"></i> شبکه‌های اجتماعی</div><div class="form-grid">
+        {% include "platform_admin/_field.html" with field=form.instagram_url %}
+        {% include "platform_admin/_field.html" with field=form.telegram_url %}
+        {% include "platform_admin/_field.html" with field=form.x_url %}
+        {% include "platform_admin/_field.html" with field=form.linkedin_url %}
+      </div></div>
+      <div class="form-section"><div class="form-section-title"><i class="bi bi-shield-check"></i> نماد اعتماد</div><div class="form-grid">
+        {% include "platform_admin/_field.html" with field=form.enamad_url %}
+        {% include "platform_admin/_field.html" with field=form.enamad_image_url %}
+      </div></div>
+      <div class="form-section"><div class="form-section-title"><i class="bi bi-bar-chart"></i> نمایش آمار و باشگاه‌های همکار</div><div class="form-grid">
+        {% include "platform_admin/_field.html" with field=form.show_stats %}
+        {% include "platform_admin/_field.html" with field=form.stat_gyms %}
+        {% include "platform_admin/_field.html" with field=form.stat_users %}
+        {% include "platform_admin/_field.html" with field=form.stat_active_subscriptions %}
+        {% include "platform_admin/_field.html" with field=form.stat_visits %}
+        {% include "platform_admin/_field.html" with field=form.show_partner_gyms_auto %}
+      </div></div>
+    {% else %}
+    <div class="form-section"><div class="form-section-title"><i class="bi bi-list-check"></i> اطلاعات و تنظیمات</div><div class="form-grid">
       {% for field in form %}{% include "platform_admin/_field.html" with field=field %}{% endfor %}
-    </div>
+    </div></div>
+    {% endif %}
     <div class="form-actions">
       <button class="btn btn-fp px-4"><i class="bi bi-check2"></i> ذخیره</button>
       <a href="{% url back_url %}" class="btn btn-soft">انصراف</a>

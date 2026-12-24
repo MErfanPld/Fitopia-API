@@ -11,32 +11,35 @@
     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
     <div class="form-section">
       <div class="form-section-title"><i class="bi bi-info-circle"></i> مشخصات بسته</div>
-      <div class="row">
-        {% for field in form %}
-          {% if field.name == 'access' %}
-            </div></div>
-            <div class="form-section">
-            <fieldset>
-              <div class="form-section-title">دسترسی به باشگاه‌ها و رشته‌ها</div>
-              <legend class="form-label fw-semibold">{{ field.label }}</legend>
-              <p class="form-text">{{ field.help_text }}</p>
-              {{ field.errors }}
-              <input type="search" class="form-control mb-2" id="access-filter" placeholder="جستجوی باشگاه یا رشته" aria-label="جستجوی باشگاه یا رشته">
-              <div class="d-flex flex-wrap justify-content-between mb-3">
-                <label><input id="only-selected" type="checkbox"> فقط موارد انتخاب‌شده</label>
-                <span id="access-count" class="fw-bold" aria-live="polite"></span>
-              </div>
-              <div class="overflow-auto" style="max-height:24rem">
-                {{ field }}
-              </div>
-            </fieldset></div>
-            <div class="form-section"><div class="form-section-title">انتشار و ترتیب نمایش</div><div class="row">
-          {% else %}
-          <div class="{% if field.name == 'description' or field.name == 'name' %}col-12{% else %}col-12 col-md-6{% endif %}">{% include "platform_admin/_field.html" with field=field %}</div>
-          {% endif %}
-        {% endfor %}
+      <div class="form-grid">
+        {% include "platform_admin/_field.html" with field=form.name %}
+        {% include "platform_admin/_field.html" with field=form.description %}
+        {% include "platform_admin/_field.html" with field=form.price %}
+        {% include "platform_admin/_field.html" with field=form.duration_days %}
+        {% include "platform_admin/_field.html" with field=form.token_count %}
       </div>
     </div>
+    <div class="form-section">
+      <div class="form-section-title"><i class="bi bi-building"></i> دسترسی به باشگاه‌ها و رشته‌ها</div>
+      <fieldset{% if form.access.aria_describedby %} aria-describedby="{{ form.access.aria_describedby }}"{% endif %}>
+        <legend class="form-label fw-semibold">{{ form.access.label }} <span class="required-mark" aria-hidden="true">*</span></legend>
+        {% if form.access.help_text %}<p class="form-text" id="{{ form.access.auto_id }}_helptext">{{ form.access.help_text }}</p>{% endif %}
+        {% if form.access.errors %}<div class="field-error" id="{{ form.access.auto_id }}_error" role="alert">{{ form.access.errors }}</div>{% endif %}
+        <label for="access-filter" class="form-label">جستجوی باشگاه یا رشته</label>
+        <input type="search" class="form-control mb-2" id="access-filter" placeholder="نام باشگاه یا رشته">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <label><input id="only-selected" type="checkbox"> فقط موارد انتخاب‌شده</label>
+          <button type="button" class="btn btn-soft btn-sm" id="access-reset">پاک‌کردن فیلتر</button>
+          <span id="access-count" class="fw-bold" aria-live="polite"></span>
+        </div>
+        <div class="overflow-auto access-options" style="max-height:24rem">{{ form.access }}</div>
+        <p id="access-empty" class="form-text" hidden>مورد مطابق فیلتر وجود ندارد.</p>
+      </fieldset>
+    </div>
+    <div class="form-section"><div class="form-section-title"><i class="bi bi-eye"></i> انتشار و ترتیب نمایش</div><div class="form-grid">
+      {% include "platform_admin/_field.html" with field=form.is_active %}
+      {% include "platform_admin/_field.html" with field=form.order %}
+    </div></div>
     <div class="form-actions">
       <button class="btn btn-fp px-4"><i class="bi bi-check2"></i> ذخیره</button>
       <a href="{% url 'platform_admin:plans_list' %}" class="btn btn-soft">انصراف</a>
@@ -66,25 +69,27 @@
   const gymGroups = document.querySelectorAll('#id_access > div');
   const selectedOnly = document.getElementById('only-selected');
   function filterAccess() {
-    const query = accessFilter.value.trim().toLowerCase();
-    let count = 0;
+    const query = accessFilter.value.trim().toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک');
+    let count = 0, shown = 0;
     gymGroups.forEach(group => {
       const gymMatches = group.firstElementChild.textContent.toLowerCase().includes(query);
       let visible = false;
       group.querySelectorAll('input[type=checkbox]').forEach(box => {
         if (box.checked) count++;
-        const row = box.closest('label').parentElement;
+        const row = box.closest('label') || box.parentElement;
         row.hidden = (selectedOnly.checked && !box.checked) ||
           (!gymMatches && !row.textContent.toLowerCase().includes(query));
-        if (!row.hidden) visible = true;
+        if (!row.hidden) { visible = true; shown++; }
       });
       group.hidden = !visible;
     });
+    document.getElementById('access-empty').hidden = shown > 0;
     document.getElementById('access-count').textContent = count.toLocaleString('fa-IR') + ' دسترسی انتخاب شده';
   }
   accessFilter.addEventListener('input', filterAccess);
   selectedOnly.addEventListener('change', filterAccess);
   document.getElementById('id_access')?.addEventListener('change', filterAccess);
+  document.getElementById('access-reset').addEventListener('click', () => {accessFilter.value=''; selectedOnly.checked=false; filterAccess(); accessFilter.focus();});
   filterAccess();
   accessFilter.addEventListener('keydown', event => {
     if (event.key === 'Enter') event.preventDefault();

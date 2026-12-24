@@ -1,0 +1,51 @@
+<div class="gym-inline-row{% if row.errors or row.non_field_errors %} has-error{% endif %}" data-formset-row>
+  {% for hidden in row.hidden_fields %}
+    {{ hidden }}
+    {% if hidden.errors %}<div class="gym-errors" role="alert">{{ hidden.errors }}</div>{% endif %}
+  {% endfor %}
+  <div class="gym-inline-row-head">
+    <span class="gym-row-number" data-row-number>{{ row_number|default:"ردیف جدید" }}</span>
+    {% if row.DELETE %}
+      <label class="gym-inline-delete" for="{{ row.DELETE.id_for_label }}" title="این ردیف با ذخیرهٔ باشگاه حذف می‌شود">
+        {{ row.DELETE }} <span data-delete-text>حذف ردیف</span>
+      </label>
+    {% endif %}
+  </div>
+  <div class="gym-inline-row-fields" data-formset-fields>
+    {% if row.non_field_errors %}
+      <div class="gym-errors gym-grid-full" role="alert">{{ row.non_field_errors }}</div>
+    {% endif %}
+    {% for field in row.visible_fields %}
+      {% if field.name != "DELETE" %}
+        {% if field.name == "weekday" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="روز هفته" optional=True %}
+        {% elif field.name == "gender" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="گروه" optional=True %}
+        {% elif field.name == "open_time" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="شروع" optional=True %}
+        {% elif field.name == "close_time" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="پایان" optional=True %}
+        {% elif field.name == "start_time" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="شروع بازه" optional=True %}
+        {% elif field.name == "end_time" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="پایان بازه" optional=True %}
+        {% elif field.name == "slot" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="تعرفه کم‌تردد" optional=True %}
+        {% elif field.name == "session_price" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="تک‌جلسه (تومان)" optional=True %}
+        {% elif field.name == "monthly_price" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="ماهانه (تومان)" optional=True %}
+        {% elif field.name == "quarterly_price" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="سه‌ماهه (تومان)" optional=True %}
+        {% elif field.name == "yearly_price" %}
+          {% include "platform_admin/_gym_field.html" with field=field custom_label="سالانه (تومان)" optional=True %}
+        {% else %}
+          {% include "platform_admin/_gym_field.html" with field=field optional=True %}
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% if row.DELETE.errors %}<div class="gym-errors" role="alert">{{ row.DELETE.errors }}</div>{% endif %}
+  <p class="gym-inactive-notice" data-historical-notice hidden>این گروه فعلاً غیرفعال است؛ اطلاعات ثبت‌شده حفظ می‌شود. برای ویرایش، ابتدا گروه را در اطلاعات پایه فعال کنید.</p>
+  <p class="gym-delete-notice" data-delete-notice hidden>این ردیف در صورت ذخیره حذف می‌شود. برای بازگرداندن، تیک حذف را بردارید.</p>
+</div>

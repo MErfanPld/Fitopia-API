@@ -1,0 +1,33 @@
+{# Inline formsets: each row's hidden id, management data and errors preserved. #}
+{% if formset %}
+<details class="gym-subsection gym-formset{% if formset.total_error_count %} has-error{% endif %}"
+         id="{{ formset.prefix }}" data-formset data-prefix="{{ formset.prefix }}" data-max-num="{{ formset.max_num }}"
+         {% if formset.initial_form_count or formset.total_error_count or expanded %}open{% endif %}>
+  <summary>
+    <span class="gym-subsection-title"><i class="bi {{ icon|default:'bi-list-check' }}" aria-hidden="true"></i><span>{{ heading }}</span></span>
+    <span class="gym-subsection-meta">
+      {% if formset.total_error_count %}<span class="gym-error-badge">{{ formset.total_error_count }} خطا</span>{% endif %}
+      {% if formset.initial_form_count %}<span class="gym-count-badge">{{ formset.initial_form_count }} ثبت‌شده</span>{% else %}<span class="gym-count-badge">اختیاری</span>{% endif %}
+      <i class="bi bi-chevron-down gym-chevron" aria-hidden="true"></i>
+    </span>
+  </summary>
+  <div class="gym-subsection-body">
+    <p class="gym-hint">{{ hint }}</p>
+    {{ formset.management_form }}
+    {% if formset.management_form.errors %}<div class="gym-errors" role="alert">{{ formset.management_form.errors }}</div>{% endif %}
+    {% if formset.non_form_errors %}<div class="gym-errors" role="alert">{{ formset.non_form_errors }}</div>{% endif %}
+    <div class="gym-inline-list" data-formset-rows>
+      {% for row in formset %}
+        {% include "platform_admin/_gym_formset_row.html" with row=row row_number=forloop.counter %}
+      {% endfor %}
+    </div>
+    <template data-formset-template>
+      {% include "platform_admin/_gym_formset_row.html" with row=formset.empty_form row_number="ردیف جدید" %}
+    </template>
+    <button class="btn btn-soft gym-add-row" type="button" data-formset-add>
+      <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ add_label|default:"افزودن ردیف" }}
+    </button>
+    <span class="gym-hint ms-2" data-formset-message aria-live="polite"></span>
+  </div>
+</details>
+{% endif %}

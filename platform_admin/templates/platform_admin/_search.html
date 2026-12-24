@@ -1,5 +1,6 @@
-<form method="get" class="search-box" role="search">
+<form method="get" class="search-box search-with-submit" role="search">
   {% for k, v in hidden.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
   <i class="bi bi-search"></i>
   <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="{{ placeholder|default:'جستجو...' }}" aria-label="جستجو">
+  <button type="submit" class="btn btn-soft">جستجو</button>
 </form>

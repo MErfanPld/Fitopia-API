@@ -1,0 +1,24 @@
+<fieldset class="gym-choice-picker{% if field.errors %} has-error{% endif %}" data-choice-picker>
+  <legend id="{{ field.auto_id }}_label">{{ field.label }}</legend>
+  <div class="gym-choice-search">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <input class="form-control" type="search" data-choice-search aria-label="جستجو در {{ field.label }}" placeholder="جستجو در فهرست…" autocomplete="off">
+    <span class="gym-choice-count" data-choice-count aria-live="polite"></span>
+  </div>
+  <div class="gym-choice-list" data-choice-list>
+    {% for choice in field %}
+      <label class="gym-option" for="{{ choice.id_for_label }}" data-choice-item>
+        {{ choice.tag }}<span>{{ choice.choice_label }}</span>
+      </label>
+    {% empty %}
+      <p class="gym-hint m-0">موردی در فهرست موجود نیست. در قسمت پایین می‌توانید مورد جدید ثبت کنید.</p>
+    {% endfor %}
+    <p class="gym-hint m-0" data-choice-empty hidden>موردی مطابق جستجو یافت نشد.</p>
+  </div>
+  {% if field.help_text %}<p class="gym-hint mt-2 mb-0" id="{{ field.auto_id }}_help">{{ field.help_text }}</p>{% endif %}
+  {% if field.errors %}
+    <div class="gym-errors" id="{{ field.auto_id }}_errors" role="alert">
+      {% for error in field.errors %}<div><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ error }}</div>{% endfor %}
+    </div>
+  {% endif %}
+</fieldset>

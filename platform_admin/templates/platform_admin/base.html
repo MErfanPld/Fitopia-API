@@ -375,10 +375,126 @@
       .search-box { max-width: none; }
       .form-actions { position: static; }
     }
+
+    /* Shared responsive form and navigation defaults. */
+    [hidden] { display: none !important; }
+    .main, .page-body, .card-fp, .form-section, .stat-card, .table-wrap { min-width: 0; }
+    .page-body { padding-inline: clamp(.85rem, 2.2vw, 2rem); }
+    .sidebar { max-width: min(var(--side-w), 88vw); height: 100dvh; }
+    .sidebar .brand { position: relative; padding-inline-end: 2.5rem; }
+    .sidebar nav { min-height: 0; overscroll-behavior: contain; }
+    .sidebar-close { display: none; position: absolute; inset-inline-end: .75rem; top: .8rem; color: var(--fp-side-text); border: 0; background: rgba(255,255,255,.09); border-radius: 9px; width: 36px; height: 36px; align-items: center; justify-content: center; }
+    .sidebar .nav-section { margin: .25rem .25rem 0; border-top: 1px solid rgba(255,255,255,.07); padding: .8rem .7rem .35rem; }
+    .sidebar .nav-section:first-child { border-top: 0; margin-top: 0; }
+    .nav-link-fp { background: transparent; line-height: 1.65; min-height: 40px; }
+    .nav-link-fp.active { box-shadow: inset -3px 0 0 #f97316; }
+    .nav-link-fp i { flex: 0 0 1.25rem; }
+    .sidebar #menu-empty { color: var(--fp-side-muted); padding: .3rem .1rem; }
+    .crumbs { min-width: 0; }
+    .crumbs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .top-header > div { min-width: 0; }
+    .top-header > div:last-child { flex-shrink: 0; }
+    .page-head h2, .topbar h2 { overflow-wrap: anywhere; }
+    .page-head .sub { line-height: 1.7; max-width: 76ch; }
+    .page-actions, .row-actions { flex-wrap: wrap; }
+    .form-card { width: 100%; max-width: 100%; }
+    .form-section { padding: clamp(1rem, 2vw, 1.5rem); }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1rem; align-items: start; }
+    .form-grid > * { min-width: 0; }
+    .form-grid > .field-full { grid-column: 1 / -1; }
+    .field-wrap { position: relative; margin-bottom: .95rem; min-width: 0; }
+    .form-grid > .field-wrap { margin-bottom: 0; }
+    .field-wrap .form-label { display: block; line-height: 1.55; margin-bottom: .45rem; }
+    .field-wrap .form-control, .field-wrap .form-select { width: 100%; min-width: 0; min-height: 44px; }
+    .field-wrap textarea { min-height: 100px; resize: vertical; }
+    .field-wrap .form-text { margin-top: .5rem; overflow-wrap: anywhere; }
+    .field-wrap a { overflow-wrap: anywhere; }
+    .field-required, .required-mark { color: var(--fp-bad); }
+    .field-error { color: var(--fp-bad); line-height: 1.6; overflow-wrap: anywhere; }
+    .field-error p { margin: 0; }
+    .field-wrap [aria-invalid="true"] { border-color: var(--fp-bad); }
+    .field-wrap .form-check { min-height: 44px; padding-block: .4rem; margin-block: 0; }
+    .field-wrap .form-check-input { cursor: pointer; margin-top: .36rem; }
+    .field-wrap > fieldset { border: 0; padding: 0; min-width: 0; margin: 0; }
+    .field-choice-list > div:not(.form-text) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: .45rem; }
+    .field-choice-list > div > div { min-width: 0; }
+    .field-choice-list label { display: flex; align-items: flex-start; gap: .55rem; padding: .55rem .65rem; min-height: 42px; border: 1px solid var(--fp-border); border-radius: 9px; cursor: pointer; overflow-wrap: anywhere; }
+    .field-choice-list input[type=checkbox], .field-choice-list input[type=radio] { flex-shrink: 0; margin-top: .3rem; accent-color: var(--fp-primary); width: 1rem; height: 1rem; }
+    .field-choice-list label:focus-within { border-color: var(--fp-primary); }
+    .field-wrap input[type=file] { min-width: 0; max-width: 100%; }
+    .form-control[type=file] { white-space: normal; }
+    .form-section-title { overflow-wrap: anywhere; }
+    .form-actions .btn { min-height: 42px; }
+    .kv { grid-template-columns: minmax(80px, 130px) minmax(0, 1fr); align-items: start; }
+    .kv dd { overflow-wrap: anywhere; white-space: pre-line; }
+    .table-scroll { max-width: 100%; }
+    .table-modern td { overflow-wrap: anywhere; }
+    .table-modern td img { max-width: 100%; height: auto; }
+    .table-modern td .row-actions { justify-content: flex-start; }
+    .search-box { min-width: min(200px, 100%); }
+    .search-with-submit { display: flex; gap:.35rem; }
+    .search-with-submit .form-control { flex: 1 1 0; min-width: 0; }
+    .search-with-submit button { flex: 0 0 auto; }
+    .tag, .badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    .bubble, .pre-box { overflow-wrap: anywhere; }
+    .table-modern.stack td:empty { padding: 0; }
+    .table-modern.stack td.actions:has(.row-actions:empty) { display: none; }
+    .toast-close { border: 0; background: transparent; color: var(--fp-muted); padding: .2rem; line-height: 1; border-radius: 5px; }
+    .toast-fp { overflow-wrap: anywhere; }
+    .toast-fp .bi { flex-shrink: 0; }
+    .pagination { flex-wrap: wrap; row-gap: .35rem; }
+    .pagination .page-link { min-width: 34px; min-height: 34px; text-align: center; }
+    .login-card { max-width: 460px; }
+    .login-card .form-control { min-height: 46px; }
+    .login-card .mobile-brand { display: none; }
+    .login-card .input-group { flex-wrap: nowrap; }
+    .login-card .input-group > .form-control { min-width: 0; }
+    .login-card .login-title { line-height: 1.45; }
+    @media (max-width: 991.98px) {
+      .sidebar-close { display: flex; }
+      body.sidebar-open { overflow: hidden; }
+      .page-body { padding-inline: 1rem; }
+      .table-modern.stack thead { display: table-header-group; position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+      .table-modern.stack tbody tr { padding: .8rem; border-bottom: 1px solid var(--fp-border); }
+      .table-modern.stack td { gap: .7rem; font-size: .85rem; min-width: 0; }
+      .table-modern.stack td::before { max-width: 42%; color: var(--fp-muted); direction: rtl; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+      .table-modern.stack td[dir="ltr"] { flex-direction: row-reverse; text-align: left; }
+      .table-modern.stack td[colspan] { display: block; text-align: center; }
+      .table-modern.stack td[colspan]::before, .table-modern.stack td.actions::before { display: none; }
+      .table-modern.stack td.actions { padding-top: .75rem; margin-top: .25rem; border-top: 1px dashed var(--fp-border); }
+      .table-modern.stack .row-actions { flex-wrap: wrap; gap: .55rem; }
+      .table-modern.stack .row-actions .btn-icon { width: 42px; height: 42px; }
+      .table-modern.stack .row-actions .btn { min-height: 40px; }
+      .stat-card .n { font-size: clamp(1.05rem, 4vw, 1.55rem); word-break: break-word; }
+      .form-actions { position: static; }
+      .menu-btn, .theme-btn { flex-shrink: 0; }
+      .search-box { max-width: 100%; }
+    }
+    @media (max-width: 575.98px) {
+      .form-grid { grid-template-columns: minmax(0, 1fr); }
+      .page-body { padding-inline: .75rem; }
+      .page-head { align-items: stretch; }
+      .page-head h2, .topbar h2 { font-size: 1.12rem; }
+      .page-actions > .btn { min-height: 40px; }
+      .top-header { padding: .65rem .75rem; }
+      .top-header .crumbs { font-size: .82rem; }
+      .top-header .crumbs .crumb-home, .top-header .crumbs .crumb-separator { display: none; }
+      .form-actions { padding: .75rem; gap: .5rem; }
+      .form-actions > .btn { flex: 1 1 auto; }
+      .card-fp { padding: .95rem; }
+      .stat-card { padding: .85rem; }
+      .login-side { padding: 3.8rem 1rem 1.5rem; }
+      .login-card { padding: 1.35rem; }
+    }
+    @media (max-width: 860px) {
+      .login-card .mobile-brand { display: flex; align-items: center; gap: .7rem; margin-bottom: 1.4rem; padding-bottom: 1rem; border-bottom: 1px solid var(--fp-border); }
+      .login-card .mobile-brand .login-logo { margin: 0; flex: 0 0 auto; width: 48px; height: 48px; font-size: 1.25rem; border-radius: 12px; }
+    }
   </style>
   <script>
     (function () {
-      var t = localStorage.getItem('fp-theme') || 'light';
+      var t = 'light';
+      try { t = localStorage.getItem('fp-theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
       document.documentElement.setAttribute('data-theme', t);
       document.documentElement.setAttribute('data-bs-theme', t);
     })();
@@ -386,119 +502,125 @@
   {% block extra_css %}{% endblock %}
 </head>
 <body>
-{% if request.user.is_authenticated and request.user.is_staff %}
-<div class="side-overlay" id="sideOverlay" onclick="closeSide()"></div>
-<aside class="sidebar" id="sidebar">
+{% if request.user.is_authenticated and request.user.is_staff or request.user.is_authenticated and request.user.is_superuser %}
+<div class="side-overlay" id="sideOverlay" onclick="closeSide()" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="منوی مدیریت">
   <div class="brand">
     <div class="brand-logo"><i class="bi bi-activity"></i></div>
     <div>
       <h1>فیتوپیا</h1>
       <small>پنل مدیریت پلتفرم</small>
     </div>
+    <button type="button" class="sidebar-close" onclick="closeSide()" aria-label="بستن منو"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
   </div>
   <div class="px-3 pt-3">
     <input id="menu-search" type="search" class="form-control form-control-sm" aria-label="جستجو در منو" placeholder="جستجو در منو…">
-    <small id="menu-empty" hidden>بخشی پیدا نشد</small>
+    <small id="menu-empty" hidden role="status">بخشی پیدا نشد</small>
   </div>
-  <nav>
+  {% with name=request.resolver_match.url_name %}
+  <nav aria-label="بخش‌های پنل مدیریت">
     <div class="nav-section">نمای کلی</div>
-    <a href="{% url 'platform_admin:dashboard' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+    <a href="{% url 'platform_admin:dashboard' %}" class="nav-link-fp {% if name == 'dashboard' %}active{% endif %}">
       <i class="bi bi-speedometer2"></i> داشبورد
     </a>
 
     <div class="nav-section">کاربران و دسترسی</div>
-    <a href="{% url 'platform_admin:users_list' %}" class="nav-link-fp {% if 'user' in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:users_list' %}" class="nav-link-fp {% if name|slice:':5' == 'user_' or name == 'users_list' %}active{% endif %}">
       <i class="bi bi-people"></i> کاربران
     </a>
 
     <div class="nav-section">باشگاه و ورزش</div>
-    <a href="{% url 'platform_admin:gyms_list' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'gyms_list' or request.resolver_match.url_name == 'gym_create' or request.resolver_match.url_name == 'gym_detail' or request.resolver_match.url_name == 'gym_toggle_open' %}active{% endif %}">
+    <a href="{% url 'platform_admin:gyms_list' %}" class="nav-link-fp {% if name == 'gyms_list' or name|slice:':4' == 'gym_' and name != 'gym_owner_terms' %}active{% endif %}">
       <i class="bi bi-building"></i> باشگاه‌ها
     </a>
-    <a href="{% url 'platform_admin:facilities_list' %}" class="nav-link-fp {% if 'facilit' in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:facilities_list' %}" class="nav-link-fp {% if name|slice:':7' == 'facilit' %}active{% endif %}">
       <i class="bi bi-stars"></i> امکانات باشگاه
     </a>
-    <a href="{% url 'platform_admin:categories_list' %}" class="nav-link-fp {% if 'categor' in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:categories_list' %}" class="nav-link-fp {% if name|slice:':7' == 'categor' %}active{% endif %}">
       <i class="bi bi-folder2-open"></i> دسته‌بندی ورزشی
     </a>
-    <a href="{% url 'platform_admin:sports_list' %}" class="nav-link-fp {% if 'sport' in request.resolver_match.url_name and 'categor' not in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:sports_list' %}" class="nav-link-fp {% if name|slice:':5' == 'sport' %}active{% endif %}">
       <i class="bi bi-trophy"></i> رشته‌های ورزشی
     </a>
-    <a href="{% url 'platform_admin:coaches_list' %}" class="nav-link-fp {% if 'coach' in request.resolver_match.url_name and 'coach_plan' not in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:coaches_list' %}" class="nav-link-fp {% if name|slice:':5' == 'coach' and name|slice:':10' != 'coach_plan' %}active{% endif %}">
       <i class="bi bi-person-badge"></i> مربیان
     </a>
 
-    <div class="nav-section">بسته‌ها و فروش</div>
-    <a href="{% url 'platform_admin:plans_list' %}" class="nav-link-fp {% if 'plan' in request.resolver_match.url_name and 'coach_plan' not in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-box-seam"></i> بسته‌های ورزشکاران
-    </a>
-    <a href="{% url 'platform_admin:coach_plans_list' %}" class="nav-link-fp {% if 'coach_plan' in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-person-workspace"></i> بسته‌های مربیان
-    </a>
-    <a href="{% url 'platform_admin:subscriptions_list' %}" class="nav-link-fp {% if 'subscription' in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-credit-card"></i> اشتراک‌های خریداری‌شده
-    </a>
-    <a href="{% url 'platform_admin:tokens_list' %}" class="nav-link-fp {% if 'token' in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-qr-code"></i> توکن‌های باشگاه
-    </a>
-
-    <div class="nav-section">گزارش و محتوا</div>
-    <a href="{% url 'platform_admin:reports' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'reports' %}active{% endif %}">
-      <i class="bi bi-graph-up-arrow"></i> گزارش مالی و تسویه
-    </a>
-    <a href="{% url 'platform_admin:sliders_list' %}" class="nav-link-fp {% if 'slider' in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-images"></i> اسلایدر صفحه اصلی
-    </a>
-    <a href="{% url 'platform_admin:reviews_list' %}" class="nav-link-fp {% if 'review' in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-chat-square-text"></i> نظرات کاربران
-    </a>
-
-    <a href="{% url 'platform_admin:gym_owner_terms' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'gym_owner_terms' %}active{% endif %}">
+    <a href="{% url 'platform_admin:gym_owner_terms' %}" class="nav-link-fp {% if name == 'gym_owner_terms' %}active{% endif %}">
       <i class="bi bi-file-earmark-text"></i> قوانین باشگاه‌داران
     </a>
 
+    <div class="nav-section">بسته‌ها و فروش</div>
+    <a href="{% url 'platform_admin:plans_list' %}" class="nav-link-fp {% if name|slice:':4' == 'plan' %}active{% endif %}">
+      <i class="bi bi-box-seam"></i> بسته‌های ورزشکاران
+    </a>
+    <a href="{% url 'platform_admin:coach_plans_list' %}" class="nav-link-fp {% if name|slice:':10' == 'coach_plan' %}active{% endif %}">
+      <i class="bi bi-person-workspace"></i> بسته‌های مربیان
+    </a>
+    <a href="{% url 'platform_admin:subscriptions_list' %}" class="nav-link-fp {% if name|slice:':12' == 'subscription' %}active{% endif %}">
+      <i class="bi bi-credit-card"></i> اشتراک‌های خریداری‌شده
+    </a>
+    <a href="{% url 'platform_admin:tokens_list' %}" class="nav-link-fp {% if name|slice:':5' == 'token' %}active{% endif %}">
+      <i class="bi bi-qr-code"></i> توکن‌های باشگاه
+    </a>
+
+    <div class="nav-section">محتوای اپ و نظرات</div>
+    <a href="{% url 'platform_admin:sliders_list' %}" class="nav-link-fp {% if name|slice:':6' == 'slider' %}active{% endif %}">
+      <i class="bi bi-images"></i> اسلایدر صفحه اصلی
+    </a>
+    <a href="{% url 'platform_admin:reviews_list' %}" class="nav-link-fp {% if name|slice:':6' == 'review' %}active{% endif %}">
+      <i class="bi bi-chat-square-text"></i> نظرات کاربران
+    </a>
+
+
+
     <div class="nav-section">سایت لندینگ</div>
-    <a href="{% url 'platform_admin:article_list' %}" class="nav-link-fp {% if 'article_' in request.resolver_match.url_name %}active{% endif %}"><i class="bi bi-journal-text"></i> مقالات وبلاگ</a>
-    <a href="{% url 'platform_admin:landing_settings' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'landing_settings' %}active{% endif %}">
+    <a href="{% url 'platform_admin:article_list' %}" class="nav-link-fp {% if name|slice:':8' == 'article_' %}active{% endif %}"><i class="bi bi-journal-text"></i> مقالات وبلاگ</a>
+    <a href="{% url 'platform_admin:landing_settings' %}" class="nav-link-fp {% if name == 'landing_settings' %}active{% endif %}">
       <i class="bi bi-sliders"></i> تنظیمات لندینگ
     </a>
-    <a href="{% url 'platform_admin:partnership_requests' %}" class="nav-link-fp {% if 'partnership' in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:partnership_requests' %}" class="nav-link-fp {% if name|slice:':11' == 'partnership' %}active{% endif %}">
       <i class="bi bi-building-add"></i> درخواست‌های ثبت باشگاه
       {% if nav_new_partnerships %}<span class="nav-badge">{{ nav_new_partnerships }}</span>{% endif %}
     </a>
-    <a href="{% url 'platform_admin:testimonial_list' %}" class="nav-link-fp {% if 'testimonial' in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:testimonial_list' %}" class="nav-link-fp {% if name|slice:':11' == 'testimonial' %}active{% endif %}">
       <i class="bi bi-chat-quote"></i> نظرات لندینگ
     </a>
-    <a href="{% url 'platform_admin:partner_list' %}" class="nav-link-fp {% if 'partner_' in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:partner_list' %}" class="nav-link-fp {% if name|slice:':8' == 'partner_' %}active{% endif %}">
       <i class="bi bi-building-check"></i> باشگاه‌های همکار
     </a>
 
     <div class="nav-section">پشتیبانی</div>
-    <a href="{% url 'platform_admin:support_tickets' %}" class="nav-link-fp {% if 'support' in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:support_tickets' %}" class="nav-link-fp {% if name|slice:':7' == 'support' %}active{% endif %}">
       <i class="bi bi-life-preserver"></i> تیکت‌های کاربران اپ
       {% if nav_open_support %}<span class="nav-badge">{{ nav_open_support }}</span>{% endif %}
     </a>
-    <a href="{% url 'platform_admin:tickets_list' %}" class="nav-link-fp {% if 'ticket' in request.resolver_match.url_name and 'support' not in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:tickets_list' %}" class="nav-link-fp {% if name|slice:':6' == 'ticket' %}active{% endif %}">
       <i class="bi bi-ticket-detailed"></i> تیکت‌های باشگاه‌ها
       {% if nav_pending_tickets %}<span class="nav-badge">{{ nav_pending_tickets }}</span>{% endif %}
     </a>
 
-    <div class="nav-section">سیستم</div>
-    <a href="/admin/" target="_blank" class="nav-link-fp">
+    <div class="nav-section">گزارش و سیستم</div>
+    <a href="{% url 'platform_admin:reports' %}" class="nav-link-fp {% if name == 'reports' %}active{% endif %}">
+      <i class="bi bi-graph-up-arrow"></i> گزارش مالی و تسویه
+    </a>
+    <a href="/admin/" target="_blank" rel="noopener" class="nav-link-fp">
       <i class="bi bi-gear"></i> ادمین Django
     </a>
-    <a href="{% url 'platform_admin:logout' %}" class="nav-link-fp">
+    <form method="post" action="{% url 'platform_admin:logout' %}" class="m-0">{% csrf_token %}<button type="submit" class="nav-link-fp w-100 text-start border-0">
       <i class="bi bi-box-arrow-left"></i> خروج
-    </a>
+    </button></form>
   </nav>
+  {% endwith %}
   <script>
     document.getElementById('menu-search').addEventListener('input', event => {
-      const query = event.target.value.trim();
+      const normalize = value => String(value).normalize('NFC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\s]+/g,' ').trim().toLowerCase();
+      const query = normalize(event.target.value);
       let total = 0;
       document.querySelectorAll('#sidebar .nav-section').forEach(section => {
         let count = 0;
         for (let item = section.nextElementSibling; item && !item.matches('.nav-section'); item = item.nextElementSibling) {
-          item.hidden = !(section.textContent + ' ' + item.textContent).includes(query);
+          item.hidden = !normalize(section.textContent + ' ' + item.textContent).includes(query);
           if (!item.hidden) count++;
         }
         section.hidden = !count;
@@ -518,28 +640,28 @@
   </div>
 </aside>
 
-<div class="main">
+<div class="main" id="panelMain">
   <header class="top-header">
     <div class="d-flex align-items-center gap-2">
-      <button type="button" class="menu-btn" onclick="openSide()" aria-label="منو"><i class="bi bi-list fs-5"></i></button>
-      <nav class="crumbs d-none d-sm-flex" aria-label="breadcrumb">
-        <a href="{% url 'platform_admin:dashboard' %}"><i class="bi bi-house"></i></a>
-        <i class="bi bi-chevron-left" style="font-size:.6rem"></i>
+      <button type="button" class="menu-btn" id="menuToggle" onclick="openSide()" aria-label="باز کردن منو" aria-controls="sidebar" aria-expanded="false"><i class="bi bi-list fs-5"></i></button>
+      <nav class="crumbs" aria-label="مسیر صفحه">
+        <a class="crumb-home" href="{% url 'platform_admin:dashboard' %}" aria-label="داشبورد"><i class="bi bi-house"></i></a>
+        <i class="bi bi-chevron-left crumb-separator" style="font-size:.6rem" aria-hidden="true"></i>
         <span class="fw-semibold" style="color:var(--fp-text)">{% block header_title %}پنل مدیریت{% endblock %}</span>
       </nav>
     </div>
     <div class="d-flex align-items-center gap-2">
     <span class="header-date d-none d-md-inline"><i class="bi bi-calendar3"></i> {{ nav_today|jalali:"%A %d %B %Y" }}</span>
     <a href="{% url 'platform_admin:reports' %}" class="theme-btn text-decoration-none" title="گزارش مالی" aria-label="گزارش"><i class="bi bi-graph-up-arrow"></i></a>
-    <button type="button" class="theme-btn" onclick="toggleTheme()" title="تم" aria-label="تم">
+    <button type="button" class="theme-btn" onclick="toggleTheme()" title="تغییر پوسته" aria-label="تم">
       <i class="bi bi-moon-stars" id="themeIcon"></i>
     </button>
     </div>
   </header>
-  <div class="page-body">
+  <main class="page-body" id="pageContent">
 {% else %}
 <div class="login-wrap">
-  <button type="button" class="theme-btn" onclick="toggleTheme()" title="تم" style="position:fixed;top:1rem;left:1rem;z-index:10">
+  <button type="button" class="theme-btn" onclick="toggleTheme()" title="تغییر پوسته" aria-label="تغییر پوسته" style="position:fixed;top:1rem;left:1rem;z-index:10">
     <i class="bi bi-moon-stars" id="themeIcon"></i>
   </button>
 {% endif %}
@@ -547,9 +669,10 @@
   {% if messages %}
   <div class="toast-stack" id="toastStack" role="status" aria-live="polite">
     {% for message in messages %}
-    <div class="toast-fp {{ message.tags }}">
+    <div class="toast-fp {{ message.tags }}" {% if 'error' in message.tags or 'warning' in message.tags %}role="alert"{% endif %}>
       <i class="bi {% if 'success' in message.tags %}bi-check-circle-fill{% elif 'error' in message.tags %}bi-x-circle-fill{% elif 'warning' in message.tags %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %}"></i>
       <span class="flex-grow-1">{{ message }}</span>
+      <button type="button" class="toast-close" aria-label="بستن پیام"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
     </div>
     {% endfor %}
   </div>
@@ -557,15 +680,15 @@
 
   {% block content %}{% endblock %}
 
-{% if request.user.is_authenticated and request.user.is_staff %}
-  </div>
+{% if request.user.is_authenticated and request.user.is_staff or request.user.is_authenticated and request.user.is_superuser %}
+  </main>
 </div>
 {% else %}
 </div>
 {% endif %}
 
 
-<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
   <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content">
     <div class="modal-body text-center p-4">
       <div class="mb-3" style="font-size:2.2rem;color:var(--fp-bad)"><i class="bi bi-exclamation-triangle"></i></div>
@@ -590,40 +713,99 @@
     var next = cur === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     document.documentElement.setAttribute('data-bs-theme', next);
-    localStorage.setItem('fp-theme', next);
+    try { localStorage.setItem('fp-theme', next); } catch (e) {}
     syncThemeIcon();
   }
-  function openSide() {
-    document.getElementById('sidebar').classList.add('open');
-    document.getElementById('sideOverlay').classList.add('show');
-  }
-  function closeSide() {
+  var sideMQ = window.matchMedia('(max-width: 991.98px)');
+  function setSide(open, returnFocus) {
     var sb = document.getElementById('sidebar'), ov = document.getElementById('sideOverlay');
-    if (sb) sb.classList.remove('open'); if (ov) ov.classList.remove('show');
+    var main = document.getElementById('panelMain'), toggle = document.getElementById('menuToggle');
+    if (!sb || !ov || !toggle) return;
+    var active = sideMQ.matches && open;
+    sb.classList.toggle('open', active);
+    ov.classList.toggle('show', active);
+    document.body.classList.toggle('sidebar-open', active);
+    toggle.setAttribute('aria-expanded', String(active));
+    sb.inert = sideMQ.matches && !active;
+    main.inert = active;
+    if (sideMQ.matches && !active) sb.setAttribute('aria-hidden','true');
+    else sb.removeAttribute('aria-hidden');
+    if (active) document.getElementById('menu-search')?.focus();
+    else if (returnFocus && sideMQ.matches) toggle.focus();
   }
+  function openSide() { setSide(true, false); }
+  function closeSide() { setSide(false, true); }
+  function resetSide() { setSide(false, false); }
+  resetSide();
+  sideMQ.addEventListener('change', resetSide);
+  document.querySelectorAll('#sidebar .nav-link-fp.active').forEach(function (link) {
+    link.setAttribute('aria-current', 'location');
+    var nav = link.closest('nav');
+    if (nav && link.offsetTop > nav.scrollTop + nav.clientHeight) nav.scrollTop = link.offsetTop - nav.clientHeight / 2;
+  });
   syncThemeIcon();
   (function () {
     var modalEl = document.getElementById('confirmModal'); if (!modalEl) return;
-    var modal = new bootstrap.Modal(modalEl), pending = null;
+    if (!window.bootstrap || !bootstrap.Modal) {
+      document.addEventListener('submit', function(e) {
+        var prompt = e.target.getAttribute('data-confirm');
+        if (prompt && !window.confirm(prompt)) { e.preventDefault(); e.stopImmediatePropagation(); }
+      }, true); return;
+    }
+    var modal = new bootstrap.Modal(modalEl), pending = null, submitter = null;
     document.addEventListener('submit', function (e) {
       var f = e.target; var msg = f.getAttribute && f.getAttribute('data-confirm');
       if (!msg || f.dataset.confirmed) return;
-      e.preventDefault(); e.stopImmediatePropagation(); pending = f;
+      e.preventDefault(); e.stopImmediatePropagation(); pending = f; submitter = e.submitter || null;
       document.getElementById('confirmText').textContent = msg; modal.show();
     }, true);
     document.getElementById('confirmOk').addEventListener('click', function () {
-      if (pending) { pending.dataset.confirmed = '1'; modal.hide(); pending.submit(); }
+      if (pending) {
+        var f = pending, button = submitter; pending = null; submitter = null;
+        f.dataset.confirmed = '1'; modal.hide();
+        if (button && f.contains(button)) f.requestSubmit(button); else f.requestSubmit();
+        delete f.dataset.confirmed;
+      }
     });
+    modalEl.addEventListener('hidden.bs.modal', function () { pending = null; submitter = null; });
   })();
   document.querySelectorAll('.toast-fp').forEach(function (t, i) {
-    setTimeout(function () { t.style.transition = 'opacity .4s'; t.style.opacity = 0;
-      setTimeout(function () { t.remove(); }, 450); }, 4500 + i * 600);
+    t.querySelector('.toast-close')?.addEventListener('click', function () { t.remove(); });
+    if (!t.classList.contains('error') && !t.classList.contains('danger') && !t.classList.contains('warning')) {
+      setTimeout(function () { if (!t.contains(document.activeElement)) t.remove(); }, 6500 + i * 500);
+    }
   });
   document.addEventListener('submit', function (e) {
     var b = e.target.querySelector('button.btn-fp:not([type=button])');
     if (b && !e.defaultPrevented) { setTimeout(function () { b.classList.add('is-loading'); }, 0); }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSide(); });
+  document.addEventListener('keydown', function (e) {
+    var sb = document.getElementById('sidebar');
+    if (!sb || !sideMQ.matches || !sb.classList.contains('open')) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSide(); return; }
+    if (e.key !== 'Tab') return;
+    var items = Array.from(sb.querySelectorAll('a[href],button:not([disabled]),input:not([disabled])')).filter(function (x) { return x.getClientRects().length > 0; });
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+  });
+  // Complete mobile labels in dynamically-generated tables without changing the
+  // desktop table structure; colspan rows stay unlabelled.
+  document.querySelectorAll('.table-modern').forEach(function (table) {
+    var labels = Array.from(table.querySelectorAll('thead tr:first-child th')).map(function (th) {
+      th.setAttribute('scope', 'col'); return th.textContent.trim();
+    });
+    table.querySelectorAll('tbody tr').forEach(function (tr) {
+      Array.from(tr.cells).forEach(function (cell, idx) {
+        if (cell.colSpan !== 1 || cell.classList.contains('actions')) return;
+        if (!cell.hasAttribute('data-label') && labels[idx]) cell.setAttribute('data-label', labels[idx]);
+      });
+    });
+  });
+  document.querySelectorAll('.table-scroll').forEach(function (wrap) {
+    // When a dense desktop table does scroll horizontally, keyboard users can reach it.
+    if (wrap.scrollWidth > wrap.clientWidth + 1) { wrap.tabIndex = 0; wrap.setAttribute('role','region'); wrap.setAttribute('aria-label','جدول اطلاعات قابل پیمایش'); }
+  });
 </script>
 {% block extra_js %}{% endblock %}
 </body>
