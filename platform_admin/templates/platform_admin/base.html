@@ -62,7 +62,7 @@
     .brand small { color: var(--fp-side-muted); font-size: .7rem; }
     .sidebar nav { flex: 1; padding: .5rem .55rem 1rem; overflow-y: auto; }
     .nav-section {
-      font-size: .62rem; letter-spacing: .05em; font-weight: 700;
+      font-size: .74rem; letter-spacing: normal; font-weight: 700;
       color: var(--fp-side-muted); padding: .85rem .7rem .25rem; text-transform: uppercase;
     }
     .nav-link-fp {
@@ -396,6 +396,10 @@
       <small>پنل مدیریت پلتفرم</small>
     </div>
   </div>
+  <div class="px-3 pt-3">
+    <input id="menu-search" type="search" class="form-control form-control-sm" aria-label="جستجو در منو" placeholder="جستجو در منو…">
+    <small id="menu-empty" hidden>بخشی پیدا نشد</small>
+  </div>
   <nav>
     <div class="nav-section">نمای کلی</div>
     <a href="{% url 'platform_admin:dashboard' %}" class="nav-link-fp {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
@@ -420,19 +424,19 @@
     <a href="{% url 'platform_admin:sports_list' %}" class="nav-link-fp {% if 'sport' in request.resolver_match.url_name and 'categor' not in request.resolver_match.url_name %}active{% endif %}">
       <i class="bi bi-trophy"></i> رشته‌های ورزشی
     </a>
-    <a href="{% url 'platform_admin:coaches_list' %}" class="nav-link-fp {% if 'coach' in request.resolver_match.url_name %}active{% endif %}">
+    <a href="{% url 'platform_admin:coaches_list' %}" class="nav-link-fp {% if 'coach' in request.resolver_match.url_name and 'coach_plan' not in request.resolver_match.url_name %}active{% endif %}">
       <i class="bi bi-person-badge"></i> مربیان
     </a>
 
-    <div class="nav-section">فروش و توکن</div>
+    <div class="nav-section">بسته‌ها و فروش</div>
     <a href="{% url 'platform_admin:plans_list' %}" class="nav-link-fp {% if 'plan' in request.resolver_match.url_name and 'coach_plan' not in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-box-seam"></i> پلن‌ها
+      <i class="bi bi-box-seam"></i> بسته‌های ورزشکاران
     </a>
     <a href="{% url 'platform_admin:coach_plans_list' %}" class="nav-link-fp {% if 'coach_plan' in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-person-workspace"></i> پلن‌های مربی
+      <i class="bi bi-person-workspace"></i> بسته‌های مربیان
     </a>
     <a href="{% url 'platform_admin:subscriptions_list' %}" class="nav-link-fp {% if 'subscription' in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-credit-card"></i> اشتراک‌ها
+      <i class="bi bi-credit-card"></i> اشتراک‌های خریداری‌شده
     </a>
     <a href="{% url 'platform_admin:tokens_list' %}" class="nav-link-fp {% if 'token' in request.resolver_match.url_name %}active{% endif %}">
       <i class="bi bi-qr-code"></i> توکن‌های باشگاه
@@ -474,8 +478,8 @@
       <i class="bi bi-life-preserver"></i> تیکت‌های کاربران اپ
       {% if nav_open_support %}<span class="nav-badge">{{ nav_open_support }}</span>{% endif %}
     </a>
-    <a href="{% url 'platform_admin:tickets_list' %}" class="nav-link-fp {% if 'ticket' in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-ticket-detailed"></i> تیکت‌ها
+    <a href="{% url 'platform_admin:tickets_list' %}" class="nav-link-fp {% if 'ticket' in request.resolver_match.url_name and 'support' not in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-ticket-detailed"></i> تیکت‌های باشگاه‌ها
       {% if nav_pending_tickets %}<span class="nav-badge">{{ nav_pending_tickets }}</span>{% endif %}
     </a>
 
@@ -487,6 +491,22 @@
       <i class="bi bi-box-arrow-left"></i> خروج
     </a>
   </nav>
+  <script>
+    document.getElementById('menu-search').addEventListener('input', event => {
+      const query = event.target.value.trim();
+      let total = 0;
+      document.querySelectorAll('#sidebar .nav-section').forEach(section => {
+        let count = 0;
+        for (let item = section.nextElementSibling; item && !item.matches('.nav-section'); item = item.nextElementSibling) {
+          item.hidden = !(section.textContent + ' ' + item.textContent).includes(query);
+          if (!item.hidden) count++;
+        }
+        section.hidden = !count;
+        total += count;
+      });
+      document.getElementById('menu-empty').hidden = total > 0;
+    });
+  </script>
   <div class="sidebar-footer">
     <div class="user-chip">
       <div class="user-avatar">{{ request.user.full_name|default:request.user|slice:":1" }}</div>

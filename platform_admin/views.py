@@ -286,7 +286,7 @@ def gym_detail(request, pk):
         return redirect("platform_admin:gym_detail", pk=pk)
     staff = gym.staff_accesses.select_related("user").order_by("-created_at")[:50]
     images = list(gym.images.all())
-    peaks = gym.peak_windows.all()
+    peaks = gym.peak_windows.filter(weekday__isnull=False)
     return render(
         request,
         "platform_admin/gym_form.html",

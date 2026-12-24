@@ -10,19 +10,27 @@
   <form method="post" novalidate>{% csrf_token %}
     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
     <div class="form-section">
-      <div class="form-section-title"><i class="bi bi-info-circle"></i> مشخصات پلن</div>
+      <div class="form-section-title"><i class="bi bi-info-circle"></i> مشخصات بسته</div>
       <div class="row">
         {% for field in form %}
           {% if field.name == 'access' %}
-            <fieldset class="col-12 mb-3">
+            </div></div>
+            <div class="form-section">
+            <fieldset>
+              <div class="form-section-title">دسترسی به باشگاه‌ها و رشته‌ها</div>
               <legend class="form-label fw-semibold">{{ field.label }}</legend>
               <p class="form-text">{{ field.help_text }}</p>
               {{ field.errors }}
               <input type="search" class="form-control mb-2" id="access-filter" placeholder="جستجوی باشگاه یا رشته" aria-label="جستجوی باشگاه یا رشته">
+              <div class="d-flex flex-wrap justify-content-between mb-3">
+                <label><input id="only-selected" type="checkbox"> فقط موارد انتخاب‌شده</label>
+                <span id="access-count" class="fw-bold" aria-live="polite"></span>
+              </div>
               <div class="overflow-auto" style="max-height:24rem">
                 {{ field }}
               </div>
-            </fieldset>
+            </fieldset></div>
+            <div class="form-section"><div class="form-section-title">انتشار و ترتیب نمایش</div><div class="row">
           {% else %}
           <div class="{% if field.name == 'description' or field.name == 'name' %}col-12{% else %}col-12 col-md-6{% endif %}">{% include "platform_admin/_field.html" with field=field %}</div>
           {% endif %}
@@ -56,12 +64,28 @@
 <script>
   const accessFilter = document.getElementById('access-filter');
   const gymGroups = document.querySelectorAll('#id_access > div');
-  accessFilter.addEventListener('input', () => {
+  const selectedOnly = document.getElementById('only-selected');
+  function filterAccess() {
     const query = accessFilter.value.trim().toLowerCase();
+    let count = 0;
     gymGroups.forEach(group => {
-      group.hidden = !group.textContent.toLowerCase().includes(query);
+      const gymMatches = group.firstElementChild.textContent.toLowerCase().includes(query);
+      let visible = false;
+      group.querySelectorAll('input[type=checkbox]').forEach(box => {
+        if (box.checked) count++;
+        const row = box.closest('label').parentElement;
+        row.hidden = (selectedOnly.checked && !box.checked) ||
+          (!gymMatches && !row.textContent.toLowerCase().includes(query));
+        if (!row.hidden) visible = true;
+      });
+      group.hidden = !visible;
     });
-  });
+    document.getElementById('access-count').textContent = count.toLocaleString('fa-IR') + ' دسترسی انتخاب شده';
+  }
+  accessFilter.addEventListener('input', filterAccess);
+  selectedOnly.addEventListener('change', filterAccess);
+  document.getElementById('id_access')?.addEventListener('change', filterAccess);
+  filterAccess();
   accessFilter.addEventListener('keydown', event => {
     if (event.key === 'Enter') event.preventDefault();
   });

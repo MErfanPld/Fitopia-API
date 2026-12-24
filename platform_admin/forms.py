@@ -322,6 +322,9 @@ class GymForm(forms.ModelForm):
         # popularity_score در قالب فرم رندر نمی‌شود؛ نباید اجباری باشد (وگرنه فرم همیشه نامعتبر و باشگاه ساخته نمی‌شود)
         self.fields["popularity_score"].required = False
         is_create = self.instance.pk is None
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.TimeInput):
+                field.widget.format = "%H:%M"
 
         for name in ["name", "address", "phone", "working_hours", "gender"]:
             if name in self.fields:
@@ -332,6 +335,7 @@ class GymForm(forms.ModelForm):
         self.fields["sports"].required = False
         for key in ("men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price", "men_off_peak_price_2", "women_off_peak_price_2"):
             self.fields[key].required = False
+            self.fields[key].widget.attrs.update({"class": "form-control", "min": 0})
         self.fields["phone_secondary"].required = False
         self.fields["primary_contact"].required = True
         self.fields["cover_image"].required = is_create
@@ -366,7 +370,7 @@ class GymForm(forms.ModelForm):
 
         # پیش‌فرض روزهای کاری: شنبه تا پنجشنبه؛ در ویرایش از مقادیر ذخیره‌شده (یا متن قدیمی) پر می‌شود
         if not self.is_bound and self.instance.pk:
-            for win in self.instance.peak_windows.all():
+            for win in self.instance.peak_windows.filter(weekday__isnull=True):
                 gender = "women" if win.gender == "female" else "men"
                 if win.slot in (1, 2):
                     self.fields[f"{gender}_off_peak_start_{win.slot}"].initial = win.start_time
@@ -375,10 +379,19 @@ class GymForm(forms.ModelForm):
             sched = self.instance.working_schedule() if self.instance.pk else None
             if sched:
                 self.fields["work_days"].initial = sorted(sched[0])
-                self.fields["work_open_time"].initial = sched[1]
-                self.fields["work_close_time"].initial = sched[2]
+                if self.instance.gender in ("men", "women"):
+                    self.initial[f"{self.instance.gender}_open_time"] = sched[1]
+                    self.initial[f"{self.instance.gender}_close_time"] = sched[2]
             else:
                 self.fields["work_days"].initial = ["6", "0", "1", "2", "3", "4"]
+
+    def tariff_groups(self):
+        for gender, label in (("men", "آقایان"), ("women", "بانوان")):
+            yield gender, label, [
+                ("عادی", self[f"{gender}_visit_price"], self[f"{gender}_open_time"], self[f"{gender}_close_time"]),
+                ("کم‌تردد ۱", self[f"{gender}_off_peak_price"], self[f"{gender}_off_peak_start_1"], self[f"{gender}_off_peak_end_1"]),
+                ("کم‌تردد ۲", self[f"{gender}_off_peak_price_2"], self[f"{gender}_off_peak_start_2"], self[f"{gender}_off_peak_end_2"]),
+            ]
 
     def clean_name(self):
         name = (self.cleaned_data.get("name") or "").strip()
@@ -405,7 +418,7 @@ class GymForm(forms.ModelForm):
         image = self.cleaned_data.get("cover_image")
         if self.fields["cover_image"].required and not image:
             raise forms.ValidationError("تصویر اصلی باشگاه اجباری است.")
-        if image:
+        if image and "cover_image" in self.files:
             validate_upload_image(image)
         return image
 
@@ -431,23 +444,26 @@ class GymForm(forms.ModelForm):
                 "موقعیت اجباری است: لینک نقشه را paste کنید یا lat و lng را پر کنید.",
             )
 
-        open_t = cleaned.get("work_open_time")
-        close_t = cleaned.get("work_close_time")
+        group = cleaned.get("gender")
+        if group in ("men", "women"):
+            for suffix in ("open_time", "close_time"):
+                key = f"{group}_{suffix}"
+                if key not in self.data:
+                    cleaned[key] = cleaned.get(f"work_{suffix}")
         days = cleaned.get("work_days") or []
-        if cleaned.get("gender") == "both":
-            open_t = cleaned.get("men_open_time") or open_t
-            close_t = cleaned.get("men_close_time") or close_t
+        primary_group = "women" if group == "women" else "men"
+        open_t = cleaned.get(f"{primary_group}_open_time")
+        close_t = cleaned.get(f"{primary_group}_close_time")
         if open_t and close_t:
             cleaned["working_hours"] = _format_working_hours(days, open_t, close_t)
+            if group == "both" and cleaned.get("women_open_time") and cleaned.get("women_close_time"):
+                cleaned["working_hours"] = (
+                    "آقایان " + cleaned["working_hours"] + "، بانوان " +
+                    _format_working_hours(days, cleaned["women_open_time"], cleaned["women_close_time"])
+                )
             # ذخیرهٔ ساخت‌یافته برای محاسبهٔ «الان باز است»
             self.instance.work_days = ",".join(str(d) for d in days)
             self.instance.open_time, self.instance.close_time = open_t, close_t
-        elif not (cleaned.get("working_hours") or "").strip():
-            self.add_error(
-                "work_open_time",
-                "ساعت شروع و پایان کار را مشخص کنید.",
-            )
-
         primary = cleaned.get("primary_contact") or Gym.PRIMARY_CONTACT_PHONE
         secondary = cleaned.get("phone_secondary") or ""
         if primary == Gym.PRIMARY_CONTACT_SECONDARY and not secondary:
@@ -466,24 +482,37 @@ class GymForm(forms.ModelForm):
 
         active_genders = ("men", "women") if cleaned.get("gender") == "both" else (("women",) if cleaned.get("gender") == "women" else ("men",))
         for gender in active_genders:
-            for slot in (1, 2):
-                start, end = cleaned.get(f"{gender}_off_peak_start_{slot}"), cleaned.get(f"{gender}_off_peak_end_{slot}")
-                if bool(start) != bool(end):
-                    self.add_error(f"{gender}_off_peak_end_{slot}", "شروع و پایان این بازه هر دو لازم‌اند.")
+            opening, closing = f"{gender}_open_time", f"{gender}_close_time"
+            windows = []
+            for price, start, end in [
+                (f"{gender}_visit_price", opening, closing),
+                (f"{gender}_off_peak_price", f"{gender}_off_peak_start_1", f"{gender}_off_peak_end_1"),
+                (f"{gender}_off_peak_price_2", f"{gender}_off_peak_start_2", f"{gender}_off_peak_end_2"),
+            ]:
+                for key in (price, start, end):
+                    if cleaned.get(key) is None and key not in self.errors:
+                        self.add_error(key, "این فیلد الزامی است.")
+                if not cleaned.get(start) or not cleaned.get(end) or start == opening:
+                    continue
+                def minutes(key):
+                    t = cleaned[key]
+                    return t.hour * 60 + t.minute
+
+                origin = minutes(opening) if cleaned.get(opening) else 0
+                offset = (minutes(start) - origin) % 1440
+                duration = (minutes(end) - minutes(start)) % 1440
+                if not duration:
+                    self.add_error(end, "شروع و پایان بازه باید متفاوت باشند.")
+                elif cleaned.get(opening) and cleaned.get(closing) and offset + duration > ((minutes(closing) - origin) % 1440 or 1440):
+                    self.add_error(end, "بازه باید داخل ساعت کاری باشد.")
+                elif any(offset < right and left < offset + duration for left, right in windows):
+                    self.add_error(start, "دو بازه کم‌تردد نباید هم‌پوشانی داشته باشند.")
+                else:
+                    windows.append((offset, offset + duration))
         if cleaned.get("special_day") and (not cleaned.get("special_open_time") or not cleaned.get("special_close_time")):
             self.add_error("special_open_time", "شروع و پایان این روز را وارد کنید.")
         if (cleaned.get("special_open_time") or cleaned.get("special_close_time")) and not cleaned.get("special_day"):
             self.add_error("special_day", "روز را انتخاب کنید.")
-        if cleaned.get("gender") == "both":
-            for key in ("men_open_time", "men_close_time", "women_open_time", "women_close_time", "men_visit_price", "women_visit_price", "men_off_peak_price", "women_off_peak_price", "men_off_peak_price_2", "women_off_peak_price_2"):
-                if cleaned.get(key) is None and (not self.instance.pk or getattr(self.instance, key) is not None):
-                    self.add_error(key, "برای باشگاه آقایان و بانوان الزامی است.")
-        else:
-            prefix = "women" if cleaned.get("gender") == "women" else "men"
-            for key in (f"{prefix}_visit_price", f"{prefix}_off_peak_price", f"{prefix}_off_peak_price_2"):
-                if cleaned.get(key) is None and (not self.instance.pk or getattr(self.instance, key) is not None):
-                    self.add_error(key, "قیمت این باشگاه الزامی است.")
-
         # اعتبارسنجی کارمند (اگر هر فیلدی پر شده)
         staff_phone = (cleaned.get("staff_phone") or "").strip()
         staff_name = (cleaned.get("staff_full_name") or "").strip()
@@ -611,7 +640,7 @@ class GymForm(forms.ModelForm):
             if facilities:
                 gym.facilities.set(facilities)
 
-            gym.peak_windows.all().delete()
+            gym.peak_windows.filter(weekday__isnull=True).delete()
             active_genders = ("men", "women") if gym.gender == "both" else (("women",) if gym.gender == "women" else ("men",))
             for gender in active_genders:
                 for slot in (1, 2):

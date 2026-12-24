@@ -23,12 +23,14 @@ class GymCreateRegressionTests(TestCase):
             "sports": [str(sport.id)], "is_open": "on",
             "cover_image": SimpleUploadedFile("c.png", buf.getvalue(), content_type="image/png"),
         }
+        data.update(men_off_peak_start_2="10:00", men_off_peak_end_2="11:00",
+                    women_off_peak_start_2="16:00", women_off_peak_end_2="18:00")
         r = self.client.post("/panel/gyms/new/", data)
         if r.status_code != 302:
             self.fail(f"gym not created: {dict(r.context['form'].errors)}")
         g = Gym.objects.get(name="باشگاه تست")
         self.assertEqual(g.popularity_score, 0)
-        self.assertEqual(g.peak_windows.count(), 2)
+        self.assertEqual(g.peak_windows.count(), 4)
         self.assertEqual(self.client.get(f"/panel/gyms/{g.pk}/").status_code, 200)
         # نامعتبر ⇒ خلاصهٔ خطا با نام فیلد نمایش داده شود
         r = self.client.post("/panel/gyms/new/", {"name": ""})
@@ -115,22 +117,64 @@ class GymEditAndScheduleTests(TestCase):
         from users.models import User
         self.admin = User.objects.create_superuser(phone_number="09990000018", password="StrongPass123")
         self.client.force_login(self.admin)
-        self.gym = Gym.objects.create(name="پرندیس", gender="men", address="تهران", phone="021123", latitude=35.7, longitude=51.4, work_days="6,0,1,2,3,4", open_time="08:00", close_time="22:00")
+        self.gym = Gym.objects.create(name="پرندیس", gender="men", cover_image="legacy/photo.jpg", address="تهران", phone="021123", latitude=35.7, longitude=51.4, work_days="6,0,1,2,3,4", open_time="08:00", close_time="22:00")
 
-    def test_edit_legacy_gym_without_new_prices_or_image(self):
+    def test_edit_legacy_gym_requires_tariffs_without_reupload(self):
         from gym.models import GymDayHours
         url = f"/panel/gyms/{self.gym.pk}/"
         data = {"name": "پرندیس جدید", "address": "تهران", "phone": "021123", "primary_contact": "phone", "gender": "men", "location_input": "35.7, 51.4", "work_days": ["6", "0", "1", "2", "3", "4"], "work_open_time": "08:00", "work_close_time": "22:00", "special_day": "5", "special_gender": "male", "special_open_time": "10:00", "special_close_time": "16:00", "is_open": "on"}
+        invalid = self.client.post(url, data)
+        self.assertIn("men_visit_price", invalid.context["form"].errors)
+        self.gym.refresh_from_db()
+        self.assertEqual(self.gym.name, "پرندیس")
+        data.update(men_visit_price=100000, men_off_peak_price=80000, men_off_peak_price_2=60000,
+                    men_open_time="08:00", men_close_time="22:00",
+                    men_off_peak_start_1="09:00", men_off_peak_end_1="11:00",
+                    men_off_peak_start_2="12:00", men_off_peak_end_2="14:00")
+        for field, value in [("men_off_peak_end_2", ""), ("men_off_peak_start_2", "10:00"),
+                             ("men_off_peak_end_2", "23:00"), ("men_open_time", "")]:
+            invalid = self.client.post(url, {**data, field: value})
+            self.assertIn(field, invalid.context["form"].errors)
+        self.assertFalse(self.gym.peak_windows.exists())
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 302, response.context["form"].errors if response.status_code == 200 else "")
         self.gym.refresh_from_db()
         self.assertEqual(self.gym.name, "پرندیس جدید")
+        self.assertEqual(self.gym.cover_image.name, "legacy/photo.jpg")
         self.assertEqual(GymDayHours.objects.get(gym=self.gym, weekday=5).open_time.strftime("%H:%M"), "10:00")
         from datetime import datetime
         from django.utils import timezone
         friday = timezone.make_aware(datetime(2025, 2, 7, 11, 0), timezone.get_current_timezone())
         self.assertTrue(self.gym.is_open_now(friday, "male"))
-        self.assertContains(self.client.get(url), "پرندیس جدید")
+        page = self.client.get(url)
+        self.assertContains(page, "پرندیس جدید")
+        self.assertContains(page, 'name="men_off_peak_start_2"', count=1)
+        self.assertEqual(page.context["form"]["men_off_peak_start_2"].value().hour, 12)
+        self.assertEqual(self.gym.men_off_peak_price_2, 60000)
+        data = {k.replace("men_", "women_"): v for k, v in data.items()}
+        data.update(gender="women", special_gender="female", women_visit_price=120000)
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.gym.refresh_from_db()
+        self.assertEqual(self.gym.gender, "women")
+        self.assertEqual(self.gym.women_visit_price, 120000)
+        self.assertEqual(self.gym.peak_windows.filter(gender="female").count(), 2)
+
+    def test_plan_access_round_trip(self):
+        from gym.models import Sport, SportCategory
+        from subscriptions.models import Plan
+        from django.urls import reverse
+        category = SportCategory.objects.create(title="تمرین", slug="exercise")
+        sport = Sport.objects.create(category=category, name="یوگا")
+        self.gym.sports.add(sport)
+        plan = Plan.objects.create(name="ماهانه", price=100000, duration_days=30, token_count=4)
+        url = reverse("platform_admin:plan_edit", args=[plan.pk])
+        pair = f"{self.gym.pk}:{sport.pk}"
+        result = self.client.post(url, dict(name=plan.name, price=plan.price, duration_days=30,
+                                          token_count=4, access=[pair], order=1, is_active="on"))
+        self.assertEqual(result.status_code, 302)
+        page = self.client.get(url)
+        self.assertContains(page, 'id="only-selected"')
+        self.assertEqual(page.context["form"]["access"].value(), [pair])
 
     def test_staff_edit(self):
         from gym_panel.models import GymStaffAccess

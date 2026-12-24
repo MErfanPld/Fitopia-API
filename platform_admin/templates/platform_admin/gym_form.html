@@ -91,28 +91,12 @@
 
   {# ── ساعات کاری ── #}
   <div class="fp-section">
-    <div class="fp-section-title"><i class="bi bi-clock"></i> ساعات کاری (فارسی)</div>
+    <div class="fp-section-title"><i class="bi bi-clock"></i> روزهای کاری و استثناها</div>
     <div class="row g-3">
       <div class="col-12">
         <label class="form-label fw-semibold">{{ form.work_days.label }}</label>
         <div class="day-checks">{{ form.work_days }}</div>
         <div class="fp-hint">روزهای باز بودن باشگاه را تیک بزنید</div>
-      </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.work_open_time.label }} *</label>
-        {{ form.work_open_time }}
-        {% if form.work_open_time.errors %}<div class="text-danger small">{{ form.work_open_time.errors }}</div>{% endif %}
-      </div>
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.work_close_time.label }} *</label>
-        {{ form.work_close_time }}
-        {% if form.work_close_time.errors %}<div class="text-danger small">{{ form.work_close_time.errors }}</div>{% endif %}
-      </div>
-      {% for field in form %}{% if field.name == 'men_open_time' or field.name == 'men_close_time' or field.name == 'women_open_time' or field.name == 'women_close_time' %}<div class="col-md-3" data-gender-time="{{ field.name }}">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}{% endfor %}
-      <div class="col-md-4">
-        <label class="form-label fw-semibold">{{ form.working_hours.label }}</label>
-        {{ form.working_hours }}
-        <div class="fp-hint">به‌صورت خودکار ساخته می‌شود</div>
       </div>
       <div class="col-12"><h3 class="h6">ساعت متفاوت برای یک روز، مثلاً جمعه</h3></div>
       {% for field in form %}{% if field.name == 'special_day' or field.name == 'special_gender' or field.name == 'special_open_time' or field.name == 'special_close_time' %}<div class="col-md-3">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}{% endfor %}
@@ -149,16 +133,21 @@
   </div>
 
   <div class="fp-section">
-    <div class="fp-section-title"><i class="bi bi-cash-coin"></i> قیمت توافقی</div>
-    <div class="row g-3">
-      {% for field in form %}{% if field.name == 'off_peak_price' or field.name == 'men_visit_price' or field.name == 'women_visit_price' or field.name == 'men_off_peak_price' or field.name == 'women_off_peak_price' or field.name == 'men_off_peak_price_2' or field.name == 'women_off_peak_price_2'  %}
-      <div class="col-md-4" data-gender-price="{{ field.name }}">{% include "platform_admin/_field.html" with field=field %}</div>
-      {% endif %}{% endfor %}
-      <div class="col-12"><h3 class="h6">ساعت‌های کم‌تردد آقایان</h3></div>
-      {% for field in form %}{% if field.name == 'men_off_peak_start_1' or field.name == 'men_off_peak_end_1' or field.name == 'men_off_peak_start_2' or field.name == 'men_off_peak_end_2' %}<div class="col-md-3">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}{% endfor %}
-      <div class="col-12"><h3 class="h6">ساعت‌های کم‌تردد بانوان</h3></div>
-      {% for field in form %}{% if field.name == 'women_off_peak_start_1' or field.name == 'women_off_peak_end_1' or field.name == 'women_off_peak_start_2' or field.name == 'women_off_peak_end_2' %}<div class="col-md-3">{% include "platform_admin/_field.html" with field=field %}</div>{% endif %}{% endfor %}
-    </div>
+    <div class="fp-section-title"><i class="bi bi-cash-coin"></i> ساعت کاری و تعرفه هر ورود</div>
+    <p class="form-text">همه قیمت‌ها و ساعت‌ها الزامی‌اند. در ساعت کاری، خارج از دو بازه کم‌تردد، قیمت عادی محاسبه می‌شود.</p>
+    {% for group, label, rows in form.tariff_groups %}
+    <fieldset data-tariff="{{ group }}" class="mt-3 border rounded-3 p-3">
+      <legend class="h6 fw-bold">{{ label }}</legend>
+      {% for name, price, start, end in rows %}
+      <div class="row g-2 align-items-center border-top py-3">
+        <strong class="col-md-3">{{ name }}</strong>
+        <div class="col-md-3"><label class="form-label" for="{{ price.id_for_label }}">قیمت (تومان)</label>{{ price }}{{ price.errors }}</div>
+        <div class="col-6 col-md-3"><label class="form-label" for="{{ start.id_for_label }}">شروع</label>{{ start }}{{ start.errors }}</div>
+        <div class="col-6 col-md-3"><label class="form-label" for="{{ end.id_for_label }}">پایان</label>{{ end }}{{ end.errors }}</div>
+      </div>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
   </div>
 
   <div class="fp-section">
@@ -349,23 +338,31 @@
     input.addEventListener('blur', apply);
   }
 
-  // پیش‌نمایش متن ساعات کاری
-  var openEl = document.getElementById('id_work_open_time');
-  var closeEl = document.getElementById('id_work_close_time');
-  var whEl = document.getElementById('id_working_hours');
-  var dayBoxes = document.querySelectorAll('input[name="work_days"]');
-  var dayNames = { '6': 'شنبه', '0': 'یکشنبه', '1': 'دوشنبه', '2': 'سه‌شنبه', '3': 'چهارشنبه', '4': 'پنجشنبه', '5': 'جمعه' };
-  function refreshHours() {
-    if (!whEl || !openEl || !closeEl) return;
-    if (!openEl.value || !closeEl.value) return;
-    var days = [];
-    dayBoxes.forEach(function (b) { if (b.checked) days.push(dayNames[b.value] || b.value); });
-    var dayPart = days.length === 0 || days.length === 7 ? 'همه روزها' : days.join('، ');
-    whEl.value = dayPart + ' از ' + openEl.value + ' تا ' + closeEl.value;
+  const gender = document.getElementById('id_gender');
+  function updateTariffs() {
+    document.querySelectorAll('[data-tariff]').forEach(group => {
+      group.hidden = gender.value !== 'both' && gender.value !== group.dataset.tariff;
+      group.querySelectorAll('input').forEach(input => {
+        input.disabled = group.hidden;
+        input.required = !group.hidden;
+      });
+    });
   }
-  if (openEl) openEl.addEventListener('change', refreshHours);
-  if (closeEl) closeEl.addEventListener('change', refreshHours);
-  dayBoxes.forEach(function (b) { b.addEventListener('change', refreshHours); });
+  gender.addEventListener('change', updateTariffs);
+  updateTariffs();
+  const links = document.createElement('nav');
+  links.className = 'd-flex flex-wrap gap-2 mb-3';
+  links.setAttribute('aria-label', 'بخش‌های فرم باشگاه');
+  document.querySelectorAll('#gym-form .fp-section-title').forEach((heading, i) => {
+    heading.id = 'gym-section-' + i;
+    heading.style.scrollMarginTop = '6rem';
+    const link = document.createElement('a');
+    link.className = 'btn btn-soft btn-sm';
+    link.href = '#' + heading.id;
+    link.textContent = heading.textContent.trim();
+    links.append(link);
+  });
+  document.getElementById('gym-form').before(links);
 })();
 </script>
 {% endblock %}
