@@ -3,6 +3,7 @@ from django.db import transaction
 
 from gym.models import Gym
 from .models import Plan, PlanSport
+from gym.sport_units import explicit_unit_mode
 
 
 class PlanAccessForm(forms.ModelForm):
@@ -19,13 +20,22 @@ class PlanAccessForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         groups = []
-        for gym in Gym.objects.prefetch_related("sports", "offerings__sport").order_by("name", "pk"):
-            sports = {s.pk: s.name for s in gym.sports.all()}
-            for offering in gym.offerings.all():
-                if offering.is_active:
-                    sports[offering.sport_id] = offering.sport.name
-                else:
-                    sports.pop(offering.sport_id, None)
+        for gym in Gym.objects.prefetch_related("sports", "offerings__sport", "sport_units__sport").order_by("name", "pk"):
+            if explicit_unit_mode(gym):
+                sports = {unit.sport_id: unit.sport.name for unit in gym.sport_units.all()
+                          if unit.is_active and gym.accepts_schedule_gender(unit.gender)}
+            else:
+                sports = {s.pk: s.name for s in gym.sports.all()}
+                for offering in gym.offerings.all():
+                    if offering.is_active:
+                        sports[offering.sport_id] = offering.sport.name
+                    else:
+                        sports.pop(offering.sport_id, None)
+                # Prepare rights to new draft-unit sports without making those
+                # sports admissible until the explicit activation.
+                for unit in gym.sport_units.all():
+                    if unit.is_active and gym.accepts_schedule_gender(unit.gender) and unit.sport_id not in sports:
+                        sports[unit.sport_id] = f"{unit.sport.name} (بخش در حال آماده‌سازی)"
             if sports:
                 groups.append((f"{gym.name} (#{gym.pk})", [
                     (f"{gym.pk}:{pk}", name) for pk, name in sorted(sports.items(), key=lambda row: row[1])

@@ -114,7 +114,21 @@ class GymVisitAdmin(admin.ModelAdmin):
     )
     autocomplete_fields = ("gym", "sport", "token", "customer", "registered_by")
     date_hierarchy = "created_at"
-    readonly_fields = ("created_at",)
+    readonly_fields = ("created_at", "settlement_gender")
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        actions.pop("delete_selected", None)
+        return actions
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
     @admin.display(description="مراجعه‌کننده")
     def who(self, obj):
@@ -178,6 +192,18 @@ class FinanceTransactionAdmin(admin.ModelAdmin):
         return f"{obj.amount:,}"
 
 
+    # Historical money records may be inspected; changes must go through
+    # audited accounting endpoints, never ad-hoc admin form mutation.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(CustomerPayment)
 class CustomerPaymentAdmin(admin.ModelAdmin):
     list_display = (
@@ -201,6 +227,18 @@ class CustomerPaymentAdmin(admin.ModelAdmin):
     date_hierarchy = "created_at"
 
 
+    # Historical money records may be inspected; changes must go through
+    # audited accounting endpoints, never ad-hoc admin form mutation.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Refund)
 class RefundAdmin(admin.ModelAdmin):
     list_display = (
@@ -217,6 +255,18 @@ class RefundAdmin(admin.ModelAdmin):
     search_fields = ("reason",)
     autocomplete_fields = ("gym", "original_transaction", "operator")
     readonly_fields = ("created_at",)
+
+
+    # Historical money records may be inspected; changes must go through
+    # audited accounting endpoints, never ad-hoc admin form mutation.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(AuditLog)

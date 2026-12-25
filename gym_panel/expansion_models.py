@@ -324,7 +324,7 @@ class CustomerPayment(models.Model):
         "gym.Gym", on_delete=models.CASCADE, related_name="customer_payments"
     )
     customer = models.ForeignKey(
-        "gym_panel.GymCustomer", on_delete=models.CASCADE, related_name="payments"
+        "gym_panel.GymCustomer", on_delete=models.PROTECT, related_name="payments"
     )
     total_price = models.PositiveIntegerField(help_text="مبلغ کل تومان")
     amount_paid = models.PositiveIntegerField(default=0, help_text="پرداخت‌شده تومان")
@@ -338,22 +338,52 @@ class CustomerPayment(models.Model):
         Course, on_delete=models.SET_NULL, null=True, blank=True
     )
     related_transaction = models.ForeignKey(
-        FinanceTransaction, on_delete=models.SET_NULL, null=True, blank=True
+        FinanceTransaction, on_delete=models.PROTECT, null=True, blank=True
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
     )
+    idempotency_key = models.UUIDField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["gym", "idempotency_key"],
+                                    condition=models.Q(idempotency_key__isnull=False),
+                                    name="unique_customer_payment_request"),
+        ]
         verbose_name = "پرداخت مشتری"
         verbose_name_plural = "پرداخت‌های مشتری"
 
     @property
+    def refund_amount(self):
+        from .finance import payment_refund_amount
+        return payment_refund_amount(self)
+
+    @property
+    def net_paid(self):
+        return max(0, self.amount_paid - self.refund_amount)
+
+    @property
     def remaining_balance(self):
         due = max(0, self.total_price - self.discount)
-        return max(0, due - self.amount_paid)
+        return max(0, due - self.net_paid)
+
+
+class CustomerPaymentInstallment(models.Model):
+    """Additional cash receipts toward the same existing customer obligation."""
+    payment = models.ForeignKey(CustomerPayment, on_delete=models.PROTECT, related_name="installments")
+    transaction = models.OneToOneField(FinanceTransaction, on_delete=models.PROTECT,
+                                       related_name="payment_installment")
+    idempotency_key = models.UUIDField(editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["payment", "idempotency_key"], name="unique_payment_installment_request"),
+        ]
 
 
 class Refund(models.Model):
@@ -377,9 +407,15 @@ class Refund(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
+    idempotency_key = models.UUIDField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["gym", "idempotency_key"],
+                                    condition=models.Q(idempotency_key__isnull=False),
+                                    name="unique_gym_refund_request"),
+        ]
         verbose_name = "استرداد"
         verbose_name_plural = "استردادها"
 

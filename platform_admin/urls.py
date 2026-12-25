@@ -8,7 +8,7 @@ from . import owner_views
 from . import landing_views as lv
 from . import coach_plans
 from . import gym_owner_terms
-from . import collection_tools, history_views
+from . import collection_tools, history_views, sport_unit_views
 
 app_name = "platform_admin"
 
@@ -35,6 +35,10 @@ urlpatterns = [
     path("gyms/new/", views.gym_create, name="gym_create"),
     path("gyms/<int:pk>/", views.gym_detail, name="gym_detail"),
     path("gyms/<int:pk>/account/", gym_account, name="gym_account"),
+    path("gyms/<int:pk>/units/", sport_unit_views.unit_list, name="gym_units"),
+    path("gyms/<int:pk>/units/activate/", sport_unit_views.unit_activate, name="gym_units_activate"),
+    path("gyms/<int:pk>/units/new/", sport_unit_views.unit_edit, name="gym_unit_create"),
+    path("gyms/<int:pk>/units/<int:unit_id>/", sport_unit_views.unit_edit, name="gym_unit_edit"),
     path("gyms/<int:pk>/delete/", views.gym_delete, name="gym_delete"),
     path("gyms/<int:pk>/toggle-open/", views.gym_toggle_open, name="gym_toggle_open"),
     path("gym-images/<int:pk>/delete/", views.gym_image_delete, name="gym_image_delete"),

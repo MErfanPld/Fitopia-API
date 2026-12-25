@@ -101,6 +101,7 @@ class Gym(models.Model):
     GENDER_CHOICES = [("women", "بانوان"), ("men", "آقایان"), ("both", "آقایان و بانوان")]
     gender = models.CharField(max_length=10, choices=GENDER_CHOICES, default="both", verbose_name="جنسیت باشگاه", help_text="women | men | both")
     is_open = models.BooleanField(default=True, verbose_name="باز است", help_text="وضعیت فعلی باز/بسته بودن باشگاه")
+    sport_units_enabled = models.BooleanField(default=False, editable=False, verbose_name="پذیرش تفکیکی بخش‌ها فعال است")
     # ساعات کاری ساخت‌یافته (برای محاسبهٔ «الان باز است»). کد روزها مثل فرم پنل: 6=شنبه، 0=یکشنبه … 5=جمعه
     work_days = models.CharField(max_length=20, blank=True, default="", verbose_name="روزهای کاری (کد)")
     open_time = models.TimeField(null=True, blank=True, verbose_name="ساعت شروع کار")
@@ -620,6 +621,9 @@ class GymWeeklySettlement(models.Model):
     period_start = models.DateField("چهارشنبه شروع دوره")
     amount = models.PositiveBigIntegerField("مبلغ تأییدشده (تومان)")
     visit_count = models.PositiveIntegerField(default=0)
+    # Null denotes a legacy settlement with no contemporaneous gender snapshot.
+    gender_breakdown = models.JSONField(null=True, blank=True, editable=False)
+    sport_breakdown = models.JSONField(null=True, blank=True, editable=False)
     confirmed_at = models.DateTimeField(auto_now_add=True)
     confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     payout = models.OneToOneField(GymPayout, on_delete=models.PROTECT, related_name="weekly_settlement")
@@ -657,3 +661,7 @@ class GymDayHours(models.Model):
                 name="gym_day_hours_closed_or_times",
             ),
         ]
+
+
+# Explicit sports units live in a separate module to keep the legacy Gym model stable.
+from .sport_unit_models import GymSportUnit  # noqa: E402,F401

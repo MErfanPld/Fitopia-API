@@ -4,6 +4,7 @@ from django.http import Http404
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 from .decorators import platform_staff_required
+from gym.settlements import confirmed_breakdown
 from .collection_tools import SPECS
 from .jalali import jalali
 from .views import _paginate
@@ -15,10 +16,10 @@ def amount(value):
     return f"{value:,}" if value is not None else "—"
 
 HISTORY={
- "payments":("تراکنش‌های ورزشکاران",("شناسه","کاربر","پلن","مبلغ (تومان)","وضعیت","تاریخ"),lambda o:(o.pk,o.user,o.plan.name,amount(o.amount),o.get_status_display(),date(o.created_at)),("user","plan")),
+ "payments":("تراکنش‌های ورزشکاران",("شناسه","کاربر","پلن","مبلغ (تومان)","وضعیت","تاریخ ایجاد","تأیید درگاه","کد پیگیری"),lambda o:(o.pk,o.user,o.plan.name,amount(o.amount),o.get_status_display()+(" (آزمایشی)" if o.is_test else ""),date(o.created_at),date(o.verified_at),o.provider_ref or "—"),("user","plan")),
  "visits":("سوابق ورود باشگاه‌ها",("شناسه","باشگاه","رشته","منبع","مبلغ ثبت‌شده","تاریخ"),lambda o:(o.pk,o.gym.name,o.sport or "—",o.get_source_display(),amount(o.price),date(o.created_at)),("gym","sport")),
  "payouts":("پرداخت‌های تسویه",("شناسه","باشگاه","مبلغ (تومان)","کد پیگیری","تاریخ پرداخت"),lambda o:(o.pk,o.gym.name,amount(o.amount),o.reference,date(o.paid_at)),("gym",)),
- "settlements":("تسویه‌های هفتگی",("شناسه","باشگاه","شروع دوره","مبلغ (تومان)","تعداد ورود","تأیید"),lambda o:(o.pk,o.gym.name,jalali(o.period_start),amount(o.amount),o.visit_count,date(o.confirmed_at)),("gym",)),
+ "settlements":("تسویه‌های هفتگی",("شناسه","باشگاه","شروع دوره","مبلغ (تومان)","آقایان","بانوان","نامشخص","تعداد ورود","تأیید"),lambda o:(o.pk,o.gym.name,jalali(o.period_start),amount(o.amount),amount(confirmed_breakdown(o)["male"]["amount"]),amount(confirmed_breakdown(o)["female"]["amount"]),amount(confirmed_breakdown(o)["unknown"]["amount"]),o.visit_count,date(o.confirmed_at)),("gym",)),
  "coach-payments":("پرداخت‌های پلن مربی",("شناسه","مربی","پلن","مبلغ (تومان)","وضعیت","تاریخ"),lambda o:(o.pk,o.user,o.plan.name,amount(o.amount),o.get_status_display()+(" (آزمایشی)" if o.is_test else ""),date(o.created_at)),("user","plan")),
  "coach-subscriptions":("اشتراک‌های مربیان",("شناسه","مربی","پلن","شروع","پایان","منبع"),lambda o:(o.pk,o.user,o.plan.name,date(o.starts_at),date(o.ends_at),o.get_source_display()),("user","plan")),
 }

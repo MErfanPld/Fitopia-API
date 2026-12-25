@@ -30,6 +30,17 @@ class GymCustomerAdmin(admin.ModelAdmin):
     date_hierarchy = "join_date"
     readonly_fields = ("created_at", "updated_at", "last_visit_at")
 
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        actions.pop("delete_selected", None)
+        return actions
+
+    def has_delete_permission(self, request, obj=None):
+        from .finance import customer_has_history
+        if obj is not None and customer_has_history(obj):
+            return False
+        return super().has_delete_permission(request, obj)
+
 
 @admin.register(GymStaffAccess)
 class GymStaffAccessAdmin(admin.ModelAdmin):

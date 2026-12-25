@@ -101,7 +101,7 @@ def farazsms_backend(phone_number, message, code=None, purpose=None):
     key = (getattr(settings, "FARAZSMS_API_KEY", "") or "").strip()
     pattern = (getattr(settings, "FARAZSMS_PATTERN_CODE", "") or "").strip()
     # پترن جدا برای فراموشی رمز (اختیاری)؛ اگر ست نشده باشد همان پترن اصلی استفاده می‌شود
-    if purpose == "reset_password":
+    if purpose in ("reset_password", "gym_reset_password"):
         pattern = (getattr(settings, "FARAZSMS_PATTERN_RESET", "") or "").strip() or pattern
     line = (getattr(settings, "FARAZSMS_LINE_NUMBER", "") or "").strip()
     if not key or not pattern or not line:

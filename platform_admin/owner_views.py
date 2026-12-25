@@ -12,9 +12,10 @@ from .jalali import panel_date
 from django.views.decorators.http import require_http_methods, require_POST
 
 from core.models import HomeSlider
-from gym.models import Gym, GymReview
+from gym.models import Gym, GymReview, GymPayout
+from gym.settlements import token_visits, GENDERS
 from gym_panel.models import GymVisit
-from subscriptions.models import UserSubscription
+from subscriptions.models import UserSubscription, PaymentTransaction
 from tokens.models import GymToken
 
 from .decorators import platform_staff_required
@@ -165,31 +166,63 @@ def reports(request):
     subs = UserSubscription.objects.filter(
         created_at__date__gte=d_from, created_at__date__lte=d_to
     ).exclude(status="cancelled")
-    revenue = subs.aggregate(s=Sum("paid_amount"), n=Count("id"))
-    visits = GymVisit.objects.filter(
-        source="token", created_at__date__gte=d_from, created_at__date__lte=d_to
+    booked = subs.aggregate(s=Sum("paid_amount"), n=Count("id"))
+    payments = PaymentTransaction.objects.filter(
+        status=PaymentTransaction.STATUS_PAID, is_test=False,
+        verified_at__date__gte=d_from, verified_at__date__lte=d_to,
+    ).aggregate(s=Sum("amount"), n=Count("id"))
+    test_payments = PaymentTransaction.objects.filter(
+        status=PaymentTransaction.STATUS_PAID, is_test=True,
+        verified_at__date__gte=d_from, verified_at__date__lte=d_to,
+    ).aggregate(s=Sum("amount"), n=Count("id"))
+    visits = token_visits(GymVisit.objects.all()).filter(
+        settlement_at__date__gte=d_from, settlement_at__date__lte=d_to,
     )
     per_gym = list(
         visits.values("gym_id", "gym__name")
-        .annotate(visits=Count("id"), payable=Sum("price"))
-        .order_by("-payable")
+        .annotate(visits=Count("id"), payable=Sum("price", default=0),
+                  male_count=Count("id", filter=Q(settlement_gender="male")),
+                  female_count=Count("id", filter=Q(settlement_gender="female")),
+                  unknown_count=Count("id", filter=~Q(settlement_gender__in=("male", "female"))),
+                  male_amount=Sum("price", filter=Q(settlement_gender="male"), default=0),
+                  female_amount=Sum("price", filter=Q(settlement_gender="female"), default=0),
+                  unknown_amount=Sum("price", filter=~Q(settlement_gender__in=("male", "female")), default=0))
+        .order_by("-payable", "gym_id")
     )
-    payable_total = sum(r["payable"] or 0 for r in per_gym)
-    rev = revenue["s"] or 0
-
+    payouts = GymPayout.objects.filter(paid_at__date__gte=d_from, paid_at__date__lte=d_to)
+    paid_by_gym = {row["gym_id"]: row for row in payouts.values("gym_id", "gym__name")
+                   .annotate(paid=Sum("amount", default=0))}
+    for row in per_gym:
+        row["paid"] = paid_by_gym.pop(row["gym_id"], {}).get("paid", 0)
+    # Payout may correspond to earnings in an earlier period. Do not lose
+    # cash movements at gyms with no admissions in the selected date range.
+    for gym_id, row in paid_by_gym.items():
+        per_gym.append({"gym_id": gym_id, "gym__name": row["gym__name"], "paid": row["paid"],
+                        "visits": 0, "payable": 0,
+                        **{f"{g}_{field}": 0 for g in GENDERS for field in ("count", "amount")}})
+    payable_total = sum(r["payable"] for r in per_gym)
+    paid_total = sum(r["paid"] for r in per_gym)
+    rev = payments["s"] or 0
     if request.GET.get("format") == "csv":
         resp = HttpResponse(content_type="text/csv; charset=utf-8")
         resp["Content-Disposition"] = f'attachment; filename="settlement_{d_from}_{d_to}.csv"'
         resp.write("﻿")
         w = csv.writer(resp)
-        w.writerow(["gym_id", "gym", "visits", "payable_toman"])
+        w.writerow(["gym_id", "gym", "visits", "earned_toman", "male_count", "male_amount_toman",
+                    "female_count", "female_amount_toman", "unknown_count", "unknown_amount_toman",
+                    "paid_in_period_toman"])
         for r in per_gym:
-            w.writerow([r["gym_id"], _csv_safe(r["gym__name"]), r["visits"], r["payable"] or 0])
+            w.writerow([r["gym_id"], _csv_safe(r["gym__name"]), r["visits"], r["payable"],
+                        r["male_count"], r["male_amount"], r["female_count"], r["female_amount"],
+                        r["unknown_count"], r["unknown_amount"], r["paid"]])
         return resp
 
     ctx = {
         "d_from": d_from, "d_to": d_to,
-        "revenue": rev, "subs_count": revenue["n"] or 0,
+        "revenue": rev, "verified_payment_count": payments["n"] or 0,
+        "booked_subscription_amount": booked["s"] or 0, "subs_count": booked["n"] or 0,
+        "test_payment_amount": test_payments["s"] or 0, "test_payment_count": test_payments["n"] or 0,
+        "paid_total": paid_total, "cash_difference": rev - paid_total,
         "new_users": User.objects.filter(
             created_at__date__gte=d_from, created_at__date__lte=d_to).count(),
         "tokens_issued": GymToken.objects.filter(

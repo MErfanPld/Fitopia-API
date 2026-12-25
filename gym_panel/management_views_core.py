@@ -16,7 +16,7 @@ from .models import (
     GymStaffAccess, StaffPermission, GymVisit, FinanceTransaction,
     CustomerPayment, Refund, AuditLog,
 )
-from .permissions import IsGymStaff, has_gym_access, user_has_perm, get_staff_access
+from .permissions import IsUnscopedGymStaff, IsGymStaff, has_gym_access, user_has_perm, get_staff_access
 from .management_serializers import (
     GymOfferingSerializer, CourseSerializer, CourseEnrollmentSerializer,
     GymCustomerExpandedSerializer, SingleSessionSerializer, StaffAccessSerializer,
@@ -51,11 +51,16 @@ def _audit(user, gym, action, obj=None, metadata=None):
 @extend_schema(tags=["gym-mgmt-offerings"])
 class OfferingListCreateView(generics.ListCreateAPIView):
     serializer_class = GymOfferingSerializer
-    permission_classes = [IsGymStaff]
+    permission_classes = [IsUnscopedGymStaff]
 
     def get_queryset(self):
         gym_id = self.kwargs["gym_id"]
         _gym_or_403(self.request.user, gym_id)
+        if self.request.method in ("GET", "HEAD") and not any(
+            user_has_perm(self.request.user, gym_id, code)
+            for code in ("offering.manage", "course.view")
+        ):
+            raise PermissionDenied("مجوز مشاهده رشته‌ها را ندارید.")
         return GymOffering.objects.filter(gym_id=gym_id).select_related(
             "sport"
         ).prefetch_related("schedules", "coaches")
@@ -71,11 +76,16 @@ class OfferingListCreateView(generics.ListCreateAPIView):
 @extend_schema(tags=["gym-mgmt-offerings"])
 class OfferingDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = GymOfferingSerializer
-    permission_classes = [IsGymStaff]
+    permission_classes = [IsUnscopedGymStaff]
 
     def get_queryset(self):
         gym_id = self.kwargs["gym_id"]
         _gym_or_403(self.request.user, gym_id)
+        if self.request.method in ("GET", "HEAD") and not any(
+            user_has_perm(self.request.user, gym_id, code)
+            for code in ("offering.manage", "course.view")
+        ):
+            raise PermissionDenied("مجوز مشاهده رشته‌ها را ندارید.")
         return GymOffering.objects.filter(gym_id=gym_id).prefetch_related(
             "schedules", "coaches"
         )
@@ -94,11 +104,13 @@ class OfferingDetailView(generics.RetrieveUpdateDestroyAPIView):
 @extend_schema(tags=["gym-mgmt-courses"])
 class CourseListCreateView(generics.ListCreateAPIView):
     serializer_class = CourseSerializer
-    permission_classes = [IsGymStaff]
+    permission_classes = [IsUnscopedGymStaff]
 
     def get_queryset(self):
         gym_id = self.kwargs["gym_id"]
         _gym_or_403(self.request.user, gym_id)
+        if self.request.method in ("GET", "HEAD"):
+            _require_perm(self.request.user, gym_id, "course.view")
         return Course.objects.filter(gym_id=gym_id).select_related(
             "sport", "coach", "offering"
         )
@@ -113,11 +125,13 @@ class CourseListCreateView(generics.ListCreateAPIView):
 @extend_schema(tags=["gym-mgmt-courses"])
 class CourseDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = CourseSerializer
-    permission_classes = [IsGymStaff]
+    permission_classes = [IsUnscopedGymStaff]
 
     def get_queryset(self):
         gym_id = self.kwargs["gym_id"]
         _gym_or_403(self.request.user, gym_id)
+        if self.request.method in ("GET", "HEAD"):
+            _require_perm(self.request.user, gym_id, "course.view")
         return Course.objects.filter(gym_id=gym_id)
 
     def perform_update(self, serializer):
@@ -133,7 +147,7 @@ class CourseDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 @extend_schema(tags=["gym-mgmt-courses"])
 class CourseEnrollView(views.APIView):
-    permission_classes = [IsGymStaff]
+    permission_classes = [IsUnscopedGymStaff]
 
     def post(self, request, gym_id, course_id):
         gym = _gym_or_403(request.user, gym_id)
@@ -145,7 +159,7 @@ class CourseEnrollView(views.APIView):
             customer_id = int(customer_id)
         except (TypeError, ValueError):
             raise ValidationError({"customer": "شناسه نامعتبر است."})
-        customer = get_object_or_404(GymCustomer, id=customer_id)
+        customer = get_object_or_404(GymCustomer, id=customer_id, source="manual", fitopia_user__isnull=True)
         if customer.gym_id != gym.id:
             raise ValidationError("مشتری متعلق به این باشگاه نیست.")
         price_paid = request.data.get("price_paid", None)
@@ -186,14 +200,14 @@ class CourseEnrollView(views.APIView):
 class CustomerExpandedListCreateView(generics.ListCreateAPIView):
     pagination_class = OptionalPageNumberPagination
     serializer_class = GymCustomerExpandedSerializer
-    permission_classes = [IsGymStaff]
+    permission_classes = [IsUnscopedGymStaff]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
         gym_id = self.kwargs["gym_id"]
         _gym_or_403(self.request.user, gym_id)
         _require_perm(self.request.user, gym_id, "customer.view")
-        qs = GymCustomer.objects.filter(gym_id=gym_id).select_related(
+        qs = GymCustomer.objects.filter(gym_id=gym_id, source="manual", fitopia_user__isnull=True).select_related(
             "sport", "coach", "added_by"
         )
         search = self.request.query_params.get("search")
@@ -218,13 +232,13 @@ class CustomerExpandedListCreateView(generics.ListCreateAPIView):
 @extend_schema(tags=["gym-mgmt-customers"])
 class CustomerExpandedDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = GymCustomerExpandedSerializer
-    permission_classes = [IsGymStaff]
+    permission_classes = [IsUnscopedGymStaff]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
         gym_id = self.kwargs["gym_id"]
         _gym_or_403(self.request.user, gym_id)
-        return GymCustomer.objects.filter(gym_id=gym_id)
+        return GymCustomer.objects.filter(gym_id=gym_id, source="manual", fitopia_user__isnull=True)
 
     def retrieve(self, request, *args, **kwargs):
         _require_perm(request.user, self.kwargs["gym_id"], "customer.view")
@@ -235,8 +249,13 @@ class CustomerExpandedDetailView(generics.RetrieveUpdateDestroyAPIView):
         customer = serializer.save()
         _audit(self.request.user, customer.gym, "customer.update", customer)
 
+    @transaction.atomic
     def perform_destroy(self, instance):
         _require_perm(self.request.user, self.kwargs["gym_id"], "customer.delete")
+        from .finance import customer_has_history
+        instance = GymCustomer.objects.select_for_update().get(pk=instance.pk)
+        if customer_has_history(instance):
+            raise ValidationError("سوابق مالی یا حضور مشتری محفوظ است؛ مشتری را غیرفعال کنید.")
         _audit(self.request.user, instance.gym, "customer.delete", instance, {
             "full_name": instance.full_name,
         })
@@ -246,11 +265,13 @@ class CustomerExpandedDetailView(generics.RetrieveUpdateDestroyAPIView):
 @extend_schema(tags=["gym-mgmt-sessions"])
 class SingleSessionListCreateView(generics.ListCreateAPIView):
     serializer_class = SingleSessionSerializer
-    permission_classes = [IsGymStaff]
+    permission_classes = [IsUnscopedGymStaff]
 
     def get_queryset(self):
         gym_id = self.kwargs["gym_id"]
         _gym_or_403(self.request.user, gym_id)
+        if self.request.method in ("GET", "HEAD"):
+            _require_perm(self.request.user, gym_id, "finance.view")
         return SingleSessionPurchase.objects.filter(gym_id=gym_id).select_related(
             "customer", "sport"
         )
@@ -259,8 +280,8 @@ class SingleSessionListCreateView(generics.ListCreateAPIView):
         gym = _gym_or_403(self.request.user, self.kwargs["gym_id"])
         _require_perm(self.request.user, gym.id, "finance.create")
         customer = serializer.validated_data["customer"]
-        if customer.gym_id != gym.id:
-            raise ValidationError("مشتری متعلق به این باشگاه نیست.")
+        if customer.gym_id != gym.id or customer.source != "manual" or customer.fitopia_user_id:
+            raise ValidationError("مشتری از فهرست ثبت مستقیم این باشگاه انتخاب شود.")
         with transaction.atomic():
             session = serializer.save(gym=gym)
             tx = FinanceTransaction.objects.create(

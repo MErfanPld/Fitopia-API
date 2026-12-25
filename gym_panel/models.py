@@ -42,6 +42,9 @@ class GymStaffAccess(models.Model):
         verbose_name="نقش",
     )
     is_active = models.BooleanField(default=True, verbose_name="فعال")
+    # False + no rows means explicitly no permissions, rather than inheriting role defaults.
+    use_role_defaults = models.BooleanField(default=True)
+    sport_units = models.ManyToManyField("gym.GymSportUnit", blank=True, related_name="staff_accesses", verbose_name="بخش‌های مجاز")
     start_date = models.DateField(null=True, blank=True, verbose_name="تاریخ شروع")
     end_date = models.DateField(null=True, blank=True, verbose_name="تاریخ پایان")
     employee_number = models.CharField(max_length=50, blank=True, verbose_name="کد پرسنلی")
@@ -91,6 +94,12 @@ class GymVisit(models.Model):
         blank=True,
         related_name="visits",
         verbose_name="رشته ورزشی",
+    )
+    # Historical category is captured only when Fitopia actually confirms entry.
+    # Older records must remain unknown, not inferred from a mutable user profile.
+    settlement_gender = models.CharField(
+        max_length=7, choices=[("male", "آقایان"), ("female", "بانوان"), ("unknown", "نامشخص")],
+        default="unknown", editable=False, verbose_name="گروه تسویه در زمان ورود",
     )
     pricing_window = models.PositiveSmallIntegerField(default=0, verbose_name="بازه قیمت، صفر عادی")
     price = models.IntegerField(
@@ -318,6 +327,7 @@ from .expansion_models import (  # noqa: E402,F401
     StaffPermission,
     FinanceTransaction,
     CustomerPayment,
+    CustomerPaymentInstallment,
     Refund,
     AuditLog,
 )

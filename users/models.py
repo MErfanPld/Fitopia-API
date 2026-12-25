@@ -88,6 +88,8 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     is_staff_user = models.BooleanField(default=False, verbose_name="باشگاه‌دار")
 
+    credential_version = models.PositiveIntegerField(default=0, editable=False)
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
 
     objects = UserManager()

@@ -17,7 +17,10 @@ from gym_panel.permissions import has_gym_access, user_has_perm
 from gym_panel.models import GymVisit
 
 from subscriptions.sport_access import admission_sports, plan_allows
-from .models import GymToken
+from .models import GymToken, admission_block_reason
+from gym.models import Gym
+from gym.sport_units import scoped_units, unit_visit_filter, user_has_unit_access
+from gym.settlements import token_visits
 from .serializers import AdmissionSportSerializer, GymTokenSerializer
 
 
@@ -26,10 +29,8 @@ def _token_user_payload(token):
     if not user:
         return None
     return {
-        "id": user.id,
         "full_name": user.full_name or user.username or "",
         "phone_number": user.phone_number or "",
-        "username": user.username or "",
     }
 
 
@@ -61,7 +62,6 @@ def _resolve_for_gym(token, gym_id, sport_id):
     if token.gym_id is not None and token.gym_id != gym_id:
         return Response({
             "valid": False, "can_admit": False, "message": "این توکن مخصوص باشگاه دیگری است.",
-            "token_gym_id": token.gym_id,
         }, status=400)
     if not plan_allows(token.subscription.plan_id, gym_id, sport_id):
         return Response({
@@ -74,16 +74,20 @@ def _resolve_for_gym(token, gym_id, sport_id):
 def _staff_may_handle_tokens(user, gym_id):
     # فقط نقش‌هایی که مجوز ثبت حضور دارند (مثلاً حسابدار نه)
     return has_gym_access(user, gym_id) and user_has_perm(
-        user, gym_id, "attendance.create"
+        user, gym_id, "attendance.create", unit_scoped=True
     )
 
 
-def _token_related_to_gym(token, gym_id):
+def _token_related_to_gym(token, gym_id, user, sport_id):
     """آیا این توکن (حتی مصرف/منقضی‌شده) به باشگاه مربوط است؟ برای جلوگیری از نشت PII."""
-    if token.gym_id is not None:
-        return int(token.gym_id) == int(gym_id)
-    plan = token.subscription.plan if token.subscription_id else None
-    return bool(plan and plan.gyms.filter(id=gym_id).exists())
+    # Only a successfully admitted visitor belongs in a club's history.
+    if token.status != "used" or token.gym_id != int(gym_id):
+        return False
+    rows = GymVisit.objects.filter(gym_id=gym_id, token=token, source="token", sport_id=sport_id)
+    scope = unit_visit_filter(user, gym_id)
+    if scope is not None:
+        rows = rows.filter(scope)
+    return rows.exists()
 
 
 def _scan_input(request, gym_id):
@@ -91,7 +95,11 @@ def _scan_input(request, gym_id):
     if not selection.is_valid():
         return None, None, Response({"valid": False, "can_admit": False, "message": "رشته ورزشی را انتخاب کنید."}, status=400)
     sport_id = selection.validated_data["sport_id"]
-    if not admission_sports(gym_id).filter(pk=sport_id).exists():
+    available = admission_sports(gym_id)
+    scope = scoped_units(request.user, gym_id)
+    if scope is not None:
+        available = available.filter(pk__in=scope.values("sport_id"))
+    if not available.filter(pk=sport_id).exists():
         return None, None, Response({"valid": False, "can_admit": False, "message": "این رشته در باشگاه فعال نیست."}, status=400)
 
     token_code = str(request.data.get("token_code", "")).strip()
@@ -114,7 +122,11 @@ class AdmissionSportsView(views.APIView):
     def get(self, request, gym_id):
         if not _staff_may_handle_tokens(request.user, gym_id):
             return Response({"message": "شما به این باشگاه دسترسی ندارید."}, status=403)
-        return Response(list(admission_sports(gym_id).values("id", "name")))
+        sports = admission_sports(gym_id)
+        scope = scoped_units(request.user, gym_id)
+        if scope is not None:
+            sports = sports.filter(pk__in=scope.values("sport_id"))
+        return Response(list(sports.values("id", "name")), headers={"Cache-Control": "private, no-store"})
 
 
 class GymTokenLookupView(views.APIView):
@@ -162,7 +174,7 @@ class GymTokenLookupView(views.APIView):
                     },
                     status=status.HTTP_404_NOT_FOUND,
                 )
-            related = _token_related_to_gym(any_tok, gym_id)
+            related = _token_related_to_gym(any_tok, gym_id, request.user, sport_id)
             return Response(
                 {
                     "valid": False,
@@ -177,11 +189,31 @@ class GymTokenLookupView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if not user_has_unit_access(request.user, gym_id, sport_id, token.subscription.user.gender):
+            return Response({"valid": False, "can_admit": False, "user": None,
+                             "message": "این مراجعه در محدوده دسترسی شما نیست."}, status=403)
         error = _resolve_for_gym(token, gym_id, sport_id)
         if error is not None:
             return error
 
-        is_still_valid = token.is_valid
+        gym = Gym.objects.get(pk=gym_id)
+        reason = admission_block_reason(token.subscription.user, gym, token.subscription, sport_id=sport_id) if token.is_valid else "expired"
+        if reason:
+            messages = {
+                "expired": "توکن منقضی شده است.",
+                "inactive_user": "حساب کاربر فعال نیست.",
+                "gym_unavailable": "باشگاه فعال نیست.",
+                "gym_gender": "سانس باشگاه برای این کاربر مجاز نیست.",
+                "gym_closed": "باشگاه در حال حاضر پذیرش ندارد.",
+                "unit_unavailable": "این بخش ورزشی برای کاربر فعال نیست.",
+                "unit_closed": "این بخش ورزشی در حال حاضر پذیرش ندارد.",
+                "no_subscription": "اشتراک فعال نیست.",
+                "no_tokens": "اعتبار اشتراک کافی نیست.",
+                "cooldown": "از آخرین مراجعه هنوز چهار ساعت نگذشته است.",
+            }
+            return Response({"valid": False, "can_admit": False, "code": reason,
+                             "message": messages.get(reason, "امکان پذیرش وجود ندارد."), "user": None}, status=400)
+        is_still_valid = True
         return Response(
             {
                 "sport_id": sport_id,
@@ -238,6 +270,9 @@ class GymTokenAdmitView(views.APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        if not user_has_unit_access(request.user, gym_id, sport_id, token.subscription.user.gender):
+            return Response({"valid": False, "can_admit": False, "user": None,
+                             "message": "این مراجعه در محدوده دسترسی شما نیست."}, status=403)
         error = _resolve_for_gym(token, gym_id, sport_id)
         if error is not None:
             return error
@@ -249,12 +284,12 @@ class GymTokenAdmitView(views.APIView):
                     "message": "توکن منقضی یا غیرفعال است.",
                     "status": token.status,
                     "valid_until": token.valid_until,
-                    "user": _token_user_payload(token),
+                    "user": None,
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        consumed = token.use(gym_id=gym_id, sport_id=sport_id)
+        consumed = token.use(gym_id=gym_id, sport_id=sport_id, actor=request.user)
         if not consumed:
             from realtime.events import publish_token_rejected
 
@@ -295,7 +330,7 @@ class GymTokenTodayAdmissionsView(views.APIView):
 
     @extend_schema(summary="باشگاه‌دار: ورودهای امروز با توکن")
     def get(self, request, gym_id):
-        if not user_has_perm(request.user, gym_id, "attendance.view"):
+        if not user_has_perm(request.user, gym_id, "attendance.view", unit_scoped=True):
             return Response(
                 {"message": "شما به این باشگاه دسترسی ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -303,30 +338,24 @@ class GymTokenTodayAdmissionsView(views.APIView):
 
         today = timezone.localdate()
         visits = (
-            GymVisit.objects.filter(
-                gym_id=gym_id,
-                source="token",
-                created_at__date=today,
-            )
-            .select_related("token__subscription__user", "customer", "sport")
-            .order_by("-created_at")[:100]
+            token_visits(GymVisit.objects.filter(gym_id=gym_id))
+            .filter(settlement_at__date=today)
+            .select_related("token__subscription__user")
         )
+        scope = unit_visit_filter(request.user, gym_id)
+        if scope is not None:
+            visits = visits.filter(scope)
+        visits = visits.order_by("-settlement_at", "-pk")[:100]
 
         results = []
         for v in visits:
-            user_data = None
-            if v.token_id and v.token.subscription_id:
-                user_data = _token_user_payload(v.token)
-            results.append(
-                {
-                    "visit_id": v.id,
-                    "sport_name": v.sport.name if v.sport_id else None,
-                    "token_code": v.token.token_code if v.token_id else None,
-                    "used_at": v.token.used_at if v.token_id else v.created_at,
-                    "check_in_at": v.check_in_at or v.created_at,
-                    "user": user_data,
-                    "guest_name": v.guest_name or "",
-                }
-            )
+            person = _token_user_payload(v.token) if v.token_id else None
+            results.append({
+                "id": v.pk,
+                "full_name": person["full_name"] if person else (v.guest_name or "نامشخص"),
+                "phone": person["phone_number"] if person else (v.guest_phone or ""),
+                "visited_at": v.settlement_at,
+            })
 
-        return Response({"date": str(today), "count": len(results), "results": results})
+        return Response({"date": str(today), "count": len(results), "results": results},
+                        headers={"Cache-Control": "private, no-store"})

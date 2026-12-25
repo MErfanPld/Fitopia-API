@@ -4,7 +4,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from gym.models import GymCoach
 from gym_panel.models import GymStaffAccess
-from gym_panel.permissions import has_gym_access
+from gym_panel.permissions import permitted_coach_profiles, unscoped_coach_grants
 
 
 def _clean_gym_id(gym_id):
@@ -17,10 +17,8 @@ def _clean_gym_id(gym_id):
 
 
 def get_coach_for_user(user, gym_id=None):
-    qs = GymCoach.objects.filter(user=user, is_active=True)
-    if gym_id is not None:
-        qs = qs.filter(gym_id=gym_id)
-    return qs.select_related("gym", "user").first()
+    profiles = permitted_coach_profiles(user, gym_id)
+    return profiles[0] if profiles else None
 
 
 def ensure_coach(user, gym_id=None):
@@ -28,10 +26,8 @@ def ensure_coach(user, gym_id=None):
     coach = get_coach_for_user(user, gym_id)
     if coach:
         return coach
-    access_qs = GymStaffAccess.objects.filter(user=user, is_active=True, role="coach")
-    if gym_id is not None:
-        access_qs = access_qs.filter(gym_id=gym_id)
-    access = access_qs.select_related("gym").first()
+    grants = unscoped_coach_grants(user, gym_id)
+    access = grants[0] if grants else None
     if not access:
         raise PermissionDenied("فقط مربی به پنل مربی دسترسی دارد.")
     coach, _ = GymCoach.objects.get_or_create(
@@ -58,18 +54,8 @@ class IsCoachOnly(BasePermission):
         if not getattr(request.user, "is_staff_user", False):
             return False
         gym_id = view.kwargs.get("gym_id")
-        if GymCoach.objects.filter(user=request.user, is_active=True).exists():
-            allowed = gym_id is None or (
-                GymCoach.objects.filter(
-                    user=request.user, gym_id=gym_id, is_active=True
-                ).exists()
-                or has_gym_access(request.user, gym_id)
-            )
-        else:
-            qs = GymStaffAccess.objects.filter(user=request.user, is_active=True, role="coach")
-            if gym_id is not None:
-                qs = qs.filter(gym_id=gym_id)
-            allowed = qs.exists()
+        allowed = bool(permitted_coach_profiles(request.user, gym_id) or
+                       unscoped_coach_grants(request.user, gym_id))
         if not allowed:
             return False
         route = request.resolver_match.url_name if request.resolver_match else ""

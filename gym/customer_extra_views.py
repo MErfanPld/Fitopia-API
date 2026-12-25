@@ -20,6 +20,40 @@ class SportScheduleView(APIView):
         gym = get_object_or_404(Gym, pk=gym_id)
         sport = get_object_or_404(Sport, pk=sport_id)
 
+        from .sport_units import explicit_unit_mode, public_units
+        if explicit_unit_mode(gym):
+            units = [u for u in public_units(gym) if u["sport_id"] == sport.pk]
+            gender = request.query_params.get("gender")
+            if gender:
+                if gender not in ("male", "female"):
+                    return Response({"detail": "گروه پذیرش نامعتبر است."}, status=400)
+                units = [u for u in units if u["gender"] == gender]
+            if not units:
+                return Response({"detail": "بخش ورزشی فعال یافت نشد."}, status=404)
+            day_names = {0:"شنبه",1:"یکشنبه",2:"دوشنبه",3:"سه‌شنبه",4:"چهارشنبه",5:"پنجشنبه",6:"جمعه"}
+            schedules = []
+            for u in units:
+                exceptions = {r["weekday"]: r for r in u["day_overrides"]}
+                for day in range(7):
+                    exception = exceptions.get(day)
+                    if exception:
+                        if exception["is_closed"]:
+                            continue
+                        opening, closing = exception["open_time"], exception["close_time"]
+                    elif str(day) in u["work_days"].split(","):
+                        opening, closing = u["open_time"], u["close_time"]
+                    else:
+                        continue
+                    # Legacy SportScheduleView uses Sat=0; unit work_days use Sun=0.
+                    old_day = (day + 1) % 7
+                    if opening is not None and closing is not None:
+                        schedules.append({"unit_id": u["id"], "day_of_week": old_day, "day_name": day_names[old_day],
+                                          "start_time": opening, "end_time": closing, "gender_restriction": u["gender"]})
+            genders = {u["gender"] for u in units}
+            return Response({"gym": {"id": gym.pk, "name": gym.name}, "sport": {"id": sport.pk, "name": sport.name},
+                             "gender_restriction": "all" if len(genders) > 1 else next(iter(genders)),
+                             "schedules": schedules, "sport_units": units, "explicit_unit_mode": True})
+
         if not gym.sports.filter(pk=sport.id).exists():
             return Response(
                 {"detail": "این رشته ورزشی در این باشگاه وجود ندارد."},

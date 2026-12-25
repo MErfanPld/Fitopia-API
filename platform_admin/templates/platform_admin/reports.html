@@ -7,7 +7,7 @@
 {% block header_title %}گزارش مالی{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h2><i class="bi bi-graph-up-arrow"></i> گزارش مالی و تسویه</h2><div class="sub">درآمد فروش اشتراک و مبلغ قابل پرداخت به باشگاه‌ها</div></div>
+  <div><h2><i class="bi bi-graph-up-arrow"></i> گزارش مالی و تسویه</h2><div class="sub">پرداخت‌های واقعی تأییدشده، سهم ناشی از ورود و واریزی‌های ثبت‌شده باشگاه‌ها</div></div>
 </div>
 <form method="get" class="filter-bar">
   <div class="d-flex gap-2 flex-wrap align-items-center">
@@ -18,10 +18,19 @@
   <a class="btn btn-sm btn-soft" href="?from={{ d_from|date:'Y-m-d' }}&to={{ d_to|date:'Y-m-d' }}&format=csv"><i class="bi bi-download"></i> خروجی CSV تسویه</a>
 </form>
 <div class="report-money-grid">
-  <article class="dashboard-kpi"><div class="dashboard-kpi-label">درآمد فروش اشتراک <i class="bi bi-wallet2" aria-hidden="true"></i></div><div class="n">{{ revenue|money }} <small>تومان</small></div><div class="kpi-sub">{{ subs_count }} اشتراک در بازه</div></article>
-  <article class="dashboard-kpi"><div class="dashboard-kpi-label">بدهی تسویه به باشگاه‌ها <i class="bi bi-building" aria-hidden="true"></i></div><div class="n">{{ payable_total|money }} <small>تومان</small></div><div class="kpi-sub">مبلغ قابل پرداخت</div></article>
-  <article class="dashboard-kpi"><div class="dashboard-kpi-label">حاشیهٔ تقریبی <i class="bi bi-graph-up" aria-hidden="true"></i></div><div class="n">{{ margin|money }} <small>تومان</small></div><div class="kpi-sub">درآمد منهای تسویه</div></article>
+  <article class="dashboard-kpi"><div class="dashboard-kpi-label">دریافتی واقعی درگاه <i class="bi bi-wallet2" aria-hidden="true"></i></div><div class="n">{{ revenue|money }} <small>تومان</small></div><div class="kpi-sub">{{ verified_payment_count }} پرداخت غیرآزمایشی</div></article>
+  <article class="dashboard-kpi"><div class="dashboard-kpi-label">سهم ایجادشده باشگاه‌ها <i class="bi bi-building" aria-hidden="true"></i></div><div class="n">{{ payable_total|money }} <small>تومان</small></div><div class="kpi-sub">ناشی از ورودهای ثبت‌شده</div></article>
+  <article class="dashboard-kpi"><div class="dashboard-kpi-label">اختلاف دریافتی و سهم <i class="bi bi-graph-up" aria-hidden="true"></i></div><div class="n">{{ margin|money }} <small>تومان</small></div><div class="kpi-sub">سود یا مانده واقعی محسوب نمی‌شود</div></article>
 </div>
+<section class="card-fp mb-3">
+  <h3 class="dashboard-card-title">تفکیک حسابداری</h3>
+  <div class="report-metrics">
+    <div><span>واریز ثبت‌شده به باشگاه‌ها</span><strong>{{ paid_total|money }} تومان</strong></div>
+    <div><span>تفاوت دریافتی و واریزی در بازه</span><strong>{{ cash_difference|money }} تومان</strong></div>
+    <div><span>مبلغ ثبت‌شده اشتراک‌ها (غیرنقدی/قدیمی هم ممکن است)</span><strong>{{ booked_subscription_amount|money }} تومان</strong></div>
+    <div><span>پرداخت‌های آزمایشی (خارج از درآمد)</span><strong>{{ test_payment_amount|money }} تومان</strong></div>
+  </div>
+</section>
 <section class="card-fp report-operations" aria-labelledby="operating-metrics">
   <h3 id="operating-metrics" class="dashboard-card-title mb-3">شاخص‌های عملیاتی</h3>
   <div class="report-metrics">
@@ -33,12 +42,12 @@
 </section>
 <div class="table-wrap"><div class="table-scroll">
 <table class="table-modern stack">
-  <thead><tr><th>باشگاه</th><th>ورودهای تاییدشده با توکن</th><th>مبلغ قابل پرداخت (تومان)</th></tr></thead>
+  <thead><tr><th>باشگاه</th><th>ورودهای تاییدشده</th><th>آقایان</th><th>بانوان</th><th>نامشخص</th><th>سهم (تومان)</th><th>واریز (تومان)</th></tr></thead>
   <tbody>
   {% for r in per_gym %}
-    <tr><td data-label="باشگاه"><a class="row-link" href="{% url 'platform_admin:gym_detail' r.gym_id %}">{{ r.gym__name }}</a></td><td data-label="ورودها" class="num">{{ r.visits }}</td><td data-label="مبلغ" class="num">{{ r.payable|default:0|money }}</td></tr>
-  {% empty %}<tr><td colspan="3">{% include "platform_admin/_empty.html" with icon="bar-chart" text="ورودی در این بازه ثبت نشده" %}</td></tr>{% endfor %}
+    <tr><td data-label="باشگاه"><a class="row-link" href="{% url 'platform_admin:gym_account' r.gym_id %}">{{ r.gym__name }}</a></td><td data-label="ورودها" class="num">{{ r.visits }}</td><td data-label="آقایان">{{ r.male_count }} ورود<br>{{ r.male_amount|money }}</td><td data-label="بانوان">{{ r.female_count }} ورود<br>{{ r.female_amount|money }}</td><td data-label="نامشخص">{{ r.unknown_count }} ورود<br>{{ r.unknown_amount|money }}</td><td data-label="سهم" class="num">{{ r.payable|default:0|money }}</td><td data-label="واریز" class="num">{{ r.paid|money }}</td></tr>
+  {% empty %}<tr><td colspan="7">{% include "platform_admin/_empty.html" with icon="bar-chart" text="ورودی در این بازه ثبت نشده" %}</td></tr>{% endfor %}
   </tbody>
 </table></div></div>
-<p class="small mt-2" style="color:var(--fp-muted)">مبلغ هر ورود در لحظهٔ تایید (قیمت توافقی × درصد غیر‌پیک) ثبت شده است. درآمد بر پایهٔ اشتراک‌های ثبت‌شده در بازه (به‌جز لغوشده) است؛ پرداخت آنلاین هنوز وجود ندارد.</p>
+<p class="small mt-2" style="color:var(--fp-muted)">مبلغ و گروه ورود در زمان پذیرش ثبت می‌شوند. درآمد فقط پرداخت غیرآزمایشی با تأیید درگاه است. واریزهای این بازه ممکن است مربوط به دوره قبلی باشند؛ بنابراین بدهی دقیق هر باشگاه در صفحه حساب مالی آن نمایش داده می‌شود.</p>
 {% endblock %}

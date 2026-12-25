@@ -29,6 +29,39 @@ def generate_five_digit_code() -> str:
 CREDITS_PER_ENTRY = 1
 
 
+def admission_block_reason(user, gym, subscription, at=None, sport_id=None, *, terms=None):
+    """Read-only eligibility shared by lookup and locked admission.
+
+    An unspecified opening schedule is not an explicit closure. A configured
+    closure/manual inactive state or incompatible gender always blocks entry.
+    """
+    now = at or timezone.now()
+    if not user.is_active:
+        return "inactive_user"
+    if not gym or gym.kind != gym.KIND_GYM or not gym.is_open:
+        return "gym_unavailable"
+    if not gym.accepts_schedule_gender(user.gender):
+        return "gym_gender"
+    if sport_id is None:
+        if gym.is_open_now(now, user.gender) is False:
+            return "gym_closed"
+    else:
+        from gym.sport_units import admission_terms
+        terms = terms or admission_terms(gym, sport_id, user.gender, at=now)
+        if not terms.allowed:
+            return terms.reason or "gym_closed"
+    if subscription.status != "active" or subscription.end_date <= now:
+        return "no_subscription"
+    if subscription.tokens_remaining < CREDITS_PER_ENTRY:
+        return "no_tokens"
+    if GymToken.objects.filter(
+        subscription__user_id=user.pk, status="used",
+        used_at__gt=now - timedelta(hours=TOKEN_COOLDOWN_HOURS),
+    ).exists():
+        return "cooldown"
+    return None
+
+
 class GymToken(models.Model):
     STATUS_CHOICES = [
         ("active", "فعال"),
@@ -131,53 +164,60 @@ class GymToken(models.Model):
             ttl_seconds=ttl,
         )
 
-    def use(self, *, sport_id, gym_id=None):
+    def use(self, *, sport_id, gym_id=None, actor=None):
         """مصرف توکن + کسر اعتبار اشتراک فقط پس از تایید باشگاه."""
+        from django.contrib.auth import get_user_model
+        from gym.models import Gym
+        from subscriptions.models import UserSubscription
+        from subscriptions.sport_access import plan_allows
+
         with transaction.atomic():
+            # Serialize all admissions for this athlete, even when two valid
+            # codes were already issued against different subscriptions/gyms.
+            user_id = GymToken.objects.filter(pk=self.pk).values_list(
+                "subscription__user_id", flat=True,
+            ).first()
+            if user_id is None:
+                return False
             try:
-                locked = (
-                    # of=("self",): PostgreSQL نمی‌پذیرد FOR UPDATE روی سمت nullable join (gym)
-                    GymToken.objects.select_for_update(of=("self",))
-                    .select_related("subscription__user", "gym", "subscription")
-                    .get(pk=self.pk)
-                )
-            except GymToken.DoesNotExist:
+                fitopia_user = get_user_model().objects.select_for_update().get(pk=user_id)
+                locked = GymToken.objects.select_for_update().get(pk=self.pk)
+                sub = UserSubscription.objects.select_for_update().get(pk=locked.subscription_id)
+            except (GymToken.DoesNotExist, UserSubscription.DoesNotExist, get_user_model().DoesNotExist):
                 return False
 
-            if not (
-                locked.status == "active"
-                and locked.valid_until > timezone.now()
-            ):
+            if sub.user_id != fitopia_user.pk:
                 return False
-
             if locked.gym_id and gym_id and locked.gym_id != gym_id:
                 return False
-            if not locked.gym_id:
-                locked.gym_id = gym_id
-            if not locked.gym_id:
+            target_gym = locked.gym_id or gym_id
+            if not target_gym:
+                return False
+            # Keep settlement confirmation and admission mutually exclusive at
+            # the period boundary; price and timestamp use this fresh gym row.
+            try:
+                locked.gym = Gym.objects.select_for_update().get(pk=target_gym)
+            except Gym.DoesNotExist:
                 return False
 
-            # اشتراک را قفل کن و اعتبار آن را دوباره بسنج؛ بدون این کار چند
-            # توکن هم‌زمان (باشگاه‌های مختلف) می‌توانند سهمیه را رد کنند.
-            from subscriptions.models import UserSubscription
-
-            sub = UserSubscription.objects.select_for_update().get(
-                pk=locked.subscription_id
-            )
-            if (
-                sub.status != "active"
-                or sub.end_date <= timezone.now()
-                or sub.tokens_remaining <= 0
-            ):
+            now = timezone.now()
+            if locked.status != "active" or locked.valid_until <= now:
                 return False
-
-            from subscriptions.sport_access import plan_allows
-
+            from gym.sport_units import admission_terms
+            terms = admission_terms(locked.gym, sport_id, fitopia_user.gender, at=now, lock=True)
+            if admission_block_reason(fitopia_user, locked.gym, sub, now, sport_id=sport_id, terms=terms):
+                return False
+            if actor is not None:
+                from gym_panel.permissions import user_has_perm
+                from gym.sport_units import user_has_unit_access
+                if (not user_has_perm(actor, locked.gym_id, "attendance.create", unit_scoped=True)
+                    or not user_has_unit_access(actor, locked.gym_id, sport_id, fitopia_user.gender)):
+                    return False
             if not plan_allows(sub.plan_id, locked.gym_id, sport_id):
                 return False
 
             locked.status = "used"
-            locked.used_at = timezone.now()
+            locked.used_at = now
             locked.save(update_fields=["status", "used_at", "gym"])
 
             # کسر اعتبار فقط بعد از تایید باشگاه‌دار
@@ -194,7 +234,7 @@ class GymToken(models.Model):
             self.status = locked.status
             self.used_at = locked.used_at
 
-            delete_token(locked.token_code)
+            transaction.on_commit(lambda: delete_token(locked.token_code))
 
             # اعلان بلادرنگ (بعد از commit): تایید، کسر اعتبار، شروع قفل ۴ ساعته
             from realtime.events import publish_token_approved
@@ -208,14 +248,15 @@ class GymToken(models.Model):
             GymVisit.objects.create(
                 gym=locked.gym,
                 sport_id=sport_id,
-                price=locked.gym.settlement_price(at=locked.used_at, gender=locked.subscription.user.gender),
-                pricing_window=locked.gym.settlement_category(locked.used_at, locked.subscription.user.gender),
+                price=terms.price,
+                pricing_window=terms.window,
+                settlement_gender=fitopia_user.gender,
+                check_in_at=locked.used_at,
                 method="token",
                 source="token",
                 token=locked,
             )
 
-            fitopia_user = locked.subscription.user
             GymCustomer.objects.get_or_create(
                 gym=locked.gym,
                 fitopia_user=fitopia_user,

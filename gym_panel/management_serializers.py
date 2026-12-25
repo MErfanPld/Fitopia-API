@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 
 from core.private_media import PrivateImageField
 from django.utils import timezone
@@ -135,9 +136,11 @@ class GymCustomerExpandedSerializer(GymScopedValidationMixin, serializers.ModelS
             "membership_end", "notes", "is_active", "last_visit_at",
             "sessions_remaining_calc", "created_at", "updated_at",
         ]
-        read_only_fields = ["gym", "added_by", "created_at", "updated_at", "last_visit_at"]
+        read_only_fields = ["gym", "added_by", "created_at", "updated_at", "last_visit_at", "fitopia_user", "source"]
 
     def validate(self, attrs):
+        if self.initial_data.get("fitopia_user") not in (None, "") or self.initial_data.get("source", "manual") != "manual":
+            raise serializers.ValidationError("ثبت یا تغییر مشتری فیتوپیا از این مسیر مجاز نیست.")
         self._ensure_same_gym(attrs.get("coach"), "coach")
         return attrs
 
@@ -170,6 +173,10 @@ class StaffAccessSerializer(serializers.ModelSerializer):
     """
 
     permission_codes = serializers.SerializerMethodField()
+    effective_permissions = serializers.SerializerMethodField()
+    use_role_defaults = serializers.SerializerMethodField()
+    unit_scoped = serializers.SerializerMethodField()
+    sport_unit_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, write_only=True, max_length=100)
     user_phone = serializers.CharField(source="user.phone_number", read_only=True)
     username = serializers.CharField(required=False, allow_blank=True, write_only=True)
     login_username = serializers.CharField(source="user.username", read_only=True)
@@ -183,7 +190,8 @@ class StaffAccessSerializer(serializers.ModelSerializer):
         model = GymStaffAccess
         fields = [
             "id", "user", "username", "login_username", "user_phone", "user_full_name", "gym", "role",
-            "is_active", "start_date", "end_date", "employee_number", "permission_codes", "created_at",
+            "is_active", "start_date", "end_date", "employee_number", "permission_codes",
+            "effective_permissions", "use_role_defaults", "unit_scoped", "sport_unit_ids", "created_at",
             "password", "phone_number", "full_name", "gender",
         ]
         read_only_fields = ["gym", "created_at"]
@@ -200,6 +208,25 @@ class StaffAccessSerializer(serializers.ModelSerializer):
         from django.core.exceptions import ValidationError as DjangoValidationError
         from users.models import User
 
+        start = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start and end and start > end:
+            raise serializers.ValidationError({"end_date": "تاریخ پایان از تاریخ شروع کوچک‌تر است."})
+        # New employee role must be explicit or limited to staff; never default to owner.
+        if self.instance is None:
+            attrs.setdefault("role", "staff")
+            if attrs.get("user") and (attrs["user"].is_superuser or attrs["user"].is_staff):
+                raise serializers.ValidationError({"user": "حساب مدیریت پلتفرم قابل افزودن نیست."})
+        if "sport_unit_ids" in attrs:
+            from gym.models import GymSportUnit
+            gym_id = self.context["view"].kwargs["gym_id"]
+            units = attrs["sport_unit_ids"]
+            if len(units) != len(set(units)):
+                raise serializers.ValidationError({"sport_unit_ids": "واحد تکراری مجاز نیست."})
+            if GymSportUnit.objects.filter(gym_id=gym_id, id__in=units, is_active=True).count() != len(units):
+                raise serializers.ValidationError({"sport_unit_ids": "واحد باید فعال و متعلق به این باشگاه باشد."})
+            if units and attrs.get("role", getattr(self.instance, "role", "staff")) == "owner":
+                raise serializers.ValidationError({"sport_unit_ids": "مالک به همه واحدها دسترسی دارد."})
         account_keys = ("password", "phone_number", "username", "full_name", "gender")
         wants_account = any(attrs.get(k) for k in account_keys)
         if self.instance is not None:
@@ -236,6 +263,7 @@ class StaffAccessSerializer(serializers.ModelSerializer):
         from django.db import transaction
         from users.models import User
 
+        unit_ids = validated_data.pop("sport_unit_ids", None)
         account = {k: validated_data.pop(k, None) for k in ("password", "phone_number", "username", "full_name", "gender")}
         with transaction.atomic():
             if not validated_data.get("user"):
@@ -244,19 +272,57 @@ class StaffAccessSerializer(serializers.ModelSerializer):
                     password=account["password"], full_name=account["full_name"] or "",
                     gender=account["gender"] or "male", is_staff_user=True,
                 )
-            return super().create(validated_data)
+            access = super().create(validated_data)
+            if unit_ids is not None:
+                access.sport_units.set(unit_ids)
+            return access
+
+    def update(self, instance, validated_data):
+        unit_ids = validated_data.pop("sport_unit_ids", None)
+        instance = super().update(instance, validated_data)
+        if instance.role == "owner":
+            instance.sport_units.clear()
+        elif unit_ids is not None:
+            instance.sport_units.set(unit_ids)
+        return instance
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data["username"] = instance.user.username  # سازگاری با کلاینت‌های قبلی (read)
+        data["sport_unit_ids"] = sorted(instance.sport_units.filter(is_active=True).values_list("id", flat=True))
         return data
 
     def get_permission_codes(self, obj):
-        return list(obj.permissions.values_list("code", flat=True))
+        from .permissions import explicit_permission_codes
+        return sorted(explicit_permission_codes(obj))
+
+    def get_effective_permissions(self, obj):
+        from .permissions import effective_permission_codes
+        return sorted(effective_permission_codes(obj))
+
+    def get_use_role_defaults(self, obj):
+        from .permissions import inherits_role_defaults
+        return inherits_role_defaults(obj)
+
+
+    def get_unit_scoped(self, obj):
+        from .permissions import access_is_unit_scoped
+        return access_is_unit_scoped(obj)
 
 
 class StaffPermissionAssignSerializer(serializers.Serializer):
-    codes = serializers.ListField(child=serializers.CharField(), allow_empty=True)
+    codes = serializers.ListField(
+        child=serializers.ChoiceField(choices=[x[0] for x in StaffPermission.CODE_CHOICES]),
+        allow_empty=True, max_length=len(StaffPermission.CODE_CHOICES),
+    )
+    use_role_defaults = serializers.BooleanField(required=False, default=False)
+
+    def validate(self, attrs):
+        if len(attrs["codes"]) != len(set(attrs["codes"])):
+            raise serializers.ValidationError({"codes": "مجوز تکراری مجاز نیست."})
+        if attrs["use_role_defaults"] and attrs["codes"]:
+            raise serializers.ValidationError({"codes": "حالت پیش‌فرض نقش با مجوز سفارشی هم‌زمان مجاز نیست."})
+        return attrs
 
 
 class CheckInSerializer(serializers.Serializer):
@@ -292,18 +358,39 @@ class GymVisitSerializer(serializers.ModelSerializer):
 
 
 class FinanceTransactionSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
+    refundable_amount = serializers.SerializerMethodField()
+
+    def get_refundable_amount(self, obj) -> int:
+        from django.db.models import Sum
+        if obj.type != "income" or obj.status != "completed":
+            return 0
+        refunded = getattr(obj, "completed_refunds", None)
+        if refunded is None:
+            refunded = obj.refunds.filter(status="completed").aggregate(s=Sum("amount", default=0))["s"]
+        return max(0, obj.amount - refunded)
+
     class Meta:
         model = FinanceTransaction
         fields = [
             "id", "gym", "type", "category", "amount", "date", "description",
             "payment_method", "reference_number", "customer", "employee",
-            "course", "created_by", "status", "created_at",
+            "course", "created_by", "status", "created_at", "refundable_amount",
         ]
         read_only_fields = ["gym", "created_by", "created_at"]
 
     def validate(self, attrs):
         self._ensure_same_gym(attrs.get("customer"), "customer")
+        if attrs.get("customer") and (attrs["customer"].source != "manual" or attrs["customer"].fitopia_user_id):
+            raise serializers.ValidationError({"customer": "حساب مالی مستقیم فقط برای مشتری مستقل باشگاه است."})
         self._ensure_same_gym(attrs.get("course"), "course")
+        if attrs.get("amount", 0) <= 0:
+            raise serializers.ValidationError({"amount": "مبلغ باید بیشتر از صفر باشد."})
+        if attrs.get("status") == "refunded":
+            raise serializers.ValidationError({"status": "استرداد فقط از مسیر مالی استرداد مجاز است."})
+        if attrs.get("date") and attrs["date"] > timezone.localdate():
+            raise serializers.ValidationError({"date": "تاریخ ثبت مالی در آینده مجاز نیست."})
+        if (attrs.get("category") in ("membership", "course", "single_session", "other_income")) != (attrs.get("type") == "income"):
+            raise serializers.ValidationError({"category": "نوع تراکنش و دسته مالی منطبق نیستند."})
         employee = attrs.get("employee")
         gym_id = self._ctx_gym_id()
         if employee is not None and gym_id is not None:
@@ -315,16 +402,36 @@ class FinanceTransactionSerializer(GymScopedValidationMixin, serializers.ModelSe
         return attrs
 
 
+class CustomerInstallmentRowSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    amount = serializers.IntegerField()
+    payment_method = serializers.ChoiceField(choices=FinanceTransaction.PAYMENT_METHOD_CHOICES)
+    reference_number = serializers.CharField(allow_blank=True)
+    date = serializers.DateField()
+
+
 class CustomerPaymentSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
     remaining_balance = serializers.IntegerField(read_only=True)
+    net_paid = serializers.IntegerField(read_only=True)
+    refund_amount = serializers.IntegerField(read_only=True)
+    installments = serializers.SerializerMethodField()
+    idempotency_key = serializers.UUIDField(required=False, allow_null=True, write_only=True)
+
+    @extend_schema_field(CustomerInstallmentRowSerializer(many=True))
+    def get_installments(self, obj):
+        return [{"id": row.pk, "amount": row.transaction.amount,
+                 "payment_method": row.transaction.payment_method,
+                 "reference_number": row.transaction.reference_number,
+                 "date": row.transaction.date}
+                for row in obj.installments.all()]
 
     class Meta:
         model = CustomerPayment
         fields = [
             "id", "gym", "customer", "total_price", "amount_paid", "discount",
-            "remaining_balance", "description", "payment_method",
-            "reference_number", "related_course", "related_transaction",
-            "created_by", "created_at",
+            "remaining_balance", "net_paid", "refund_amount", "installments",
+            "description", "payment_method", "reference_number", "related_course", "related_transaction",
+            "created_by", "created_at", "idempotency_key",
         ]
         read_only_fields = ["gym", "created_by", "created_at"]
 
@@ -334,22 +441,30 @@ class CustomerPaymentSerializer(GymScopedValidationMixin, serializers.ModelSeria
         discount = attrs.get("discount", getattr(self.instance, "discount", 0))
         if paid < 0 or discount < 0 or total < 0:
             raise serializers.ValidationError("مبالغ نمی‌توانند منفی باشند.")
+        if discount > total:
+            raise serializers.ValidationError({"discount": "تخفیف نمی‌تواند از قیمت بیشتر باشد."})
+        if "related_transaction" in attrs and attrs["related_transaction"] is not None:
+            raise serializers.ValidationError({"related_transaction": "تراکنش پرداخت توسط سرور ثبت می‌شود."})
         if paid > max(0, total - discount):
             raise serializers.ValidationError(
                 "مبلغ پرداختی نمی‌تواند از مبلغ قابل پرداخت بیشتر باشد."
             )
         self._ensure_same_gym(attrs.get("customer"), "customer")
+        if attrs.get("customer") and (attrs["customer"].source != "manual" or attrs["customer"].fitopia_user_id):
+            raise serializers.ValidationError({"customer": "پرداخت مستقیم فقط برای مشتری مستقل باشگاه است."})
         self._ensure_same_gym(attrs.get("related_course"), "related_course")
         self._ensure_same_gym(attrs.get("related_transaction"), "related_transaction")
         return attrs
 
 
 class RefundSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
+    idempotency_key = serializers.UUIDField(required=False, allow_null=True, write_only=True)
+
     class Meta:
         model = Refund
         fields = [
             "id", "gym", "original_transaction", "amount", "reason",
-            "status", "operator", "created_at", "completed_at",
+            "status", "operator", "created_at", "completed_at", "idempotency_key",
         ]
         read_only_fields = ["gym", "operator", "created_at", "completed_at", "status"]
 
@@ -357,12 +472,27 @@ class RefundSerializer(GymScopedValidationMixin, serializers.ModelSerializer):
         tx = attrs.get("original_transaction")
         amount = attrs.get("amount")
         if tx and amount is not None:
+            self._ensure_same_gym(tx, "original_transaction")
+            if amount <= 0:
+                raise serializers.ValidationError("مبلغ استرداد باید مثبت باشد.")
             if amount > tx.amount:
                 raise serializers.ValidationError(
                     "مبلغ استرداد نمی‌تواند از مبلغ تراکنش بیشتر باشد."
                 )
             if tx.type != "income":
                 raise serializers.ValidationError("فقط تراکنش درآمد قابل استرداد است.")
+        return attrs
+
+
+class CustomerInstallmentSerializer(serializers.Serializer):
+    amount = serializers.IntegerField(min_value=1, max_value=2147483647)
+    payment_method = serializers.ChoiceField(choices=FinanceTransaction.PAYMENT_METHOD_CHOICES)
+    reference_number = serializers.CharField(max_length=100, allow_blank=True, required=False, default="")
+    idempotency_key = serializers.UUIDField()
+
+    def validate(self, attrs):
+        if attrs["payment_method"] != "cash" and not attrs["reference_number"]:
+            raise serializers.ValidationError({"reference_number": "کد پیگیری پرداخت غیرنقدی الزامی است."})
         return attrs
 
 

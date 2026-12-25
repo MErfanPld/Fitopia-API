@@ -7,6 +7,16 @@ class SportCategoryAdmin(admin.ModelAdmin):
     list_display = ("title", "slug")
     search_fields = ("title",)
 
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        actions.pop("delete_selected", None)
+        return actions
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and (obj.sports.filter(visits__isnull=False).exists() or obj.sports.filter(gym_units__isnull=False).exists()):
+            return False
+        return super().has_delete_permission(request, obj)
+
 
 @admin.register(Sport)
 class SportAdmin(admin.ModelAdmin):

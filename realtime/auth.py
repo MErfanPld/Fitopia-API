@@ -20,7 +20,7 @@ TICKET_TTL = 60
 
 
 def make_ticket(user) -> str:
-    return signing.dumps({"uid": user.pk}, salt=TICKET_SALT, compress=False)
+    return signing.dumps({"uid": user.pk, "credential_version": user.credential_version}, salt=TICKET_SALT, compress=False)
 
 
 def user_from_ticket(ticket: str):
@@ -28,7 +28,8 @@ def user_from_ticket(ticket: str):
         data = signing.loads(ticket, salt=TICKET_SALT, max_age=TICKET_TTL)
     except signing.BadSignature:
         return None
-    return get_user_model().objects.filter(pk=data.get("uid"), is_active=True).first()
+    return get_user_model().objects.filter(pk=data.get("uid"), is_active=True,
+                                           credential_version=data.get("credential_version", 0)).first()
 
 
 def user_from_access_token(raw: str):
@@ -39,7 +40,8 @@ def user_from_access_token(raw: str):
         token = AccessToken(raw)
     except TokenError:
         return None
-    return get_user_model().objects.filter(pk=token.get("user_id"), is_active=True).first()
+    return get_user_model().objects.filter(pk=token.get("user_id"), is_active=True,
+                                           credential_version=token.get("credential_version", 0)).first()
 
 
 @database_sync_to_async

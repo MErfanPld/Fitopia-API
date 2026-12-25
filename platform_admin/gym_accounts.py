@@ -17,6 +17,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 
 from gym.models import Gym, GymBankAccount, GymPayout, GymWeeklySettlement
+from gym.settlements import aggregate_weeks, financial_summary, summarize_gender, summarize_sports, token_visits
 from .jalali import JalaliDateTimeField
 from .decorators import platform_staff_required
 
@@ -103,9 +104,11 @@ def gym_account(request, pk):
         return redirect("platform_admin:gym_account", pk=pk)
     if payment.is_bound and payment.is_valid():
         data = payment.cleaned_data.copy()
-        _, created = GymPayout.objects.get_or_create(
-            gym=gym, reference=data.pop("reference"), defaults={**data, "recorded_by": request.user}
-        )
+        with transaction.atomic():
+            locked_gym = Gym.objects.select_for_update().get(pk=gym.pk)
+            _, created = GymPayout.objects.get_or_create(
+                gym=locked_gym, reference=data.pop("reference"), defaults={**data, "recorded_by": request.user}
+            )
         if created:
             messages.success(request, "پرداخت ثبت شد.")
             return redirect("platform_admin:gym_account", pk=pk)
@@ -118,56 +121,80 @@ def gym_account(request, pk):
             day = panel_date(start)
         except (ValueError, TypeError):
             day = None
-        if day is None or day.weekday() != 2 or day > timezone.localdate():
-            messages.error(request, "تاریخ شروع دوره معتبر نیست.")
+        if day is None or day.weekday() != 2 or day + timedelta(days=7) > timezone.localdate():
+            messages.error(request, "فقط دوره کامل چهارشنبه تا سه‌شنبه قابل تسویه است.")
             return redirect("platform_admin:gym_account", pk=pk)
         end = day + timedelta(days=7)
+        # Match an existing bank transfer, or explicitly record a completed
+        # transfer using its real reference, amount and time. No fake WEEK IDs.
+        weekly_payment = PaymentForm(request.POST)
+        if not weekly_payment.is_valid():
+            for field_errors in weekly_payment.errors.values():
+                for error in field_errors:
+                    messages.error(request, error)
+            return redirect("platform_admin:gym_account", pk=pk)
         with transaction.atomic():
-            if GymWeeklySettlement.objects.select_for_update().filter(gym=gym, period_start=day).exists():
+            gym = Gym.objects.select_for_update().get(pk=pk)
+            if GymWeeklySettlement.objects.filter(gym=gym, period_start=day).exists():
                 messages.error(request, "پرداخت این هفته قبلاً تأیید شده است.")
+                return redirect("platform_admin:gym_account", pk=pk)
+            visits = token_visits(gym.visits.all())
+            rows = visits.filter(settlement_at__date__gte=day, settlement_at__date__lt=end)
+            summary = rows.aggregate(total=Sum("price", default=0), count=Count("id"))
+            if not summary["count"] or summary["total"] <= 0:
+                messages.error(request, "این هفته مبلغ قابل پرداخت ندارد.")
+                return redirect("platform_admin:gym_account", pk=pk)
+            data = weekly_payment.cleaned_data
+            if data["amount"] != summary["total"] or timezone.localtime(data["paid_at"]).date() < end:
+                messages.error(request, "مبلغ باید با سهم قطعی دوره برابر و واریز پس از پایان دوره باشد.")
+                return redirect("platform_admin:gym_account", pk=pk)
+            payout = GymPayout.objects.filter(gym=gym, reference=data["reference"]).first()
+            if payout:
+                linked = GymWeeklySettlement.objects.filter(payout=payout).exists()
+                # Minute-resolution form mirrors recorded payment input.
+                if (linked or payout.amount != summary["total"]
+                    or payout.paid_at.replace(second=0, microsecond=0) != data["paid_at"].replace(second=0, microsecond=0)):
+                    messages.error(request, "کد پیگیری متعلق به پرداخت متفاوت یا دوره دیگری است.")
+                    return redirect("platform_admin:gym_account", pk=pk)
             else:
-                rows = gym.visits.filter(source="token", created_at__date__gte=day, created_at__date__lt=end)
-                summary = rows.aggregate(total=Sum("price", default=0), count=Count("id"))
-                if summary["count"] == 0 or summary["total"] <= 0:
-                    messages.error(request, "این هفته مبلغ قابل پرداخت ندارد.")
-                else:
-                    payout = GymPayout.objects.create(gym=gym, amount=summary["total"], paid_at=timezone.now(), reference=f"WEEK-{gym.pk}-{day.isoformat()}", note=f"تسویه هفته {day} تا {end - timedelta(days=1)}", recorded_by=request.user)
-                    GymWeeklySettlement.objects.create(gym=gym, period_start=day, amount=summary["total"], visit_count=summary["count"], confirmed_by=request.user, payout=payout)
-                    messages.success(request, "پرداخت هفتگی ثبت و تأیید شد.")
+                # A prior unallocated transfer is real cash, not additional
+                # receivable. Avoid booking more than the recorded net balance.
+                paid = gym.payouts.aggregate(total=Sum("amount", default=0))["total"]
+                earned = visits.aggregate(total=Sum("price", default=0))["total"]
+                if earned - paid < summary["total"]:
+                    messages.error(request, "مانده حساب کافی نیست. ابتدا پرداخت‌های قبلی را با دوره صحیح تطبیق دهید.")
+                    return redirect("platform_admin:gym_account", pk=pk)
+                payout = GymPayout.objects.create(gym=gym, **data, recorded_by=request.user)
+            GymWeeklySettlement.objects.create(
+                gym=gym, period_start=day, amount=summary["total"], visit_count=summary["count"],
+                gender_breakdown=summarize_gender(rows), sport_breakdown=summarize_sports(rows),
+                confirmed_by=request.user, payout=payout,
+            )
+            messages.success(request, "پرداخت هفتگی ثبت و تأیید شد.")
         return redirect("platform_admin:gym_account", pk=pk)
 
     for form in (bank, payment):
         for field in form.fields.values():
             field.widget.attrs.update({"class": "form-control", "autocomplete": "off"})
-    visits = gym.visits.filter(source="token")
-    earned = visits.aggregate(total=Sum("price", default=0))["total"]
-    paid = gym.payouts.aggregate(total=Sum("amount", default=0))["total"]
-    history = gym.payouts.select_related("recorded_by").order_by("-paid_at", "-pk")
+    visits = token_visits(gym.visits.all())
+    payouts = gym.payouts.all()
+    history = payouts.select_related("recorded_by", "weekly_settlement").order_by("-paid_at", "-pk")
     show_visits = request.GET.get("tab") == "visits" and not payment.is_bound
     if show_visits:
-        history = visits.select_related("sport").order_by("-created_at", "-pk")
-    today = timezone.localdate()
-    current_start = today - timedelta(days=(today.weekday() - 2) % 7)
-    first = visits.order_by("created_at").values_list("created_at", flat=True).first()
-    first_day = timezone.localtime(first).date() if first else today
-    cursor = first_day - timedelta(days=(first_day.weekday() - 2) % 7)
+        history = visits.select_related("sport").order_by("-settlement_at", "-pk")
     confirmed = {item.period_start: item for item in gym.weekly_settlements.select_related("payout").all()}
-    weeks = []
-    while cursor <= current_start:
-        end = cursor + timedelta(days=7)
-        rows = visits.filter(created_at__date__gte=cursor, created_at__date__lt=end)
-        total = rows.aggregate(value=Sum("price", default=0))["value"]
-        if total or cursor in confirmed:
-            weeks.append({"start": cursor, "end": end - timedelta(days=1), "total": total,
-                          "count": rows.count(), "settlement": confirmed.get(cursor), "finished": end <= today})
-        cursor = end
-    weeks.reverse()
+    all_weeks = aggregate_weeks(visits, confirmed)
+    finances = financial_summary(all_weeks, payouts)
+    earned, paid = finances["earned_total"], finances["paid_total"]
+    weeks = sorted(all_weeks.values(), key=lambda row: row["period_start"], reverse=True)
+    for week in weeks:
+        week["start"], week["end"], week["total"] = week["period_start"], week["period_end"], week["amount"]
     ordinary = visits.filter(pricing_window=0).aggregate(count=Count("pk"), amount=Sum("price", default=0))
     quiet_1 = visits.filter(pricing_window=1).aggregate(count=Count("pk"), amount=Sum("price", default=0))
     quiet_2 = visits.filter(pricing_window=2).aggregate(count=Count("pk"), amount=Sum("price", default=0))
-    unknown = visits.filter(pricing_window=3).aggregate(count=Count("pk"), amount=Sum("price", default=0))
+    unknown = visits.exclude(pricing_window__in=(0, 1, 2)).aggregate(count=Count("pk"), amount=Sum("price", default=0))
     return render(request, "platform_admin/gym_account.html", {
         "gym": gym, "bank": bank, "payment": payment, "earned": earned, "paid": paid,
-        "balance": earned - paid, "visits": visits.count(), "ordinary": ordinary, "quiet_1": quiet_1, "quiet_2": quiet_2, "unknown": unknown, "weeks": weeks,
+        "balance": earned - paid, "finances": finances, "visits": visits.count(), "ordinary": ordinary, "quiet_1": quiet_1, "quiet_2": quiet_2, "unknown": unknown, "weeks": weeks,
         "show_visits": show_visits, "page_obj": Paginator(history, 25).get_page(request.GET.get("page")),
     })

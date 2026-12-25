@@ -7,10 +7,12 @@ class PhoneOTP(models.Model):
     PURPOSE_REGISTER = "register"
     PURPOSE_LOGIN = "login"
     PURPOSE_RESET = "reset_password"
+    PURPOSE_GYM_RESET = "gym_reset_password"
     PURPOSE_CHOICES = [
         (PURPOSE_REGISTER, "ثبت‌نام"),
         (PURPOSE_LOGIN, "ورود"),
         (PURPOSE_RESET, "فراموشی رمز"),
+        (PURPOSE_GYM_RESET, "فراموشی رمز پنل باشگاه"),
     ]
 
     phone_number = models.CharField(max_length=15, db_index=True)

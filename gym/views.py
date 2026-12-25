@@ -14,6 +14,8 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
 
 from .models import SportCategory, Sport, Gym, GymPrice, GymCoach
+from .sport_units import explicit_unit_mode, public_units
+from subscriptions.sport_access import admission_sports, plan_allows
 from .serializers import (
     SportCategorySerializer,
     SportSerializer,
@@ -91,7 +93,7 @@ class GymListView(generics.ListAPIView):
 
     def get_queryset(self):
         # prefetch: سریالایزر sports/facilities/peak_windows را می‌خواند (جلوگیری از N+1)
-        qs = Gym.objects.public().prefetch_related("sports", "facilities", "peak_windows", "day_schedules").order_by("id")
+        qs = Gym.objects.public().prefetch_related("sports", "facilities", "peak_windows", "day_schedules", "sport_units__sport").order_by("id")
         plan = self._plan_from_request()
         if plan is not None:
             qs = qs.filter(plans=plan)
@@ -126,7 +128,7 @@ class GymListView(generics.ListAPIView):
 class GymPriceListView(generics.ListAPIView):
     pagination_class = OptionalPageNumberPagination
     authentication_classes = []
-    queryset = GymPrice.objects.all()
+    queryset = GymPrice.objects.filter(gym__sport_units_enabled=False)
     serializer_class = GymPriceSerializer
 
 
@@ -142,7 +144,7 @@ class TopPopularGymsAPIView(APIView):
         gyms = (
             Gym.objects.public()
             .filter(is_popular=True)
-            .prefetch_related("sports", "facilities", "peak_windows", "day_schedules")
+            .prefetch_related("sports", "facilities", "peak_windows", "day_schedules", "sport_units__sport")
             .order_by("-popularity_score")[:5]
         )
 
@@ -354,7 +356,7 @@ class NearbyGymsAPIView(APIView):
             key=lambda item: item["distance"]
         )
         from django.db.models import prefetch_related_objects
-        prefetch_related_objects([item["gym"] for item in nearby_gyms], "sports", "facilities", "peak_windows", "day_schedules")
+        prefetch_related_objects([item["gym"] for item in nearby_gyms], "sports", "facilities", "peak_windows", "day_schedules", "sport_units__sport")
 
         results = []
 
@@ -375,9 +377,12 @@ class NearbyGymsAPIView(APIView):
                 item["distance"]
             )
 
-            gym_data["has_access"] = (
-                item["has_access"]
-            )
+            if explicit_unit_mode(gym):
+                gym_data["has_access"] = bool(subscription and gym.pk in allowed_gym_ids and
+                    any(u["has_access"] for u in public_units(gym, user=request.user,
+                        plan_id=subscription.plan_id, credits=subscription.tokens_remaining > 0)))
+            else:
+                gym_data["has_access"] = item["has_access"]
 
             results.append(
                 gym_data
@@ -411,6 +416,7 @@ class GymDetailAPIView(
             "reviews",
             "peak_windows",
             "day_schedules",
+            "sport_units__sport",
         )
     )
 
@@ -504,16 +510,23 @@ class GymSportsAccessView(APIView):
         else:
             access_reason = "no_subscription"
 
+        unit_mode = explicit_unit_mode(gym)
+        units = public_units(gym, user=request.user,
+                             plan_id=active_sub.plan_id if active_sub else None,
+                             credits=bool(belongs_to_gym and active_sub.tokens_remaining > 0) if active_sub else False)
+        from gym_panel.models import GymOffering
+        legacy_restrictions = dict(GymOffering.objects.filter(gym=gym, is_active=True).values_list("sport_id", "gender_restriction"))
         sports_list = []
-        for sport in gym.sports.all():
-            sports_list.append(
-                {
-                    "id": sport.id,
-                    "name": sport.name,
-                    "has_access": bool(active_sub and belongs_to_gym),
-                    "credits_per_session": CREDITS_PER_ENTRY,
-                }
-            )
+        for sport in admission_sports(gym.pk):
+            eligible = bool(active_sub and belongs_to_gym and active_sub.tokens_remaining > 0 and
+                            gym.accepts_schedule_gender(getattr(request.user, "gender", None)) and
+                            plan_allows(active_sub.plan_id, gym.pk, sport.pk))
+            if unit_mode:
+                eligible = any(u["sport_id"] == sport.pk and u["has_access"] for u in units)
+            elif sport.pk in legacy_restrictions:
+                eligible = eligible and legacy_restrictions[sport.pk] in ("all", getattr(request.user, "gender", None))
+            sports_list.append({"id": sport.pk, "name": sport.name, "has_access": eligible,
+                                "credits_per_session": CREDITS_PER_ENTRY})
 
         # اشتراک‌هایی که این باشگاه را پوشش می‌دهند (قیمت و اعتبار از مدل Plan؛ پلن‌های غیرفعال/بی‌ربط نمایش داده نمی‌شوند)
         gym_plans = [
@@ -565,6 +578,8 @@ class GymSportsAccessView(APIView):
                 ),
 
                 "sports": sports_list,
+                "sport_units": units,
+                "explicit_unit_mode": unit_mode,
 
                 "subscription": (
                     subscription_info

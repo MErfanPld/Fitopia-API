@@ -151,14 +151,16 @@ def dashboard(request):
     d7, d14 = now - timezone.timedelta(days=7), now - timezone.timedelta(days=14)
     users_7 = User.objects.filter(created_at__gte=d7).count()
     users_p7 = User.objects.filter(created_at__gte=d14, created_at__lt=d7).count()
-    subs_q = UserSubscription.objects.exclude(status="cancelled")
-    rev_7 = subs_q.filter(created_at__gte=d7).aggregate(s=Sum("paid_amount"))["s"] or 0
-    rev_p7 = subs_q.filter(created_at__gte=d14, created_at__lt=d7).aggregate(s=Sum("paid_amount"))["s"] or 0
+    from subscriptions.models import PaymentTransaction
+    subs_q = PaymentTransaction.objects.filter(status=PaymentTransaction.STATUS_PAID,
+                                                is_test=False, verified_at__isnull=False)
+    rev_7 = subs_q.filter(verified_at__gte=d7).aggregate(s=Sum("amount"))["s"] or 0
+    rev_p7 = subs_q.filter(verified_at__gte=d14, verified_at__lt=d7).aggregate(s=Sum("amount"))["s"] or 0
     tok_7 = GymToken.objects.filter(issued_at__gte=d7).count()
     tok_p7 = GymToken.objects.filter(issued_at__gte=d14, issued_at__lt=d7).count()
 
     labels, new_users = _daily_series(User.objects.all(), "created_at", 14)
-    _, revenue = _daily_series(subs_q, "created_at", 14, value="paid_amount")
+    _, revenue = _daily_series(subs_q, "verified_at", 14, value="amount")
     _, tokens = _daily_series(GymToken.objects.all(), "issued_at", 14)
 
     month_start = timezone.localdate().replace(day=1)

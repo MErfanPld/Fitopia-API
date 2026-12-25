@@ -93,6 +93,7 @@ class GymSportsAccessRegressionTests(TestCase):
             token_count=10,
         )
         self.plan.gyms.add(self.gym)
+        self.plan.sport_access.create(gym=self.gym, sport=self.sport)
 
         UserSubscription.objects.create(
             user=self.user,
@@ -148,6 +149,7 @@ class SportCoachesRegressionTests(TestCase):
             token_count=20,
         )
         self.plan.gyms.add(self.gym)
+        self.plan.sport_access.create(gym=self.gym, sport=self.sport)
 
         UserSubscription.objects.create(
             user=self.user,

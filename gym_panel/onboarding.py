@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import GymOwnerTerms, GymStaffAccess
+from .permissions import active_staff_accesses
 
 
 def current_terms():
@@ -15,8 +16,8 @@ def current_terms():
 
 
 def owner_access(user, gym_id):
-    return GymStaffAccess.objects.select_related('gym').filter(
-        user=user, gym_id=gym_id, role='owner', is_active=True,
+    return active_staff_accesses(user).select_related('gym').filter(
+        gym_id=gym_id, role='owner',
     ).first()
 
 
@@ -51,8 +52,8 @@ class OwnerOnboardingView(views.APIView):
 
     def post(self, request, gym_id):
         with transaction.atomic():
-            access = GymStaffAccess.objects.select_for_update().select_related('gym').filter(
-                user=request.user, gym_id=gym_id, role='owner', is_active=True,
+            access = active_staff_accesses(request.user).select_for_update().select_related('gym').filter(
+                gym_id=gym_id, role='owner',
             ).first()
             if not access:
                 return Response({'detail': 'دسترسی مالک باشگاه ندارید.'}, status=403)

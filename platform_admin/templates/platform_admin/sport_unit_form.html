@@ -1,0 +1,60 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}تعریف بخش ورزشی{% endblock %}
+{% block header_title %}تعریف بخش ورزشی{% endblock %}
+{% block content %}
+<div class="page-head"><div><h2>{% if unit.pk %}ویرایش{% else %}افزودن{% endif %} بخش {{ gym.name }}</h2><p class="sub">شهریهٔ عضویت عمومی از مبلغ توافقی هر ورود به فیتوپیا جداست.</p></div>
+  <div class="page-actions"><a class="btn btn-soft" href="{% url 'platform_admin:gym_units' gym.pk %}">بازگشت</a></div>
+</div>
+<div class="form-card">
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.errors %}<div class="alert alert-danger" role="alert">بخش ذخیره نشد؛ موارد مشخص شده را اصلاح کنید.{{ form.non_field_errors }}</div>{% endif %}
+  <div class="form-section"><div class="form-section-title">هویت و مدیریت</div><div class="form-grid">
+    {% include "platform_admin/_field.html" with field=form.sport %}
+    {% include "platform_admin/_field.html" with field=form.gender %}
+    {% include "platform_admin/_field.html" with field=form.is_active %}
+    {% include "platform_admin/_field.html" with field=form.manager_name %}
+    {% include "platform_admin/_field.html" with field=form.manager_phone %}
+  </div></div>
+  <div class="form-section"><div class="form-section-title">روزها و ساعات مستقل</div><div class="form-grid">
+    {% include "platform_admin/_field.html" with field=form.work_days %}
+    {% include "platform_admin/_field.html" with field=form.open_time %}
+    {% include "platform_admin/_field.html" with field=form.close_time %}
+
+  </div></div>
+  <div class="form-section"><div class="form-section-title">شهریه عمومی (تومان)</div><div class="form-grid">
+    {% include "platform_admin/_field.html" with field=form.session_price %}
+    {% include "platform_admin/_field.html" with field=form.monthly_price %}
+    {% include "platform_admin/_field.html" with field=form.quarterly_price %}
+    {% include "platform_admin/_field.html" with field=form.yearly_price %}
+  </div></div>
+  <div class="form-section"><div class="form-section-title">مبلغ تسویه محرمانه (تومان)</div><div class="form-grid">
+    {% include "platform_admin/_field.html" with field=form.visit_price %}
+    {% include "platform_admin/_field.html" with field=form.quiet_start_1 %}
+    {% include "platform_admin/_field.html" with field=form.quiet_end_1 %}
+    {% include "platform_admin/_field.html" with field=form.quiet_price_1 %}
+    {% include "platform_admin/_field.html" with field=form.quiet_start_2 %}
+    {% include "platform_admin/_field.html" with field=form.quiet_end_2 %}
+    {% include "platform_admin/_field.html" with field=form.quiet_price_2 %}
+
+  </div></div>
+  <details class="form-section" {% if form.errors or unit.day_overrides or unit.quiet_day_windows %}open{% endif %}>
+    <summary class="form-section-title">تنظیمات پیشرفته روزانه</summary>
+    <p class="sub">روز خاص می‌تواند تعطیل یا ساعت متفاوت داشته باشد. بازه‌های کم‌تردد هر روز به مبلغ بازهٔ ۱ یا ۲ بالا وابسته‌اند. کادر خالی یعنی همان حالت پیش‌فرض.</p>
+    {% if form.day_overrides.errors %}{{ form.day_overrides.errors }}{% endif %}
+    {% if form.quiet_day_windows.errors %}{{ form.quiet_day_windows.errors }}{% endif %}
+    {% for label,status,start,end,q1_start,q1_end,q2_start,q2_end in form.structured_rows %}
+    <fieldset class="mb-3"><legend class="small fw-bold">{{ label }}</legend><div class="form-grid">
+      <div><label for="{{ status.id_for_label }}">وضعیت روز</label>{{ status }}{{ status.errors }}</div>
+      <div><label for="{{ start.id_for_label }}">شروع ساعت ویژه</label>{{ start }}{{ start.errors }}</div>
+      <div><label for="{{ end.id_for_label }}">پایان ساعت ویژه</label>{{ end }}{{ end.errors }}</div>
+      <div><label for="{{ q1_start.id_for_label }}">شروع کم‌تردد ۱</label>{{ q1_start }}{{ q1_start.errors }}</div>
+      <div><label for="{{ q1_end.id_for_label }}">پایان کم‌تردد ۱</label>{{ q1_end }}{{ q1_end.errors }}</div>
+      <div><label for="{{ q2_start.id_for_label }}">شروع کم‌تردد ۲</label>{{ q2_start }}{{ q2_start.errors }}</div>
+      <div><label for="{{ q2_end.id_for_label }}">پایان کم‌تردد ۲</label>{{ q2_end }}{{ q2_end.errors }}</div>
+    </div></fieldset>
+    {% endfor %}
+  </details>
+  <div class="form-actions"><button class="btn btn-fp">ذخیره بخش</button><a class="btn btn-soft" href="{% url 'platform_admin:gym_units' gym.pk %}">انصراف</a></div>
+</form>
+</div>
+{% endblock %}

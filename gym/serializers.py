@@ -1,5 +1,7 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from .models import *
+from .sport_units import explicit_unit_mode, public_units
 
 
 class SportCategorySerializer(serializers.ModelSerializer):
@@ -76,9 +78,24 @@ class GymDayHoursSerializer(serializers.ModelSerializer):
         fields = ("id", "weekday", "gender", "is_closed", "open_time", "close_time")
 
 
+class PublicSportUnitSerializer(serializers.ModelSerializer):
+    sport_id = serializers.IntegerField(read_only=True)
+    sport_name = serializers.CharField(source="sport.name", read_only=True)
+    is_open_now = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = GymSportUnit
+        fields = ("id", "sport_id", "sport_name", "gender", "is_open_now",
+                  "work_days", "open_time", "close_time", "day_overrides",
+                  "session_price", "monthly_price", "quarterly_price", "yearly_price",
+                  "quiet_start_1", "quiet_end_1", "quiet_start_2", "quiet_end_2", "quiet_day_windows")
+
+
 class GymPublicScheduleSerializer(serializers.ModelSerializer):
     """Common effective gender hours; never reads any negotiated payout price."""
     is_peak_now = serializers.SerializerMethodField()
+    sport_units = serializers.SerializerMethodField()
+    explicit_unit_mode = serializers.SerializerMethodField()
     is_open_now = serializers.SerializerMethodField()
     men_is_open_now = serializers.SerializerMethodField()
     women_is_open_now = serializers.SerializerMethodField()
@@ -88,6 +105,20 @@ class GymPublicScheduleSerializer(serializers.ModelSerializer):
     men_close_time = serializers.SerializerMethodField()
     women_open_time = serializers.SerializerMethodField()
     women_close_time = serializers.SerializerMethodField()
+
+    def get_explicit_unit_mode(self, obj) -> bool:
+        return explicit_unit_mode(obj)
+
+    @extend_schema_field(PublicSportUnitSerializer(many=True))
+    def get_sport_units(self, obj):
+        return public_units(obj, self._at())
+
+    @extend_schema_field(SportSerializer(many=True))
+    def get_sports(self, obj):
+        if explicit_unit_mode(obj):
+            sports = {u.sport_id: u.sport for u in obj.sport_units.all() if u.is_active and obj.accepts_schedule_gender(u.gender)}
+            return SportSerializer(list(sports.values()), many=True, context=self.context).data
+        return SportSerializer(obj.sports.all(), many=True, context=self.context).data
 
     def _at(self):
         from django.utils import timezone
@@ -99,7 +130,11 @@ class GymPublicScheduleSerializer(serializers.ModelSerializer):
         # A serializer handles multiple objects in a list; calculate each once.
         if getattr(self, "_schedule_obj", None) is not obj:
             self._schedule_obj = obj
-            self._schedule_statuses = obj.open_statuses(self._at())
+            if explicit_unit_mode(obj):
+                self._schedule_statuses = {gender: any(u.gender == gender and u.is_open_at(self._at()) for u in obj.sport_units.all())
+                                           for gender in ("male", "female")}
+            else:
+                self._schedule_statuses = obj.open_statuses(self._at())
         return self._schedule_statuses
 
     def get_is_open_now(self, obj) -> bool | None:
@@ -116,6 +151,8 @@ class GymPublicScheduleSerializer(serializers.ModelSerializer):
         return self._statuses(obj)["female"]
 
     def get_is_peak_now(self, obj) -> bool:
+        if explicit_unit_mode(obj):
+            return any(u.is_open_at(self._at()) and u.settlement_category(self._at()) for u in obj.sport_units.all())
         return obj.is_peak_now(self._at())
 
     @staticmethod
@@ -153,7 +190,7 @@ class GymPublicScheduleSerializer(serializers.ModelSerializer):
 
 
 class GymSerializer(GymPublicScheduleSerializer):
-    sports = SportSerializer(many=True, read_only=True)
+    sports = serializers.SerializerMethodField()
     facilities = GymFacilitySerializer(many=True, read_only=True)
     contact_phone = serializers.ReadOnlyField()
 
@@ -168,14 +205,14 @@ class GymSerializer(GymPublicScheduleSerializer):
             "is_open", "is_open_now", "is_peak_now", "work_days", "open_time", "close_time",
             "men_work_days", "men_open_time", "men_close_time", "men_is_open_now",
             "women_work_days", "women_open_time", "women_close_time", "women_is_open_now",
-            "kind",
+            "kind", "sport_units", "explicit_unit_mode",
         )
 
 
 class GymDetailSerializer(GymPublicScheduleSerializer):
-    sports = SportSerializer(many=True)
+    sports = serializers.SerializerMethodField()
     facilities = GymFacilitySerializer(many=True)
-    prices = GymPriceSerializer(many=True)
+    prices = serializers.SerializerMethodField()
     images = GymImageSerializer(many=True)
     videos = GymVideoSerializer(many=True)
     banners = GymBannerSerializer(many=True)
@@ -187,6 +224,10 @@ class GymDetailSerializer(GymPublicScheduleSerializer):
     average_rating = serializers.ReadOnlyField()
     google_map_url = serializers.ReadOnlyField()
     contact_phone = serializers.ReadOnlyField()
+
+    @extend_schema_field(GymPriceSerializer(many=True))
+    def get_prices(self, obj):
+        return [] if explicit_unit_mode(obj) else GymPriceSerializer(obj.prices.all(), many=True, context=self.context).data
 
     def get_peak_windows(self, obj):
         rows = [row for row in obj.peak_windows.all() if obj.accepts_schedule_gender(row.gender)]
@@ -208,7 +249,7 @@ class GymDetailSerializer(GymPublicScheduleSerializer):
             "men_work_days", "men_open_time", "men_close_time", "men_is_open_now",
             "women_work_days", "women_open_time", "women_close_time", "women_is_open_now",
             "day_schedules", "peak_windows", "is_peak_now", "average_rating", "google_map_url",
-            "sports", "facilities", "prices", "images", "videos", "banners", "coaches", "reviews",
+            "sports", "facilities", "prices", "images", "videos", "banners", "coaches", "reviews", "sport_units", "explicit_unit_mode",
         )
 
 

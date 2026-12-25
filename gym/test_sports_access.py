@@ -21,6 +21,7 @@ class SportsAccessInfoTests(TestCase):
         self.g1.sports.add(self.sport)
         self.p1 = Plan.objects.create(name="P1", price=100, duration_days=30, token_count=5, order=1)
         self.p1.gyms.add(self.g1)
+        self.p1.sport_access.create(gym=self.g1, sport=self.sport)
         self.p2 = Plan.objects.create(name="P2", price=200, duration_days=30, token_count=9, order=2)
         self.p2.gyms.add(self.g2)
         self.hidden = Plan.objects.create(name="H", price=1, duration_days=1, token_count=1, is_active=False)

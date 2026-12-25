@@ -110,7 +110,7 @@ class RequestGymTokenSerializer(serializers.Serializer):
             GymToken.objects.filter(
                 subscription__user=user,
                 status="used",
-                used_at__gte=cooldown_since,
+                used_at__gt=cooldown_since,
             )
             .order_by("-used_at")
             .first()

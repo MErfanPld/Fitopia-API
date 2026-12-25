@@ -18,6 +18,7 @@ from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from drf_spectacular.utils import extend_schema
 
 from .models import PhoneOTP
+from .authentication import SessionRefreshToken, SessionTokenRefreshSerializer
 from .otp import issue_otp, verify_otp, OTP_LENGTH
 from .serializers import (
     SendOTPSerializer,
@@ -43,7 +44,7 @@ def get_tokens(user, remember_me=False):
     صدور JWT.
     طول عمر از تنظیمات SIMPLE_JWT (پیش‌فرض: access ۱۰ دقیقه، refresh ۳۶ ساعت).
     """
-    refresh = RefreshToken.for_user(user)
+    refresh = SessionRefreshToken.for_user(user)
     access = refresh.access_token
 
     # طول عمر همیشه از SIMPLE_JWT (access کوتاه + refresh)؛ remember_me دیگر توکن بلندمدت صادر نمی‌کند
@@ -318,11 +319,15 @@ class PasswordResetView(GenericAPIView):
             validate_password(ser.validated_data["new_password"], user)
         except DjangoValidationError as e:
             raise ValidationError({"new_password": list(e.messages)})
-        user.set_password(ser.validated_data["new_password"])
-        user.save(update_fields=["password"])
-        # همهٔ نشست‌های قبلی باطل شوند
-        for t in OutstandingToken.objects.filter(user=user):
-            BlacklistedToken.objects.get_or_create(token=t)
+        from django.db import transaction
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=user.pk, is_active=True)
+            user.set_password(ser.validated_data["new_password"])
+            user.credential_version += 1
+            user.save(update_fields=["password", "credential_version"])
+            # همهٔ نشست‌های قبلی باطل شوند (تا refresh قدیمی هم پذیرفته نشود).
+            for t in OutstandingToken.objects.filter(user=user):
+                BlacklistedToken.objects.get_or_create(token=t)
         return Response(
             {"detail": "رمز عبور با موفقیت تغییر کرد؛ با رمز جدید وارد شوید."}
         )
@@ -332,6 +337,7 @@ class TokenRefreshThrottledView(TokenRefreshView):
     """تمدید access با refresh (SimpleJWT) + محدودیت نرخ.
     کاربر غیرفعال یا refreshِ blacklist/منقضی ⇒ 401."""
 
+    serializer_class = SessionTokenRefreshSerializer
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_refresh"
 

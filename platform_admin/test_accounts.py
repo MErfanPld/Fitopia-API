@@ -84,7 +84,9 @@ class AccountTests(TestCase):
         self.assertEqual(response.context["quiet_1"]["amount"], 70000)
         self.assertEqual(response.context["quiet_2"]["amount"], 65000)
         self.assertEqual(response.context["weeks"][0]["total"], 245000)
-        self.assertRedirects(self.client.post(self.url, {"action": "confirm_week", "period_start": "2025-02-05"}), self.url)
+        payment = {"action": "confirm_week", "period_start": "2025-02-05", "amount": 245000,
+                   "reference": "BANK-001", "paid_at": "2025-02-12T10:00"}
+        self.assertRedirects(self.client.post(self.url, payment), self.url)
         self.assertEqual(GymWeeklySettlement.objects.get(gym=self.gym).amount, 245000)
-        self.client.post(self.url, {"action": "confirm_week", "period_start": "2025-02-05"})
+        self.client.post(self.url, payment)
         self.assertEqual(self.gym.payouts.count(), 1)

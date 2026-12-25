@@ -13,6 +13,7 @@
     </div>
     <div class="page-actions">
       {% if gym %}
+        <a class="btn btn-soft" href="{% url 'platform_admin:gym_units' gym.pk %}"><i class="bi bi-grid"></i> بخش‌های ورزشی</a>
         <a class="btn btn-soft" href="{% url 'platform_admin:gym_account' gym.pk %}"><i class="bi bi-wallet2" aria-hidden="true"></i> حساب مالی و تسویه</a>
       {% endif %}
       <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-soft"><i class="bi bi-arrow-right" aria-hidden="true"></i> فهرست باشگاه‌ها</a>

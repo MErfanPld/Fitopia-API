@@ -1,4 +1,7 @@
 from core.pagination import OptionalPageNumberPagination
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
@@ -13,7 +16,7 @@ from gym_panel.permissions import user_has_perm
 from subscriptions.services import union_gym_ids
 
 from subscriptions.sport_access import plan_allows
-from .models import TOKEN_TTL_MINUTES, GymToken, default_valid_until
+from .models import TOKEN_COOLDOWN_HOURS, TOKEN_TTL_MINUTES, GymToken, admission_block_reason, default_valid_until
 from .serializers import (
     GymTokenSerializer,
     RequestGymTokenSerializer,
@@ -80,10 +83,27 @@ class RequestGymTokenView(views.APIView):
         with transaction.atomic():
             from subscriptions.models import UserSubscription
 
-            locked_sub = (
-                UserSubscription.objects.select_for_update()
-                .get(pk=subscription.pk)
-            )
+            # Match consumption lock order. Validation occurred before this
+            # transaction, so the resulting cooldown must be checked again.
+            locked_user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
+            locked_sub = UserSubscription.objects.select_for_update().get(pk=subscription.pk)
+            if not locked_user.is_active or locked_sub.user_id != locked_user.pk:
+                return Response({"message": "حساب کاربری فعال نیست.", "code": "inactive_user"}, status=400)
+            now = timezone.now()
+            used = GymToken.objects.filter(
+                subscription__user_id=locked_user.pk, status="used",
+                used_at__gt=now - timedelta(hours=TOKEN_COOLDOWN_HOURS),
+            ).order_by("-used_at").first()
+            if used:
+                unlock_at = used.used_at + timedelta(hours=TOKEN_COOLDOWN_HOURS)
+                return Response({
+                    "message": "تا چهار ساعت پس از ورود، کد جدید صادر نمی‌شود.",
+                    "code": "cooldown", "cooldown_hours": TOKEN_COOLDOWN_HOURS,
+                    "unlock_at": unlock_at.isoformat(),
+                    "seconds_remaining": max(0, int((unlock_at - now).total_seconds())),
+                }, status=400)
+            if gym_id is not None and not locked_sub.plan.gyms.filter(pk=gym_id).exists():
+                return Response({"message": "این باشگاه در اشتراک جاری شما نیست.", "code": "gym_not_in_plan"}, status=400)
             if locked_sub.tokens_remaining <= 0:
                 return Response(
                     {
@@ -222,7 +242,7 @@ class ValidateGymTokenView(views.APIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
-        if not user_has_perm(request.user, target_gym_id, "attendance.create"):
+        if not user_has_perm(request.user, target_gym_id, "attendance.create", unit_scoped=True):
             return Response(
                 {
                     "message": "شما به این باشگاه دسترسی ندارید.",
@@ -244,12 +264,23 @@ class ValidateGymTokenView(views.APIView):
             )
 
         sport_id = serializer.validated_data["sport_id"]
+        from gym.sport_units import user_has_unit_access
+        if not user_has_unit_access(request.user, target_gym_id, sport_id, token.subscription.user.gender):
+            return Response({"valid": False, "code": "forbidden", "message": "به این بخش دسترسی ندارید."}, status=403)
         if not plan_allows(token.subscription.plan_id, target_gym_id, sport_id):
             return Response({
                 "valid": False, "code": "sport_not_in_plan",
                 "message": "اشتراک کاربر شامل این رشته در این باشگاه نیست.",
             }, status=403)
-        consumed = token.use(gym_id=target_gym_id, sport_id=sport_id)
+        from gym.models import Gym
+        target_gym = Gym.objects.filter(pk=target_gym_id).first()
+        block = admission_block_reason(token.subscription.user, target_gym, token.subscription, sport_id=sport_id)
+        if block:
+            return Response({
+                "valid": False, "code": block,
+                "message": "شرایط ورود به باشگاه برقرار نیست.",
+            }, status=400)
+        consumed = token.use(gym_id=target_gym_id, sport_id=sport_id, actor=request.user)
         if not consumed:
             from realtime.events import publish_token_rejected
 

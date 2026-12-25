@@ -1,5 +1,5 @@
 {% extends "platform_admin/base.html" %}
-{% load fp_extras %}
+{% load fp_extras l10n %}
 {% load static %}
 {% block extra_css %}<link rel="stylesheet" href="{% static "platform_admin/jdp/jalalidatepicker.min.css" %}">{% endblock %}
 {% block extra_js %}{% include "platform_admin/_calendar.html" %}{% endblock %}
@@ -38,16 +38,51 @@
   <div class="col-md-4"><div class="card-fp">اعتبار کم‌تردد ۲<br>{{ quiet_2.count }} ورود · {{ quiet_2.amount|money }} تومان</div></div>
   {% if unknown.count %}<div class="col-md-4"><div class="card-fp">ورودهای قدیمی با نوع قیمت نامشخص<br>{{ unknown.count }} ورود · {{ unknown.amount|money }} تومان</div></div>{% endif %}
 </div>
+<div class="card-fp mb-3">
+  <div class="card-title-fp">تفکیک سهم باشگاه (تمام دوره‌ها)</div>
+  <div class="row g-2">
+    <div class="col-md-4"><div class="card-fp">آقایان · {{ finances.gender.male.credits }} ورود<br><strong>{{ finances.gender.male.amount|money }}</strong> تومان</div></div>
+    <div class="col-md-4"><div class="card-fp">بانوان · {{ finances.gender.female.credits }} ورود<br><strong>{{ finances.gender.female.amount|money }}</strong> تومان</div></div>
+    <div class="col-md-4"><div class="card-fp">نامشخص (سوابق قدیمی) · {{ finances.gender.unknown.credits }} ورود<br><strong>{{ finances.gender.unknown.amount|money }}</strong> تومان</div></div>
+  </div>
+  <p class="form-text mb-0">جنسیت و مبلغ هنگام پذیرش ثبت می‌شوند؛ جنسیت سوابق قبلی حدس زده نمی‌شود.</p>
+  {% if finances.unallocated_paid %}<p class="small mt-3">پرداخت‌های بدون تخصیص هفتگی: {{ finances.unallocated_paid|money }} تومان. برای تطبیق، از همان کد پیگیری و تاریخ پرداخت قبلی استفاده کنید؛ انتقال مجدد لازم نیست.</p>{% endif %}
+  {% if finances.amount_unreconciled %}<p class="text-warning small">سوابق نیازمند تطبیق: {{ finances.amount_unreconciled|money }} تومان. پرداخت مجدد خودکار ممنوع است.</p>{% endif %}
+</div>
 <div class="card-fp mb-4">
   <div class="card-title-fp">تسویه هفتگی، چهارشنبه تا سه‌شنبه</div>
+  <p class="form-text">فقط مبلغ واریزشده واقعی را ثبت یا پرداخت قبلی را به دوره متصل کنید. این سامانه انتقال وجه انجام نمی‌دهد.</p>
   <div class="table-scroll"><table class="table-modern stack">
-    <thead><tr><th>دوره</th><th>تعداد ورود</th><th>مبلغ کل (تومان)</th><th>وضعیت پرداخت</th></tr></thead>
+    <thead><tr><th>دوره</th><th>آقایان</th><th>بانوان</th><th>نامشخص</th><th>مبلغ کل (تومان)</th><th>وضعیت پرداخت</th></tr></thead>
     <tbody>{% for week in weeks %}<tr>
-      <td>{{ week.start|jalali }} تا {{ week.end|jalali }}</td><td>{{ week.count }}</td><td>{{ week.total|money }}</td>
-      <td>{% if week.settlement %}تأییدشده · {{ week.settlement.confirmed_at|jalali:"%Y/%m/%d %H:%M" }}
-      {% elif week.finished %}<form method="post">{% csrf_token %}<input type="hidden" name="period_start" value="{{ week.start|date:'Y-m-d' }}"><button class="btn btn-fp btn-sm" name="action" value="confirm_week">تأیید پرداخت هفته</button></form>
-      {% else %}دوره جاری{% endif %}</td>
-    </tr>{% empty %}<tr><td colspan="4">ورودی ثبت نشده است.</td></tr>{% endfor %}</tbody>
+      <td data-label="دوره">{{ week.start|jalali }} تا {{ week.end|jalali }}
+        <details class="mt-1"><summary class="small">تفکیک رشته‌ها</summary>
+          {% for sport in week.sports.male.values %}<div class="small">آقایان · {{ sport.sport_name }} · {{ sport.credits }} ورود · {{ sport.amount|money }}</div>{% endfor %}
+          {% for sport in week.sports.female.values %}<div class="small">بانوان · {{ sport.sport_name }} · {{ sport.credits }} ورود · {{ sport.amount|money }}</div>{% endfor %}
+          {% for sport in week.sports.unknown.values %}<div class="small">نامشخص · {{ sport.sport_name }} · {{ sport.credits }} ورود · {{ sport.amount|money }}</div>{% endfor %}
+        </details>
+      </td>
+      <td data-label="آقایان">{{ week.gender.male.credits }} ورود<br>{{ week.gender.male.amount|money }}</td>
+      <td data-label="بانوان">{{ week.gender.female.credits }} ورود<br>{{ week.gender.female.amount|money }}</td>
+      <td data-label="نامشخص">{{ week.gender.unknown.credits }} ورود<br>{{ week.gender.unknown.amount|money }}</td>
+      <td data-label="مبلغ کل">{{ week.total|money }}<br><small>{{ week.count }} ورود</small></td>
+      <td data-label="وضعیت پرداخت">
+        {% if week.status == 'settled' %}تأییدشده · {{ week.settlement.confirmed_at|jalali:"%Y/%m/%d %H:%M" }}
+        {% elif week.status == 'unreconciled' %}<span class="text-warning">نیازمند تطبیق · پرداخت مجدد ممنوع</span>
+        {% elif week.finished and week.total > 0 %}
+        <details><summary class="small">ثبت / تطبیق پرداخت هفته</summary>
+          <form method="post" class="mt-2">{% csrf_token %}
+            <input type="hidden" name="period_start" value="{{ week.start|date:'Y-m-d' }}">
+            <input type="hidden" name="amount" value="{{ week.total|unlocalize }}">
+            <label class="form-label small">کد پیگیری واقعی<input required name="reference" maxlength="80" autocomplete="off" class="form-control form-control-sm"></label>
+            <label class="form-label small">تاریخ و ساعت واقعی<input required name="paid_at" dir="ltr" data-jdp autocomplete="off" placeholder="۱۴۰۴/۰۱/۰۱ ۱۲:۳۰" class="form-control form-control-sm"></label>
+            <button class="btn btn-fp btn-sm" name="action" value="confirm_week">تأیید واریز</button>
+          </form>
+        </details>
+        {% elif week.finished %}بدون مبلغ قابل پرداخت
+        {% else %}دوره جاری{% endif %}
+      </td>
+    </tr>{% empty %}<tr><td colspan="6">ورودی ثبت نشده است.</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>
 <div class="page-head"><div class="page-actions">
@@ -57,18 +92,18 @@
 <div class="table-wrap"><div class="table-scroll">
   <table class="table-modern stack">
     {% if show_visits %}
-    <thead><tr><th>زمان ورود</th><th>رشته</th><th>نوع قیمت</th><th>سهم باشگاه (تومان)</th></tr></thead>
+    <thead><tr><th>زمان ورود</th><th>رشته</th><th>گروه تسویه</th><th>نوع قیمت</th><th>سهم باشگاه (تومان)</th></tr></thead>
     <tbody>{% for v in page_obj %}
-    <tr><td data-label="زمان ورود">{{ v.created_at|jalali:"%Y/%m/%d %H:%M" }}</td><td data-label="رشته">{{ v.sport|default:"—" }}</td><td data-label="نوع قیمت">{% if v.pricing_window == 1 %}کم‌تردد ۱{% elif v.pricing_window == 2 %}کم‌تردد ۲{% elif v.pricing_window == 3 %}نامشخص{% else %}عادی{% endif %}</td><td data-label="سهم">{{ v.price|money }}</td></tr>
+    <tr><td data-label="زمان ورود">{{ v.settlement_at|jalali:"%Y/%m/%d %H:%M" }}</td><td data-label="رشته">{{ v.sport|default:"—" }}</td><td data-label="گروه تسویه">{{ v.get_settlement_gender_display }}</td><td data-label="نوع قیمت">{% if v.pricing_window == 1 %}کم‌تردد ۱{% elif v.pricing_window == 2 %}کم‌تردد ۲{% elif v.pricing_window == 3 %}نامشخص{% else %}عادی{% endif %}</td><td data-label="سهم">{{ v.price|money }}</td></tr>
     {% empty %}<tr><td colspan="3">ورودی ثبت نشده است.</td></tr>{% endfor %}</tbody>
     {% else %}
-    <thead><tr><th>زمان پرداخت</th><th>مبلغ (تومان)</th><th>کد پیگیری</th><th>توضیحات</th><th>ثبت‌کننده</th><th>زمان ثبت</th></tr></thead>
+    <thead><tr><th>زمان پرداخت</th><th>مبلغ (تومان)</th><th>کد پیگیری</th><th>دوره</th><th>توضیحات</th><th>ثبت‌کننده</th><th>زمان ثبت</th></tr></thead>
     <tbody>{% for p in page_obj %}
     <tr>
       <td data-label="زمان پرداخت">{{ p.paid_at|jalali:"%Y/%m/%d %H:%M" }}</td>
       <td data-label="مبلغ">{{ p.amount|money }}</td>
       <td data-label="کد پیگیری">{{ p.reference }}</td>
-      <td data-label="توضیحات">{{ p.note|default:"—" }}</td>
+      <td data-label="دوره">{% if p.weekly_settlement %}{{ p.weekly_settlement.period_start|jalali }}{% else %}تخصیص نیافته{% endif %}</td><td data-label="توضیحات">{{ p.note|default:"—" }}</td>
       <td data-label="ثبت‌کننده">{{ p.recorded_by|default:"—" }}</td>
       <td data-label="زمان ثبت">{{ p.created_at|jalali:"%Y/%m/%d %H:%M" }}</td>
     </tr>

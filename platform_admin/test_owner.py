@@ -3,6 +3,7 @@ from datetime import date
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import HomeSlider
 from gym.models import Gym, GymReview
@@ -84,6 +85,9 @@ class OwnerPanelTests(TestCase):
     def test_reports_numbers_and_csv_injection_guard(self):
         sub = UserSubscription(user=self.user, plan=self.plan, paid_amount=500000)
         sub.save()
+        from subscriptions.models import PaymentTransaction
+        PaymentTransaction.objects.create(user=self.user, plan=self.plan, amount=500000,
+                                          status="paid", provider="synthetic", verified_at=timezone.now(), subscription=sub)
         GymVisit.objects.create(gym=self.gym, price=100000, source="token")
         r = self.client.get(reverse("platform_admin:reports"))
         self.assertEqual(r.context["revenue"], 500000)
@@ -130,7 +134,10 @@ class PanelUiSmokeTests(TestCase):
     def test_dashboard_with_data(self):
         gym = Gym.objects.create(name="G", address="a", phone="1", latitude=1, longitude=1)
         plan = Plan.objects.create(name="P", price=100, duration_days=30, token_count=2)
-        UserSubscription(user=self.admin, plan=plan, paid_amount=100).save()
+        sub = UserSubscription.objects.create(user=self.admin, plan=plan, paid_amount=100)
+        from subscriptions.models import PaymentTransaction
+        PaymentTransaction.objects.create(user=self.admin, plan=plan, amount=100,
+                                          status="paid", provider="synthetic", verified_at=timezone.now(), subscription=sub)
         GymVisit.objects.create(gym=gym, price=10, source="token")
         self.client.force_login(self.admin)
         r = self.client.get(reverse("platform_admin:dashboard"))

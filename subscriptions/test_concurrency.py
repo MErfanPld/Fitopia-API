@@ -71,8 +71,8 @@ class ConcurrentTokenAndPaymentTests(TransactionTestCase):
 
         res = self._run_parallel(go, n=6)
         sub.refresh_from_db()
-        self.assertEqual(sorted(res).count(True), 2)
-        self.assertEqual(sub.tokens_used, 2)
+        self.assertEqual(sorted(res).count(True), 1)
+        self.assertEqual(sub.tokens_used, 1)
 
     @override_settings(PAYMENT_PROVIDER="fakepg")
     def test_parallel_callbacks_activate_once(self):

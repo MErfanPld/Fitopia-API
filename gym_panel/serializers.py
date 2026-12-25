@@ -62,6 +62,13 @@ class GymCoachSerializer(serializers.ModelSerializer):
         data = super().to_representation(obj)
         prof = getattr(obj.user, "coach_public_profile", None) if obj.user_id else None
         data["public_handle"] = prof.handle if prof else ""
+        request = self.context.get("request")
+        if request and obj.gym_id:
+            from .permissions import user_has_perm
+            if not (user_has_perm(request.user, obj.gym_id, "employee.view") or
+                    user_has_perm(request.user, obj.gym_id, "employee.manage")):
+                for key in ("user_id", "login_username", "login_phone"):
+                    data.pop(key, None)
         return data
 
     def validate_public_handle(self, value):
@@ -125,7 +132,8 @@ class GymCoachSerializer(serializers.ModelSerializer):
             elsewhere = GymStaffAccess.objects.filter(user=target).exclude(
                 gym_id=self.instance.gym_id
             ).exists()
-            if target.is_staff or target.is_superuser or elsewhere:
+            elevated = GymStaffAccess.objects.filter(user=target, gym_id=self.instance.gym_id).exclude(role="coach").exists()
+            if target.is_staff or target.is_superuser or elsewhere or elevated:
                 raise serializers.ValidationError(
                     "این حساب در جای دیگری نیز استفاده می‌شود؛ تغییر اطلاعات ورود مجاز نیست."
                 )
@@ -224,15 +232,36 @@ class GymPanelLoginSerializer(serializers.Serializer):
 
 class GymStaffAccessSerializer(serializers.ModelSerializer):
     gym_name = serializers.CharField(source="gym.name", read_only=True)
-    # مجوزهای صریح (اگر مالک تنظیم کرده)؛ خالی = پیش‌فرض نقش. فرانت برای can() لازم دارد.
     permissions = serializers.SerializerMethodField()
+    effective_permissions = serializers.SerializerMethodField()
+    use_role_defaults = serializers.SerializerMethodField()
+    unit_scoped = serializers.SerializerMethodField()
+    sport_unit_ids = serializers.SerializerMethodField()
+    sport_units_enabled = serializers.BooleanField(source="gym.sport_units_enabled", read_only=True)
 
     class Meta:
         model = GymStaffAccess
-        fields = ["id", "gym", "gym_name", "role", "permissions"]
+        fields = ["id", "gym", "gym_name", "role", "permissions",
+                  "effective_permissions", "use_role_defaults", "unit_scoped", "sport_unit_ids", "sport_units_enabled"]
 
     def get_permissions(self, obj):
         return sorted(p.code for p in obj.permissions.all())
+
+    def get_effective_permissions(self, obj):
+        from .permissions import effective_permission_codes
+        return sorted(effective_permission_codes(obj))
+
+    def get_use_role_defaults(self, obj):
+        from .permissions import inherits_role_defaults
+        return inherits_role_defaults(obj)
+
+
+    def get_unit_scoped(self, obj):
+        from .permissions import access_is_unit_scoped
+        return access_is_unit_scoped(obj)
+
+    def get_sport_unit_ids(self, obj):
+        return sorted(obj.sport_units.filter(is_active=True).values_list("id", flat=True))
 
 
 class GymPanelUpdateSerializer(serializers.ModelSerializer):

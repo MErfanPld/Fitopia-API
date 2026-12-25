@@ -1,0 +1,36 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}بخش‌های ورزشی {{ gym.name }}{% endblock %}
+{% block header_title %}بخش‌های ورزشی{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h2>{{ gym.name }}</h2><p class="sub">رشته و گروه پذیرش، ساعت و تعرفهٔ مستقل دارند. یک مجموعه همچنان یک صفحه عمومی دارد.</p></div>
+  <div class="page-actions">
+    <a class="btn btn-fp" href="{% url 'platform_admin:gym_unit_create' gym.pk %}"><i class="bi bi-plus"></i> بخش جدید</a>
+    <a class="btn btn-soft" href="{% url 'platform_admin:gym_detail' gym.pk %}">بازگشت به مجموعه</a>
+  </div>
+</div>
+{% if gym.sport_units_enabled %}
+<div class="alert alert-success">پذیرش تفکیکی فعال است؛ فقط بخش‌های فعال و تعریف‌شده اجازه پذیرش دارند. حذف بخش‌ها مجاز نیست تا سابقه حفظ شود.</div>
+{% else %}
+<div class="alert alert-info"><strong>حالت آماده‌سازی</strong><p>تا پیش از فعال‌سازی، بخش‌های جدید بر پذیرش، سایت، قیمت‌ها و دسترسی کارکنان اثری ندارند. برای هر گروه همهٔ رشته‌ها و تعرفه‌ها را تعریف کنید و به هر کارمند فعال حداقل یک بخش اختصاص دهید. فعال‌سازی پس از این مرحله بدون بازگشت خودکار به تنظیمات قدیمی است.</p>
+{% if units %}
+<form method="post" action="{% url 'platform_admin:gym_units_activate' gym.pk %}">{% csrf_token %}
+  <label><input type="checkbox" name="confirm" value="activate" required> همه بخش‌ها و دسترسی‌ها را بررسی کرده‌ام و پذیرش تفکیکی آماده است.</label>
+  <button type="submit" class="btn btn-fp btn-sm">فعال‌سازی نهایی پذیرش تفکیکی</button>
+</form>
+{% endif %}
+</div>
+{% endif %}
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>رشته</th><th>گروه</th><th>مدیر</th><th>ساعت عادی</th><th>تسویه هر ورود (تومان)</th><th>وضعیت</th><th>ویرایش</th></tr></thead>
+    <tbody>{% for u in units %}<tr>
+      <td>{{ u.sport.name }}</td><td>{{ u.get_gender_display }}</td>
+      <td>{{ u.manager_name|default:"—" }}</td>
+      <td><span dir="ltr">{{ u.open_time|time:"H:i"|default:"—" }} – {{ u.close_time|time:"H:i"|default:"—" }}</span></td>
+      <td>{{ u.visit_price|default_if_none:"—" }}</td><td>{% if u.is_active %}فعال{% else %}غیرفعال{% endif %}</td>
+      <td><a class="btn btn-soft btn-sm" href="{% url 'platform_admin:gym_unit_edit' gym.pk u.pk %}">ویرایش</a></td>
+    </tr>{% empty %}<tr><td colspan="7">بخشی تعریف نشده است.</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}
