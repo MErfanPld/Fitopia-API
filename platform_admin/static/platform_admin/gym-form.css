@@ -158,3 +158,36 @@
   .gym-gender-jumps { display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:.7rem; }
   .gym-gender-jumps a { flex:1; display:flex; justify-content:center; align-items:center; gap:.3rem; padding:.48rem .6rem; background:var(--fp-surface-2); border:1px solid var(--fp-border); border-radius:9px; font-size:.76rem; font-weight:650; color:var(--fp-text); }
 }
+
+/* Workspace progressive editor: compact navigation, one purposeful section. */
+.gym-editor-layout {grid-template-columns:minmax(0,1fr);gap:1.15rem}
+.gym-editor-nav {box-shadow:none;padding:.9rem 1rem}
+.gym-section-links {gap:.4rem}
+.gym-section-links a {background:transparent;border-color:transparent;border-radius:8px;min-height:40px}
+.gym-section-links a.active {border-color:transparent;background:var(--fp-primary-soft)}
+.gym-section {box-shadow:none;scroll-margin-top:78px;border-radius:12px}
+.gym-section-header {align-items:center}
+.gym-section-header h3:focus {outline:0}
+.gym-step-icon,.gym-gender-icon {border-radius:8px;background:var(--fp-surface-2);color:var(--fp-muted)}
+.gym-info-callout {background:var(--fp-surface-2);border-color:var(--fp-border)}
+.gym-location-card,.gym-status-fields,.gym-rate-row.gym-rate-regular {background:var(--fp-surface);border-color:var(--fp-border)}
+.gym-field :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea) {border-radius:8px}
+.gym-day,.gym-rate-row,.gym-subsection,.gym-gender-card {border-radius:8px}
+.gym-step-actions {display:flex;justify-content:space-between;align-items:center;gap:.65rem;margin-bottom:.75rem}
+.gym-step-actions .btn {min-height:40px}
+.gym-show-all {margin-top:.65rem;width:100%;font-size:.77rem;min-height:36px}
+.gym-save-bar {box-shadow:none;border-radius:10px}
+@media(min-width:1200px) {
+  .gym-editor-layout {grid-template-columns:minmax(0,1fr) minmax(175px,205px)}
+  .gym-main-form {grid-column:1;grid-row:1}
+  .gym-editor-nav {grid-column:2;grid-row:1;position:sticky;top:82px;padding:.8rem}
+  .gym-section-links {display:flex;flex-direction:column}
+  .gym-section-links a {width:100%;white-space:normal}
+  .gym-nav-tip {display:flex}
+}
+@media(max-width:575.98px) {
+  .gym-section-links a {font-size:.73rem;min-height:36px;padding:.32rem .45rem}
+  .gym-section-links {gap:.15rem}
+  .gym-editor-nav {padding:.6rem}
+}
+.gym-section :is(input,textarea,select,button) {scroll-margin-bottom:100px}

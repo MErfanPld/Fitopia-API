@@ -38,7 +38,7 @@
   <div class="gym-editor-layout">
     <aside class="gym-editor-nav" aria-label="بخش‌های فرم باشگاه">
       <div class="gym-nav-top">
-        <strong>مراحل ویرایش</strong>
+        <strong>بخش‌های باشگاه</strong>
         <span data-section-progress aria-live="polite">۱ از ۷</span>
       </div>
       <nav class="gym-section-links">
@@ -51,6 +51,7 @@
         <a href="#gym-rules"><span class="gym-nav-step">۷</span> قوانین و توضیحات</a>
       </nav>
       <div class="gym-nav-tip"><i class="bi bi-info-circle" aria-hidden="true"></i> همهٔ بخش‌ها در پایان با یک دکمه ذخیره می‌شوند.</div>
+      <button type="button" class="btn btn-soft gym-show-all" data-show-all aria-pressed="false" hidden>نمایش همه بخش‌ها</button>
     </aside>
 
     <form method="post" enctype="multipart/form-data" id="gym-form" class="gym-main-form">
@@ -284,6 +285,10 @@
         </div>
       </section>
 
+      <div class="gym-step-actions" data-step-actions hidden>
+        <button type="button" class="btn btn-soft" data-step-back><i class="bi bi-arrow-right" aria-hidden="true"></i> بخش قبلی</button>
+        <button type="button" class="btn btn-soft" data-step-next>بخش بعدی <i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+      </div>
       <div class="gym-save-bar">
         <div class="gym-save-note"><i class="bi bi-check2-circle" aria-hidden="true"></i><span>ذخیره تغییرات باشگاه<small>همهٔ تنظیمات و تغییرات ردیف‌ها با هم ثبت می‌شوند.</small></span></div>
         <div class="gym-row-actions">

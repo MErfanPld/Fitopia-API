@@ -1,306 +1,83 @@
-/* پنل مدیریت فیتوپیا — RTL + UI */
-@import url("https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css");
-
-:root {
-  --fp-primary: #0d9488;
-  --fp-primary-dark: #0f766e;
-  --fp-bg: #f0fdfa;
-  --fp-header: #134e4a;
-  --fp-accent: #14b8a6;
-  --fp-text: #134e4a;
-  --fp-muted: #5eead4;
-  --fp-border: #99f6e4;
-  --fp-danger: #dc2626;
-  --fp-card: #ffffff;
+/* Native Django technical admin — same Fitopia palette, native controls intact. */
+:root,html[data-theme="light"] {
+  --primary:#c84b19;--secondary:#233447;--accent:#fff1e9;--primary-fg:#fff;
+  --body-bg:#f5f7f9;--body-fg:#1b2635;--body-quiet-color:#5c697b;
+  --body-loud-color:#1b2635;--header-color:#fff;--header-branding-color:#fff;--header-bg:#223447;--header-link-color:#eef5ff;
+  --breadcrumbs-fg:#5c697b;--breadcrumbs-link-fg:#354458;--breadcrumbs-bg:#fff;
+  --link-fg:#ad4217;--link-hover-color:#84310d;--link-selected-fg:#a83c13;
+  --hairline-color:#e1e6ed;--border-color:#cdd5df;
+  --darkened-bg:#edf1f5;--selected-bg:#fff1e9;--selected-row:#fff4ed;
+  --button-bg:#c84b19;--button-hover-bg:#a83c13;--default-button-bg:#233447;--default-button-hover-bg:#354a62;
+  --close-button-bg:#5c697b;--close-button-hover-bg:#39485a;
+  --delete-button-bg:#a82626;--delete-button-hover-bg:#8b1e1e;
+  --workspace-panel:#fff;--workspace-soft:#f6f7f9;
 }
-
-html, body {
-  font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif !important;
-  direction: rtl;
-  text-align: right;
-  background: var(--fp-bg) !important;
-  color: var(--fp-text);
+html[data-theme="dark"] {
+  --primary:#ff9b76;--secondary:#263448;--accent:#ffddc6;--primary-fg:#20120c;
+  --body-bg:#111822;--body-fg:#edf1f6;--body-quiet-color:#a8b5c5;--body-loud-color:#edf1f6;
+  --header-color:#fff;--header-branding-color:#fff;--header-bg:#192330;--header-link-color:#c9d6e5;
+  --breadcrumbs-fg:#a8b5c5;--breadcrumbs-link-fg:#d8e3f0;--breadcrumbs-bg:#192330;
+  --link-fg:#ff9b76;--link-hover-color:#ffbd9f;--link-selected-fg:#ffbd9f;
+  --hairline-color:#314050;--border-color:#435266;
+  --darkened-bg:#222e3d;--selected-bg:#422819;--selected-row:#38291f;
+  --button-bg:#c84b19;--button-hover-bg:#a83c13;--default-button-bg:#435266;--default-button-hover-bg:#52647a;
+  --workspace-panel:#192330;--workspace-soft:#222e3d;
 }
-
-/* هدر */
-#header {
-  background: linear-gradient(135deg, var(--fp-header) 0%, var(--fp-primary-dark) 100%) !important;
-  color: #fff !important;
-  box-shadow: 0 2px 12px rgba(13, 148, 136, 0.35);
-  padding: 12px 20px !important;
+html,body {font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;text-align:right}
+#header {box-shadow:none;padding-block:.85rem}
+#branding h1 {font-size:1.15rem;line-height:1.5;font-weight:800;margin:0}
+.fitopia-subtitle {font-size:.75rem;color:#c0ccda;margin:.2rem 0 0}
+#user-tools {font-size:.75rem}
+#content h1 {font-size:1.5rem;font-weight:800;line-height:1.5}
+#content h2 {font-size:.95rem;font-weight:750}
+.module,#changelist-filter {background:var(--workspace-panel);border:1px solid var(--hairline-color);border-radius:10px;overflow:hidden}
+.module h2,.module caption,.inline-group h2,#changelist-filter h2 {background:var(--workspace-soft);color:var(--body-fg);font-weight:750;border-bottom:1px solid var(--hairline-color)}
+.module caption a,.module h2 a {color:var(--body-fg)}
+#nav-sidebar {background:var(--workspace-panel)}
+#nav-sidebar .module {border-radius:8px}
+#nav-sidebar .current-model {background:var(--selected-bg)}
+#changelist table thead th {background:var(--workspace-soft);font-weight:650}
+#changelist table tbody tr:hover {background:var(--selected-row)}
+.form-row {border-bottom:1px solid var(--hairline-color)}
+input,textarea,select,.button {font-family:inherit}
+input:not([type=hidden],[type=checkbox],[type=radio]),textarea,select {border-radius:7px;max-width:100%}
+input:focus,textarea:focus,select:focus {outline:2px solid color-mix(in srgb,var(--primary) 75%,transparent);outline-offset:1px}
+.button,input[type=submit],input[type=button],.submit-row input,a.button {border-radius:8px;font-weight:700;box-shadow:none}
+div.breadcrumbs {border-bottom:1px solid var(--hairline-color);font-size:.78rem}
+.object-tools a {border-radius:7px;font-family:inherit}
+.fitopia-dashboard-hint {background:var(--workspace-panel);border:1px solid var(--hairline-color);border-radius:10px;padding:1rem;margin-bottom:1.2rem;line-height:1.8}
+.fitopia-dashboard-hint strong {font-size:1rem;color:var(--body-loud-color)}
+.fitopia-dashboard-hint a {font-weight:800}
+.login #container {border-radius:12px;border:1px solid var(--hairline-color);box-shadow:none;overflow:hidden}
+.login #header {background:var(--header-bg)}
+.selector {max-width:100%}
+@media(min-width:768px) {#content {padding:24px 32px}}
+@media(max-width:767px) {#content {padding:14px}.fitopia-dashboard-hint {padding:.8rem}#branding h1 {font-size:1rem}.fitopia-subtitle{font-size:.66rem}}
+@media(prefers-color-scheme:dark) {
+  html[data-theme="auto"] {
+    --primary:#ff9b76;--secondary:#263448;--accent:#ffddc6;--primary-fg:#20120c;
+    --body-bg:#111822;--body-fg:#edf1f6;--body-quiet-color:#a8b5c5;--body-loud-color:#edf1f6;
+    --header-bg:#192330;--header-link-color:#c9d6e5;--breadcrumbs-fg:#a8b5c5;--breadcrumbs-link-fg:#d8e3f0;--breadcrumbs-bg:#192330;
+    --link-fg:#ff9b76;--link-hover-color:#ffbd9f;--hairline-color:#314050;--border-color:#435266;
+    --darkened-bg:#222e3d;--selected-bg:#422819;--selected-row:#38291f;--button-bg:#c84b19;--button-hover-bg:#a83c13;
+    --workspace-panel:#192330;--workspace-soft:#222e3d;
+  }
 }
-
-#branding h1,
-#branding h1 a:link,
-#branding h1 a:visited {
-  color: #fff !important;
-  font-weight: 700 !important;
-  font-size: 1.35rem !important;
-}
-
-#user-tools {
-  float: left !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  font-weight: 500;
-}
-
-#user-tools a {
-  color: var(--fp-muted) !important;
-  border-bottom-color: transparent !important;
-}
-
-#user-tools a:hover {
-  color: #fff !important;
-}
-
-/* زیر‌هدر برند */
-.fitopia-subtitle {
-  margin: 4px 0 0;
-  padding: 0;
-  color: var(--fp-muted);
-  font-size: 0.8rem;
-  font-weight: 400;
-  opacity: 0.95;
-}
-
-/* ناوبری و ماژول‌ها */
-.module h2,
-.module caption,
-inline-group h2 {
-  background: var(--fp-primary) !important;
-  color: #fff !important;
-  border-radius: 8px 8px 0 0;
-  font-weight: 600;
-}
-
-.module {
-  background: var(--fp-card) !important;
-  border: 1px solid var(--fp-border) !important;
-  border-radius: 10px !important;
-  box-shadow: 0 1px 6px rgba(13, 148, 136, 0.08);
-  margin-bottom: 18px !important;
-  overflow: hidden;
-}
-
-.module caption a,
-.module h2 a {
-  color: #fff !important;
-}
-
-/* لینک‌های Add / Change */
-.module table a.addlink,
-.addlink {
-  color: var(--fp-primary-dark) !important;
-  font-weight: 600;
-}
-
-.changelink {
-  color: var(--fp-primary) !important;
-}
-
-.deletelink {
-  color: var(--fp-danger) !important;
-}
-
-/* دکمه‌ها */
-.button,
-input[type="submit"],
-input[type="button"],
-.submit-row input,
-a.button {
-  background: var(--fp-primary) !important;
-  border: none !important;
-  border-radius: 8px !important;
-  color: #fff !important;
-  font-family: Vazirmatn, Tahoma, sans-serif !important;
-  font-weight: 600 !important;
-  padding: 8px 16px !important;
-  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
-  transition: background 0.15s ease;
-}
-
-.button:hover,
-input[type="submit"]:hover,
-input[type="button"]:hover,
-a.button:hover {
-  background: var(--fp-primary-dark) !important;
-}
-
-.button.default,
-input[type="submit"].default,
-.submit-row input.default {
-  background: var(--fp-header) !important;
-}
-
-deletelink-box .deletelink,
-.button.cancel-link {
-  background: transparent !important;
-  color: var(--fp-danger) !important;
-  box-shadow: none !important;
-}
-
-/* فیلتر و سایدبار */
-#changelist-filter {
-  background: var(--fp-card) !important;
-  border: 1px solid var(--fp-border) !important;
-  border-radius: 10px !important;
-}
-
-#changelist-filter h2 {
-  background: var(--fp-primary) !important;
-  color: #fff !important;
-  border-radius: 10px 10px 0 0;
-}
-
-#changelist-filter h3 {
-  color: var(--fp-primary-dark) !important;
-}
-
-#nav-sidebar {
-  background: #ecfdf5 !important;
-  border-left: 1px solid var(--fp-border) !important;
-  border-right: none !important;
-}
-
-#nav-sidebar .current-model {
-  background: #ccfbf1 !important;
-}
-
-/* جدول لیست */
-#changelist {
-  background: transparent !important;
-}
-
-#changelist table thead th {
-  background: #ccfbf1 !important;
-  color: var(--fp-text) !important;
-  font-weight: 600;
-  border-bottom: 2px solid var(--fp-primary) !important;
-}
-
-#changelist table tbody tr:hover {
-  background: #f0fdfa !important;
-}
-
-/* فرم‌ها */
-.form-row {
-  border-bottom: 1px solid #e2e8f0;
-}
-
-label {
-  font-weight: 600 !important;
-  color: var(--fp-text) !important;
-}
-
-input[type="text"],
-input[type="password"],
-input[type="email"],
-input[type="url"],
-input[type="number"],
-input[type="tel"],
-textarea,
-select,
-.vTextField,
-.vLargeTextField {
-  border: 1px solid #99f6e4 !important;
-  border-radius: 8px !important;
-  padding: 6px 10px !important;
-  font-family: Vazirmatn, Tahoma, sans-serif !important;
-}
-
-input:focus,
-textarea:focus,
-select:focus {
-  border-color: var(--fp-primary) !important;
-  outline: 2px solid rgba(13, 148, 136, 0.2);
-}
-
-/* پیام‌ها */
-.messagelist li.success {
-  background: #ccfbf1 !important;
-  color: var(--fp-primary-dark) !important;
-  border-radius: 8px;
-}
-
-.messagelist li.error {
-  border-radius: 8px;
-}
-
-/* صفحه لاگین */
-.login {
-  background: var(--fp-bg) !important;
-}
-
-.login #header {
-  background: var(--fp-header) !important;
-}
-
-.login #container {
-  border-radius: 12px !important;
-  border: 1px solid var(--fp-border) !important;
-  box-shadow: 0 8px 24px rgba(13, 148, 136, 0.12) !important;
-  overflow: hidden;
-}
-
-.login .form-row label {
-  float: none !important;
-  text-align: right !important;
-}
-
-/* داشبورد اصلی */
-#content h1 {
-  color: var(--fp-header) !important;
-  font-weight: 700;
-}
-
-.fitopia-dashboard-hint {
-  background: linear-gradient(90deg, #ccfbf1, #f0fdfa);
-  border: 1px solid var(--fp-border);
-  border-radius: 12px;
-  padding: 14px 18px;
-  margin-bottom: 20px;
-  color: var(--fp-text);
-  line-height: 1.7;
-}
-
-.fitopia-dashboard-hint strong {
-  color: var(--fp-primary-dark);
-}
-
-/* breadcrumb */
-div.breadcrumbs {
-  background: var(--fp-primary-dark) !important;
-  color: #ccfbf1 !important;
-  border-radius: 0 0 8px 8px;
-}
-
-div.breadcrumbs a {
-  color: #fff !important;
-}
-
-/* object tools */
-.object-tools a {
-  background: var(--fp-primary) !important;
-  border-radius: 8px !important;
-  font-family: Vazirmatn, Tahoma, sans-serif !important;
-}
-
-.object-tools a:hover {
-  background: var(--fp-primary-dark) !important;
-}
-
-/* RTL floats */
-.aligned label {
-  float: right !important;
-  padding: 0 0 0 1em !important;
-}
-
-.submit-row {
-  text-align: left !important;
-}
-
-/* selector M2M */
-.selector {
-  direction: ltr;
+/* Native index: use the available workspace width instead of a narrow column. */
+.dashboard #content {width:auto;max-width:1600px;margin-inline:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,250px);gap:1rem}
+.dashboard #content>h1,.dashboard #content>.fitopia-dashboard-hint {grid-column:1/-1;margin-bottom:0}
+.dashboard #content #content-main {grid-column:1;float:none;width:auto;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:1rem;align-items:start}
+.dashboard #content #content-related {grid-column:2;float:none;width:auto;min-width:0;margin:0;background:transparent}
+.dashboard #content #content-main .module {margin:0}
+.dashboard #content>br.clear {display:none}
+html[data-theme="dark"] #content a:not(.button):not(.deletelink),
+html[data-theme="dark"] #nav-sidebar a {color:#ff9b76}
+html[data-theme="dark"] #content a:not(.button):hover,
+html[data-theme="dark"] #nav-sidebar a:hover {color:#ffbd9f}
+@media(max-width:767px) {
+  .dashboard #content {display:block}
+  .dashboard #content>h1,.dashboard #content>.fitopia-dashboard-hint {margin-bottom:1rem}
+  .dashboard #content #content-main {display:block}
+  .dashboard #content #content-main .module {margin-bottom:1rem}
+  .dashboard #content #content-related {margin:1rem 0 0}
 }

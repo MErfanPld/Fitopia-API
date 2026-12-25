@@ -28,13 +28,13 @@
     </form>
   </div>
   <div class="col-12 col-lg-5">
-    <div class="form-section">
-      <div class="form-section-title"><i class="bi bi-key"></i> تغییر رمز (پشتیبانی)</div>
+    <details class="form-section workspace-disclosure">
+      <summary><i class="bi bi-key" aria-hidden="true"></i> تغییر رمز (پشتیبانی)<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
       <form method="post" action="{% url 'platform_admin:user_set_password' obj.pk %}" data-confirm="رمز تغییر کند و توکن‌های تمدید کاربر لغو شوند؟">{% csrf_token %}
         <label class="form-label fw-semibold" for="new-password">رمز جدید</label><input id="new-password" type="password" name="new_password" class="form-control mb-2" placeholder="رمز جدید (حداقل ۸ کاراکتر)" autocomplete="new-password" required minlength="8">
         <button class="btn btn-soft w-100"><i class="bi bi-shield-lock"></i> ثبت رمز جدید</button>
       </form>
-    </div>
+    </details>
     <div class="form-section">
       <div class="form-section-title"><i class="bi bi-receipt"></i> اشتراک‌های اخیر
         <a href="{% url 'platform_admin:subscription_grant' %}" class="btn btn-soft btn-sm ms-auto me-0" style="margin-right:auto">اشتراک دستی</a></div>

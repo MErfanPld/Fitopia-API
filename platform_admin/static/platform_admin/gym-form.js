@@ -294,6 +294,7 @@
   updateTariffs();
 
   // Reveal collapsed subsections whenever their server/client errors need attention.
+  let revealSection = () => {};
   function reveal(target) {
     if (!target) return;
     let parent = target.closest("details");
@@ -303,7 +304,17 @@
     }
   }
   form.querySelectorAll(".has-error,.gym-errors").forEach(reveal);
-  form.addEventListener("invalid", event => reveal(event.target), true);
+  let validationCycle = false;
+  form.addEventListener("invalid", event => {
+    reveal(event.target);
+    if (!validationCycle) {
+      validationCycle = true;
+      revealSection(event.target);
+      setTimeout(() => { validationCycle = false; },0);
+    } else if (event.target.closest(".gym-section")?.hidden) {
+      event.preventDefault();
+    }
+  }, true);
   document.getElementById("gym-error-summary")?.querySelectorAll('a[href^="#"]').forEach(link => {
     link.addEventListener("click", event => {
       let target = document.getElementById(link.hash.slice(1));
@@ -314,38 +325,67 @@
       if (!target) return;
       event.preventDefault();
       reveal(target);
+      revealSection(target);
       target.scrollIntoView({ block: "center", behavior: "auto" });
       if (!target.disabled && typeof target.focus === "function") target.focus({preventScroll:true});
     });
   });
 
-  // Section navigation indicates location, not a misleading completion claim.
+  // The seven original sections form a single progressive disclosure editor.
+  // Never disable fields merely because the section is hidden; FormData and
+  // server-side validation continue to operate on the complete gym form.
   const nav = document.querySelector(".gym-section-links");
   const navLinks = nav ? [...nav.querySelectorAll('a[href^="#"]')] : [];
   const sections = navLinks.map(link => document.getElementById(link.hash.slice(1)));
   const progress = document.querySelector("[data-section-progress]");
-  function setSection(index) {
+  const showAll = document.querySelector("[data-show-all]");
+  const steps = document.querySelector("[data-step-actions]");
+  const prev = document.querySelector("[data-step-back]");
+  const next = document.querySelector("[data-step-next]");
+  if (!sections.length || sections.some(section => !section)) return;
+  let all = false;
+  let current = sections.findIndex(section => section.querySelector(".has-error,.gym-errors"));
+  const hashTarget = document.getElementById(location.hash.slice(1));
+  if (current < 0 && hashTarget) current = sections.findIndex(section => section.contains(hashTarget) || section === hashTarget);
+  if (current < 0) current = 0;
+  function setSection(index, scroll=false) {
+    current=Math.max(0,Math.min(index,sections.length-1));
+    sections.forEach((section,i) => {section.hidden=!all && i!==current;});
     navLinks.forEach((link,i) => {
-      link.classList.toggle("active", i === index);
-      if (i === index) link.setAttribute("aria-current","location");
+      link.classList.toggle("active", i===current);
+      if (i===current) link.setAttribute("aria-current","location");
       else link.removeAttribute("aria-current");
     });
-    if (progress) progress.textContent = persianNumber(index + 1) + " از " + persianNumber(navLinks.length);
+    if (progress) progress.textContent = persianNumber(current+1) + " از " + persianNumber(navLinks.length);
+    if (showAll) {
+      showAll.setAttribute("aria-pressed",String(all));
+      showAll.textContent=all?"نمایش مرحله‌ای":"نمایش همه بخش‌ها";
+    }
+    if (steps) steps.hidden=all;
+    if (prev) prev.disabled=current===0;
+    if (next) next.disabled=current===sections.length-1;
+    if(scroll) {
+      const header=sections[current].querySelector(".gym-section-header h3");
+      sections[current].scrollIntoView({block:"start",behavior:"auto"});
+      if(header) {header.tabIndex=-1;header.focus({preventScroll:true});}
+    }
   }
+  revealSection = target => {
+    const index=sections.findIndex(section => section===target || section.contains(target));
+    if(index>=0) setSection(index,false);
+  };
   sections.forEach((section,i) => {
-    if (section?.querySelector(".has-error,.gym-errors")) navLinks[i].classList.add("has-error");
-    navLinks[i].addEventListener("click", () => setSection(i));
+    if(section.querySelector(".has-error,.gym-errors")) navLinks[i].classList.add("has-error");
+    navLinks[i].addEventListener("click",event => {
+      event.preventDefault();
+      setSection(i,true);
+    });
   });
-  let scrollPending = false;
-  function updateLocation() {
-    const header = document.querySelector(".top-header");
-    const top = header ? header.getBoundingClientRect().bottom + 100 : 150;
-    let selected = 0;
-    sections.forEach((section,i) => { if (section && section.getBoundingClientRect().top <= top) selected = i; });
-    setSection(selected);
-    scrollPending = false;
+  if(showAll) {
+    showAll.hidden=false;
+    showAll.addEventListener("click",()=>{all=!all;setSection(current,false);});
   }
-  window.addEventListener("scroll", () => { if (!scrollPending) { scrollPending = true; requestAnimationFrame(updateLocation); } }, {passive:true});
-  window.addEventListener("resize", updateLocation);
-  updateLocation();
+  prev?.addEventListener("click",()=>setSection(current-1,true));
+  next?.addEventListener("click",()=>setSection(current+1,true));
+  setSection(current,false);
 })();

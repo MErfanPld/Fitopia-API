@@ -11,21 +11,26 @@
 </div>
 <form method="get" class="filter-bar">
   <div class="d-flex gap-2 flex-wrap align-items-center">
-    <label class="small" style="color:var(--fp-muted)">از</label><input type="text" data-jdp dir="ltr" autocomplete="off" name="from" value="{{ d_from|jalali }}" class="form-control form-control-sm" style="width:auto">
-    <label class="small" style="color:var(--fp-muted)">تا</label><input type="text" data-jdp dir="ltr" autocomplete="off" name="to" value="{{ d_to|jalali }}" class="form-control form-control-sm" style="width:auto">
+    <label class="small" for="reports-from" style="color:var(--fp-muted)">از</label><input id="reports-from" type="text" data-jdp dir="ltr" autocomplete="off" name="from" value="{{ d_from|jalali }}" class="form-control form-control-sm" style="width:auto">
+    <label class="small" for="reports-to" style="color:var(--fp-muted)">تا</label><input id="reports-to" type="text" data-jdp dir="ltr" autocomplete="off" name="to" value="{{ d_to|jalali }}" class="form-control form-control-sm" style="width:auto">
     <button class="btn btn-sm btn-fp">اعمال</button>
   </div>
   <a class="btn btn-sm btn-soft" href="?from={{ d_from|date:'Y-m-d' }}&to={{ d_to|date:'Y-m-d' }}&format=csv"><i class="bi bi-download"></i> خروجی CSV تسویه</a>
 </form>
-<div class="row g-3 mb-3">
-  <div class="col-6 col-lg-3"><div class="card-fp"><div class="small" style="color:var(--fp-muted)">درآمد فروش اشتراک</div><div class="fs-4 fw-bold">{{ revenue|money }} <small>تومان</small></div><div class="small">{{ subs_count }} اشتراک</div></div></div>
-  <div class="col-6 col-lg-3"><div class="card-fp"><div class="small" style="color:var(--fp-muted)">بدهی تسویه به باشگاه‌ها</div><div class="fs-4 fw-bold">{{ payable_total|money }} <small>تومان</small></div></div></div>
-  <div class="col-6 col-lg-3"><div class="card-fp"><div class="small" style="color:var(--fp-muted)">حاشیهٔ تقریبی (درآمد − تسویه)</div><div class="fs-4 fw-bold">{{ margin|money }} <small>تومان</small></div></div></div>
-  <div class="col-6 col-lg-3"><div class="card-fp"><div class="small" style="color:var(--fp-muted)">اشتراک فعال اکنون</div><div class="fs-4 fw-bold">{{ active_subs }}</div></div></div>
-  <div class="col-6 col-lg-3"><div class="card-fp"><div class="small" style="color:var(--fp-muted)">کاربران جدید</div><div class="fs-4 fw-bold">{{ new_users }}</div></div></div>
-  <div class="col-6 col-lg-3"><div class="card-fp"><div class="small" style="color:var(--fp-muted)">توکن صادرشده</div><div class="fs-4 fw-bold">{{ tokens_issued }}</div></div></div>
-  <div class="col-6 col-lg-3"><div class="card-fp"><div class="small" style="color:var(--fp-muted)">توکن مصرف‌شده (ورود تاییدشده)</div><div class="fs-4 fw-bold">{{ tokens_used }}</div></div></div>
+<div class="report-money-grid">
+  <article class="dashboard-kpi"><div class="dashboard-kpi-label">درآمد فروش اشتراک <i class="bi bi-wallet2" aria-hidden="true"></i></div><div class="n">{{ revenue|money }} <small>تومان</small></div><div class="kpi-sub">{{ subs_count }} اشتراک در بازه</div></article>
+  <article class="dashboard-kpi"><div class="dashboard-kpi-label">بدهی تسویه به باشگاه‌ها <i class="bi bi-building" aria-hidden="true"></i></div><div class="n">{{ payable_total|money }} <small>تومان</small></div><div class="kpi-sub">مبلغ قابل پرداخت</div></article>
+  <article class="dashboard-kpi"><div class="dashboard-kpi-label">حاشیهٔ تقریبی <i class="bi bi-graph-up" aria-hidden="true"></i></div><div class="n">{{ margin|money }} <small>تومان</small></div><div class="kpi-sub">درآمد منهای تسویه</div></article>
 </div>
+<section class="card-fp report-operations" aria-labelledby="operating-metrics">
+  <h3 id="operating-metrics" class="dashboard-card-title mb-3">شاخص‌های عملیاتی</h3>
+  <div class="report-metrics">
+    <div><span>اشتراک فعال اکنون</span><strong>{{ active_subs }}</strong></div>
+    <div><span>کاربران جدید</span><strong>{{ new_users }}</strong></div>
+    <div><span>توکن صادرشده</span><strong>{{ tokens_issued }}</strong></div>
+    <div><span>ورود تأییدشده</span><strong>{{ tokens_used }}</strong></div>
+  </div>
+</section>
 <div class="table-wrap"><div class="table-scroll">
 <table class="table-modern stack">
   <thead><tr><th>باشگاه</th><th>ورودهای تاییدشده با توکن</th><th>مبلغ قابل پرداخت (تومان)</th></tr></thead>

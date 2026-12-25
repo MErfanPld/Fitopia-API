@@ -1,125 +1,104 @@
 {% extends "platform_admin/base.html" %}
-{% load fp_extras %}
-{% load static %}
+{% load fp_extras static %}
 {% block title %}داشبورد — فیتوپیا{% endblock %}
 {% block header_title %}داشبورد{% endblock %}
 {% block content %}
-<div class="topbar">
+<div class="dashboard-hero">
   <div>
-    <h2><i class="bi bi-speedometer2"></i> سلام {{ request.user.full_name|default:"مدیر" }} 👋</h2>
-    <div class="kpi-sub mt-1">خلاصهٔ وضعیت فیتوپیا · مقایسه با ۷ روز قبل</div>
+    <div class="dashboard-eyebrow">نمای کلی پلتفرم</div>
+    <h2>سلام، {{ request.user.full_name|default:"مدیر" }}</h2>
+    <p class="kpi-sub mb-0">خلاصه عملکرد فیتوپیا در یک نگاه؛ مقایسه با هفت روز قبل.</p>
   </div>
-  <a href="{% url 'platform_admin:reports' %}" class="btn btn-sm btn-fp"><i class="bi bi-graph-up-arrow"></i> گزارش مالی کامل</a>
-</div>
-
-<div class="quick-actions mb-4">
-  <a class="quick-action" href="{% url 'platform_admin:gym_create' %}"><i class="bi bi-building-add"></i> باشگاه جدید</a>
-  <a class="quick-action" href="{% url 'platform_admin:plan_create' %}"><i class="bi bi-tags"></i> پلن جدید</a>
-  <a class="quick-action" href="{% url 'platform_admin:subscription_grant' %}"><i class="bi bi-gift"></i> اشتراک دستی</a>
-  <a class="quick-action" href="{% url 'platform_admin:user_create' %}"><i class="bi bi-person-plus"></i> کاربر جدید</a>
-  <a class="quick-action" href="{% url 'platform_admin:tickets_list' %}"><i class="bi bi-ticket-detailed"></i> تیکت‌ها {% if stats.tickets_pending %}<span class="badge badge-pending">{{ stats.tickets_pending }}</span>{% endif %}</a>
-</div>
-
-<div class="row g-3 mb-4">
-  <div class="col-6 col-xl-3">
-    <div class="stat-card">
-      <div class="stat-icon users"><i class="bi bi-people-fill"></i></div>
-      <div class="n">{{ stats.users }}</div>
-      <div class="l">کاربران · {{ stats.users_active }} فعال</div>
-      <div class="mt-2"><span class="delta {{ deltas.users.dir }}">{% if deltas.users.dir == 'up' %}▲{% elif deltas.users.dir == 'down' %}▼{% else %}—{% endif %} {% if deltas.users.pct is not None %}{{ deltas.users.pct }}٪{% else %}جدید{% endif %}</span> <span class="kpi-sub">{{ stats.users_7 }} ثبت‌نام این هفته</span></div>
-    </div>
-  </div>
-  <div class="col-6 col-xl-3">
-    <div class="stat-card">
-      <div class="stat-icon subs"><i class="bi bi-cash-coin"></i></div>
-      <div class="n">{{ stats.rev_7|money }}</div>
-      <div class="l">درآمد ۷ روز اخیر (تومان)</div>
-      <div class="mt-2"><span class="delta {{ deltas.revenue.dir }}">{% if deltas.revenue.dir == 'up' %}▲{% elif deltas.revenue.dir == 'down' %}▼{% else %}—{% endif %} {% if deltas.revenue.pct is not None %}{{ deltas.revenue.pct }}٪{% else %}جدید{% endif %}</span> <span class="kpi-sub">{{ stats.subs_active }} اشتراک فعال</span></div>
-    </div>
-  </div>
-  <div class="col-6 col-xl-3">
-    <div class="stat-card">
-      <div class="stat-icon gyms"><i class="bi bi-qr-code-scan"></i></div>
-      <div class="n">{{ stats.tok_7 }}</div>
-      <div class="l">توکن صادرشده ۷ روز اخیر</div>
-      <div class="mt-2"><span class="delta {{ deltas.tokens.dir }}">{% if deltas.tokens.dir == 'up' %}▲{% elif deltas.tokens.dir == 'down' %}▼{% else %}—{% endif %} {% if deltas.tokens.pct is not None %}{{ deltas.tokens.pct }}٪{% else %}جدید{% endif %}</span> <span class="kpi-sub">امروز {{ stats.tokens_today }}</span></div>
-    </div>
-  </div>
-  <div class="col-6 col-xl-3">
-    <div class="stat-card">
-      <div class="stat-icon tickets"><i class="bi bi-building"></i></div>
-      <div class="n">{{ stats.gyms }}</div>
-      <div class="l">باشگاه · {{ stats.gyms_open }} باز</div>
-      <div class="mt-2"><span class="kpi-sub">{{ stats.plans }} پلن تعریف‌شده</span></div>
+  <div class="dashboard-hero-actions">
+    <a class="btn btn-soft" href="{% url 'platform_admin:reports' %}"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> گزارش مالی</a>
+    <div class="dropdown">
+      <button class="btn btn-fp dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-plus-lg" aria-hidden="true"></i> عملیات سریع</button>
+      <ul class="dropdown-menu">
+        <li><a class="dropdown-item" href="{% url 'platform_admin:gym_create' %}"><i class="bi bi-building-add"></i> باشگاه جدید</a></li>
+        <li><a class="dropdown-item" href="{% url 'platform_admin:user_create' %}"><i class="bi bi-person-plus"></i> کاربر جدید</a></li>
+        <li><a class="dropdown-item" href="{% url 'platform_admin:plan_create' %}"><i class="bi bi-tags"></i> پلن جدید</a></li>
+        <li><a class="dropdown-item" href="{% url 'platform_admin:subscription_grant' %}"><i class="bi bi-gift"></i> اشتراک دستی</a></li>
+        <li><a class="dropdown-item" href="{% url 'platform_admin:tickets_list' %}"><i class="bi bi-ticket-detailed"></i> تیکت‌های باشگاه‌ها {% if stats.tickets_pending %}<span class="badge badge-pending">{{ stats.tickets_pending }}</span>{% endif %}</a></li>
+      </ul>
     </div>
   </div>
 </div>
-
-<div class="row g-3 mb-4">
-  <div class="col-12 col-xl-8">
-    <div class="card-fp h-100">
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-        <div class="card-title-fp mb-0"><i class="bi bi-activity"></i> روند ۱۴ روز اخیر</div>
-        <div class="btn-group btn-group-sm" role="group" aria-label="نوع نمودار">
-          <button type="button" class="btn btn-fp" aria-pressed="true" data-series="revenue">درآمد</button>
-          <button type="button" class="btn btn-outline-fp" aria-pressed="false" data-series="users">کاربر جدید</button>
-          <button type="button" class="btn btn-outline-fp" aria-pressed="false" data-series="tokens">توکن</button>
-        </div>
+<div class="dashboard-kpis">
+  <article class="dashboard-kpi">
+    <div class="dashboard-kpi-label"><a href="{% url 'platform_admin:users_list' %}">کاربران</a><i class="bi bi-people" aria-hidden="true"></i></div>
+    <div class="n">{{ stats.users }}</div>
+    <div class="kpi-sub">{{ stats.users_active }} فعال · {{ stats.users_7 }} جدید این هفته</div>
+    <span class="delta {{ deltas.users.dir }} mt-2">{% if deltas.users.dir == 'up' %}▲{% elif deltas.users.dir == 'down' %}▼{% else %}—{% endif %} {% if deltas.users.pct is not None %}{{ deltas.users.pct }}٪{% else %}جدید{% endif %}</span>
+  </article>
+  <article class="dashboard-kpi">
+    <div class="dashboard-kpi-label"><a href="{% url 'platform_admin:reports' %}">درآمد ۷ روز اخیر</a><i class="bi bi-wallet2" aria-hidden="true"></i></div>
+    <div class="n">{{ stats.rev_7|money }} <small style="font-size:.68rem;font-weight:600">تومان</small></div>
+    <div class="kpi-sub">{{ stats.subs_active }} اشتراک فعال</div>
+    <span class="delta {{ deltas.revenue.dir }} mt-2">{% if deltas.revenue.dir == 'up' %}▲{% elif deltas.revenue.dir == 'down' %}▼{% else %}—{% endif %} {% if deltas.revenue.pct is not None %}{{ deltas.revenue.pct }}٪{% else %}جدید{% endif %}</span>
+  </article>
+  <article class="dashboard-kpi">
+    <div class="dashboard-kpi-label"><a href="{% url 'platform_admin:tokens_list' %}">توکن‌های ۷ روز اخیر</a><i class="bi bi-qr-code-scan" aria-hidden="true"></i></div>
+    <div class="n">{{ stats.tok_7 }}</div>
+    <div class="kpi-sub">{{ stats.tokens_today }} توکن امروز</div>
+    <span class="delta {{ deltas.tokens.dir }} mt-2">{% if deltas.tokens.dir == 'up' %}▲{% elif deltas.tokens.dir == 'down' %}▼{% else %}—{% endif %} {% if deltas.tokens.pct is not None %}{{ deltas.tokens.pct }}٪{% else %}جدید{% endif %}</span>
+  </article>
+  <article class="dashboard-kpi">
+    <div class="dashboard-kpi-label"><a href="{% url 'platform_admin:gyms_list' %}">باشگاه‌ها</a><i class="bi bi-building" aria-hidden="true"></i></div>
+    <div class="n">{{ stats.gyms }}</div>
+    <div class="kpi-sub">{{ stats.gyms_open }} باز · {{ stats.plans }} پلن تعریف‌شده</div>
+  </article>
+</div>
+<div class="dashboard-grid">
+  <section class="card-fp">
+    <div class="workspace-panel-title mb-3">
+      <div><h3 class="dashboard-card-title mb-1">روند فعالیت</h3><span class="kpi-sub">۱۴ روز اخیر</span></div>
+      <div class="btn-group btn-group-sm" role="group" aria-label="نوع نمودار">
+        <button type="button" class="btn btn-fp" aria-pressed="true" data-series="revenue">درآمد</button>
+        <button type="button" class="btn btn-outline-fp" aria-pressed="false" data-series="users">کاربر جدید</button>
+        <button type="button" class="btn btn-outline-fp" aria-pressed="false" data-series="tokens">توکن</button>
       </div>
-      <div class="chart-box"><canvas id="trendChart" aria-label="نمودار روند"></canvas></div>
     </div>
-  </div>
-  <div class="col-12 col-xl-4">
-    <div class="card-fp h-100">
-      <div class="card-title-fp"><i class="bi bi-trophy"></i> پرمراجعه‌ترین باشگاه‌ها (این ماه)</div>
-      {% for g in top_gyms %}
-      <div class="bar-row">
-        <a class="text-truncate" style="width:42%;color:var(--fp-text);text-decoration:none" href="{% url 'platform_admin:gym_detail' g.gym_id %}">{{ g.gym__name }}</a>
-        <div class="bar"><span style="width:{{ g.pct }}%"></span></div>
-        <strong>{{ g.n }}</strong>
-      </div>
-      {% empty %}
-      <div class="empty-state"><i class="bi bi-bar-chart"></i>هنوز ورودی ثبت نشده</div>
-      {% endfor %}
+    <div class="chart-box"><canvas id="trendChart" aria-label="نمودار روند"></canvas></div>
+  </section>
+  <section class="card-fp">
+    <div class="workspace-panel-title mb-3">
+      <div><h3 class="dashboard-card-title mb-1">باشگاه‌های برتر</h3><span class="kpi-sub">بیشترین ورود این ماه</span></div>
+      <a class="btn btn-soft btn-sm" href="{% url 'platform_admin:gyms_list' %}">همه باشگاه‌ها</a>
     </div>
-  </div>
+    {% for g in top_gyms %}
+    <div class="bar-row">
+      <a class="text-truncate" style="width:42%;color:var(--fp-text);text-decoration:none" href="{% url 'platform_admin:gym_detail' g.gym_id %}">{{ g.gym__name }}</a>
+      <div class="bar"><span style="width:{{ g.pct }}%"></span></div><strong>{{ g.n }}</strong>
+    </div>
+    {% empty %}<div class="activity-empty"><i class="bi bi-bar-chart d-block fs-3 mb-2" aria-hidden="true"></i>هنوز ورودی ثبت نشده</div>{% endfor %}
+  </section>
 </div>
-
-<div class="row g-3">
-  <div class="col-12 col-lg-4">
-    <div class="card-fp h-100">
-      <div class="card-title-fp"><i class="bi bi-ticket-detailed"></i> آخرین تیکت‌ها</div>
-      {% for t in recent_tickets %}
-      <a class="fp-list-item" href="{% url 'platform_admin:ticket_detail' t.pk %}">
-        <span><strong>{{ t.gym.name }}</strong><small class="d-block" style="color:var(--fp-muted)">{{ t.get_request_type_display }}</small></span>
-        <span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span>
-      </a>
-      {% empty %}<div class="empty-state"><i class="bi bi-inbox"></i>موردی نیست</div>{% endfor %}
-    </div>
+<section class="card-fp workspace-activity" data-workspace-tabs>
+  <div class="workspace-panel-title mb-2"><h3 class="dashboard-card-title mb-0">فعالیت‌های اخیر</h3></div>
+  <div class="workspace-tabs" role="tablist" aria-label="نوع فعالیت">
+    <button type="button" role="tab" id="recent-tickets-tab" aria-controls="recent-tickets" aria-selected="true">تیکت‌ها</button>
+    <button type="button" role="tab" id="recent-users-tab" aria-controls="recent-users" aria-selected="false">کاربران</button>
+    <button type="button" role="tab" id="recent-subs-tab" aria-controls="recent-subs" aria-selected="false">اشتراک‌ها</button>
   </div>
-  <div class="col-12 col-lg-4">
-    <div class="card-fp h-100">
-      <div class="card-title-fp"><i class="bi bi-person-plus"></i> کاربران جدید</div>
-      {% for u in recent_users %}
-      <a class="fp-list-item" href="{% url 'platform_admin:user_detail' u.pk %}">
-        <span><strong>{{ u.full_name|default:u }}</strong><small class="d-block" style="color:var(--fp-muted)" dir="ltr">{{ u.phone_number|default:u.username }}</small></span>
-        <i class="bi bi-chevron-left" style="color:var(--fp-muted)"></i>
-      </a>
-      {% empty %}<div class="empty-state"><i class="bi bi-inbox"></i>موردی نیست</div>{% endfor %}
-    </div>
+  <div class="workspace-tabpanel" id="recent-tickets" role="tabpanel" aria-labelledby="recent-tickets-tab">
+    {% for t in recent_tickets %}
+      <a class="fp-list-item" href="{% url 'platform_admin:ticket_detail' t.pk %}"><span><strong>{{ t.gym.name }}</strong><small class="d-block cell-sub">{{ t.get_request_type_display }}</small></span><span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span></a>
+    {% empty %}<div class="activity-empty">تیکتی ثبت نشده است.</div>{% endfor %}
+    <a class="btn btn-soft btn-sm mt-2" href="{% url 'platform_admin:tickets_list' %}">همه تیکت‌ها <i class="bi bi-arrow-left" aria-hidden="true"></i></a>
   </div>
-  <div class="col-12 col-lg-4">
-    <div class="card-fp h-100">
-      <div class="card-title-fp"><i class="bi bi-receipt"></i> اشتراک‌های اخیر</div>
-      {% for s in recent_subs %}
-      <div class="fp-list-item">
-        <span><strong>{{ s.user }}</strong><small class="d-block" style="color:var(--fp-muted)">{{ s.plan.name }}</small></span>
-        <span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span>
-      </div>
-      {% empty %}<div class="empty-state"><i class="bi bi-inbox"></i>موردی نیست</div>{% endfor %}
-    </div>
+  <div class="workspace-tabpanel" id="recent-users" role="tabpanel" aria-labelledby="recent-users-tab">
+    {% for u in recent_users %}
+      <a class="fp-list-item" href="{% url 'platform_admin:user_detail' u.pk %}"><span><strong>{{ u.full_name|default:u }}</strong><small class="d-block cell-sub" dir="ltr">{{ u.phone_number|default:u.username }}</small></span><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+    {% empty %}<div class="activity-empty">کاربری ثبت نشده است.</div>{% endfor %}
+    <a class="btn btn-soft btn-sm mt-2" href="{% url 'platform_admin:users_list' %}">همه کاربران <i class="bi bi-arrow-left" aria-hidden="true"></i></a>
   </div>
-</div>
+  <div class="workspace-tabpanel" id="recent-subs" role="tabpanel" aria-labelledby="recent-subs-tab">
+    {% for s in recent_subs %}
+      <div class="fp-list-item"><span><strong>{{ s.user }}</strong><small class="d-block cell-sub">{{ s.plan.name }}</small></span><span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span></div>
+    {% empty %}<div class="activity-empty">اشتراکی ثبت نشده است.</div>{% endfor %}
+    <a class="btn btn-soft btn-sm mt-2" href="{% url 'platform_admin:subscriptions_list' %}">همه اشتراک‌ها <i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+  </div>
+</section>
 {{ chart|json_script:"chart-data" }}
 {% endblock %}
 {% block extra_js %}
@@ -133,15 +112,31 @@
   var style = getComputedStyle(document.documentElement);
   var primary = style.getPropertyValue('--fp-primary').trim() || '#f97316';
   var muted = style.getPropertyValue('--fp-muted').trim() || '#78716c';
+  var gridColor = style.getPropertyValue('--fp-border').trim() || '#e1e6ed';
+  var chartFont = {family:'Vazirmatn, Tahoma, sans-serif',size:11};
   var chart = new Chart(el, {
     type: 'line',
     data: {labels: d.labels, datasets: [{label: names.revenue, data: d.revenue, borderColor: primary,
       backgroundColor: primary + '22', fill: true, tension: .35, pointRadius: 3, borderWidth: 2.5}]},
     options: {responsive: true, maintainAspectRatio: false,
-      plugins: {legend: {display: false}},
-      scales: {x: {ticks: {color: muted}, grid: {display: false}},
-               y: {ticks: {color: muted}, beginAtZero: true, grid: {color: 'rgba(120,113,108,.15)'}}}}
+      plugins: {legend: {display: false},tooltip:{titleFont:chartFont,bodyFont:chartFont}},
+      scales: {x: {ticks: {color: muted,font:chartFont,maxTicksLimit:8}, grid: {display: false}},
+               y: {ticks: {color: muted,font:chartFont,callback:function(value){return Number(value).toLocaleString('fa-IR');}}, beginAtZero: true, grid: {color: gridColor}}}}
   });
+  // Keep the canvas palette in sync with the live light/dark toggle.
+  var observer = new MutationObserver(function () {
+    var css = getComputedStyle(document.documentElement);
+    var p = css.getPropertyValue('--fp-primary').trim();
+    var m = css.getPropertyValue('--fp-muted').trim();
+    var g = css.getPropertyValue('--fp-border').trim();
+    chart.data.datasets[0].borderColor = p;
+    chart.data.datasets[0].backgroundColor = p + '22';
+    chart.options.scales.x.ticks.color = m;
+    chart.options.scales.y.ticks.color = m;
+    chart.options.scales.y.grid.color = g;
+    chart.update('none');
+  });
+  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   document.querySelectorAll('[data-series]').forEach(function (b) {
     b.addEventListener('click', function () {
       var k = b.getAttribute('data-series');
