@@ -1,0 +1,7 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block header_title %}جزئیات رکورد{% endblock %}
+{% block content %}
+<div class="page-head"><div><h2>{{ title }} #{{ record_id }}</h2><div class="sub">اطلاعات ثبت‌شده</div></div><div class="page-actions"><a class="btn btn-soft" href="{{ back_url }}"><i class="bi bi-arrow-right"></i> بازگشت</a></div></div>
+<div class="form-section form-card"><dl class="kv mb-0">{% for label,value in info_rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></div>
+{% endblock %}

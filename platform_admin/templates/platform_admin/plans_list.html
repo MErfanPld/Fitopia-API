@@ -7,13 +7,15 @@
   <div><h2><i class="bi bi-box-seam"></i> پلن‌های اشتراک</h2><div class="sub">قیمت، مدت و تعداد توکن هر پلن</div></div>
   <div class="page-actions"><a href="{% url 'platform_admin:plan_create' %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> پلن جدید</a></div>
 </div>
+{% include "platform_admin/_collection_tools.html" %}
 <div class="table-wrap">
   <div class="table-scroll">
     <table class="table-modern stack">
-      <thead><tr><th>پلن</th><th>قیمت (تومان)</th><th>مدت</th><th>توکن</th><th>اشتراک‌ها</th><th>وضعیت</th><th></th></tr></thead>
+      <thead><tr><th class="bulk-select-heading" scope="col">انتخاب</th><th>پلن</th><th>قیمت (تومان)</th><th>مدت</th><th>توکن</th><th>اشتراک‌ها</th><th>وضعیت</th><th></th></tr></thead>
       <tbody>
       {% for p in plans %}
         <tr>
+        {% include "platform_admin/_bulk_cell.html" with pk=p.pk %}
           <td data-label="پلن"><span class="cell-title">{{ p.name }}</span></td>
           <td data-label="قیمت" class="num">{{ p.price|money }}</td>
           <td data-label="مدت" class="num">{{ p.duration_days }} روز</td>
@@ -30,10 +32,11 @@
           </div></td>
         </tr>
       {% empty %}
-        <tr><td colspan="7">{% include "platform_admin/_empty.html" with icon="box-seam" text="پلنی تعریف نشده" cta_url="/panel/plans/new/" cta_label="ساخت پلن" %}</td></tr>
+        <tr><td colspan="8">{% include "platform_admin/_empty.html" with icon="box-seam" text="پلنی تعریف نشده" cta_url="/panel/plans/new/" cta_label="ساخت پلن" %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
+{% include "platform_admin/_pagination.html" %}
 {% endblock %}

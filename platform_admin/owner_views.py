@@ -28,8 +28,9 @@ User = get_user_model()
 # ── اسلایدر صفحه اصلی ──────────────────────────────────────
 @platform_staff_required
 def sliders_list(request):
+    page = _paginate(request, HomeSlider.objects.all())
     return render(request, "platform_admin/sliders_list.html",
-                  {"items": HomeSlider.objects.all()})
+                  {"items": page, "page_obj": page})
 
 
 @platform_staff_required
@@ -71,8 +72,6 @@ def slider_delete(request, pk):
 def reviews_list(request):
     q = request.GET.get("q", "").strip()
     qs = GymReview.objects.select_related("gym").order_by("-created_at")
-    if q:
-        qs = qs.filter(Q(comment__icontains=q) | Q(name__icontains=q) | Q(gym__name__icontains=q))
     return render(request, "platform_admin/reviews_list.html",
                   {"page_obj": _paginate(request, qs), "q": q})
 

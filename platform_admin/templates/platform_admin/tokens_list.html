@@ -6,26 +6,15 @@
 <div class="page-head">
   <div><h2><i class="bi bi-qr-code"></i> توکن‌های ورود</h2><div class="sub">کدهای ۵رقمی صادرشده برای ورود به باشگاه‌ها</div></div>
 </div>
-<div class="filter-bar">
-  <form method="get" class="search-box" role="search">
-    <input type="hidden" name="status" value="{{ status }}">
-    <i class="bi bi-search"></i>
-    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="کد، کاربر یا باشگاه...">
-  </form>
-  <div class="seg">
-    <a class="{% if not status %}on{% endif %}" href="{% qs status=None page=None %}">همه</a>
-    <a class="{% if status == 'active' %}on{% endif %}" href="{% qs status='active' page=None %}">فعال</a>
-    <a class="{% if status == 'used' %}on{% endif %}" href="{% qs status='used' page=None %}">مصرف‌شده</a>
-    <a class="{% if status == 'expired' %}on{% endif %}" href="{% qs status='expired' page=None %}">منقضی</a>
-  </div>
-</div>
+{% include "platform_admin/_collection_tools.html" %}
 <div class="table-wrap">
   <div class="table-scroll">
     <table class="table-modern stack">
-      <thead><tr><th>کد</th><th>کاربر</th><th>باشگاه</th><th>وضعیت</th><th>صدور</th><th>اعتبار تا</th><th></th></tr></thead>
+      <thead><tr><th class="bulk-select-heading" scope="col">انتخاب</th><th>کد</th><th>کاربر</th><th>باشگاه</th><th>وضعیت</th><th>صدور</th><th>اعتبار تا</th><th></th></tr></thead>
       <tbody>
       {% for t in page_obj %}
         <tr>
+        {% include "platform_admin/_bulk_cell.html" with pk=t.pk %}
           <td data-label="کد"><span class="code-chip">{{ t.token_code }}</span></td>
           <td data-label="کاربر">{{ t.subscription.user }}</td>
           <td data-label="باشگاه">{% if t.gym %}{{ t.gym.name }}{% else %}<span class="tag">سراسری</span>{% endif %}</td>
@@ -35,7 +24,7 @@
             {% else %}<span class="badge badge-expired">منقضی</span>{% endif %}</td>
           <td data-label="صدور" class="cell-sub">{{ t.issued_at|jalali:"%Y/%m/%d %H:%M" }}</td>
           <td data-label="اعتبار تا" class="cell-sub">{{ t.valid_until|jalali:"%Y/%m/%d %H:%M" }}</td>
-          <td data-label="" class="actions"><div class="row-actions">
+          <td data-label="" class="actions"><div class="row-actions"><a class="btn btn-soft btn-icon" title="مشاهده" aria-label="مشاهده" href="{% url 'platform_admin:history_detail' 'tokens' t.pk %}"><i class="bi bi-eye" aria-hidden="true"></i></a>
             {% if t.status == 'active' %}
             <form method="post" action="{% url 'platform_admin:token_expire' t.pk %}" data-confirm="این توکن منقضی شود؟">{% csrf_token %}
               <button class="btn btn-danger-soft btn-icon" title="منقضی کردن"><i class="bi bi-x-circle"></i></button></form>
@@ -43,7 +32,7 @@
           </div></td>
         </tr>
       {% empty %}
-        <tr><td colspan="7">{% include "platform_admin/_empty.html" with icon="qr-code" text="توکنی یافت نشد" %}</td></tr>
+        <tr><td colspan="8">{% include "platform_admin/_empty.html" with icon="qr-code" text="توکنی یافت نشد" %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

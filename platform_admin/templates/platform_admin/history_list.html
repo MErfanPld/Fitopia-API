@@ -1,0 +1,20 @@
+{% extends "platform_admin/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block header_title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h2>{{ title }}</h2><div class="sub">سوابق ثبت‌شده حفظ می‌شوند و امکان دستکاری مبلغ، تراکنش یا ورود تأییدشده وجود ندارد.</div></div>{% if resource == "coach-subscriptions" %}<div class="page-actions"><a class="btn btn-fp" href="{% url 'platform_admin:coach_plan_grant' %}">اعطای اشتراک مربی</a></div>{% endif %}</div>
+<nav class="history-tabs" aria-label="نوع سابقه">
+  <a class="btn {% if resource == 'payments' %}btn-fp{% else %}btn-soft{% endif %}" href="{% url 'platform_admin:history_payments' %}">پرداخت ورزشکار</a>
+  <a class="btn {% if resource == 'visits' %}btn-fp{% else %}btn-soft{% endif %}" href="{% url 'platform_admin:history_visits' %}">سوابق ورود</a>
+  <a class="btn {% if resource == 'payouts' %}btn-fp{% else %}btn-soft{% endif %}" href="{% url 'platform_admin:history_payouts' %}">پرداخت باشگاه</a>
+  <a class="btn {% if resource == 'settlements' %}btn-fp{% else %}btn-soft{% endif %}" href="{% url 'platform_admin:history_settlements' %}">تسویه هفتگی</a>
+  <a class="btn {% if resource == 'coach-payments' %}btn-fp{% else %}btn-soft{% endif %}" href="{% url 'platform_admin:history_coach_payments' %}">پرداخت مربی</a>
+  <a class="btn {% if resource == 'coach-subscriptions' %}btn-fp{% else %}btn-soft{% endif %}" href="{% url 'platform_admin:history_coach_subscriptions' %}">اشتراک مربی</a>
+</nav>
+{% include "platform_admin/_collection_tools.html" %}
+<div class="table-wrap"><div class="table-scroll"><table class="table-modern stack">
+<thead><tr>{% if collection.actions %}<th scope="col">انتخاب</th>{% endif %}{% for c in columns %}<th>{{ c }}</th>{% endfor %}<th>جزئیات</th></tr></thead>
+<tbody>{% for r in rows %}<tr>{% if collection.actions %}{% if r.selectable %}{% include "platform_admin/_bulk_cell.html" with pk=r.pk %}{% else %}<td class="bulk-select-cell">—</td>{% endif %}{% endif %}{% for c in r.cells %}<td>{{ c }}</td>{% endfor %}<td class="actions"><a class="btn btn-soft btn-sm" href="{% url 'platform_admin:history_detail' resource r.pk %}"><i class="bi bi-eye" aria-hidden="true"></i> مشاهده</a></td></tr>{% empty %}<tr><td colspan="{% if collection.actions %}{{ columns|length|add:2 }}{% else %}{{ columns|length|add:1 }}{% endif %}">{% include "platform_admin/_empty.html" with icon="clock-history" text="سابقه‌ای پیدا نشد" %}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% include "platform_admin/_pagination.html" %}
+{% endblock %}

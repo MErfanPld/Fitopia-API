@@ -185,9 +185,6 @@ partner_list, partner_create, partner_edit, partner_delete = _crud(
 @platform_staff_required
 def partnership_requests(request):
     qs = GymPartnershipRequest.objects.all()
-    status = request.GET.get("status")
-    if status in dict(GymPartnershipRequest.STATUS_CHOICES):
-        qs = qs.filter(status=status)
     page = _paginate(request, qs)
     rows = [{"cells": [o.gym_name, o.owner_name, o.phone, o.city or "—", o.get_status_display(), jalali(o.created_at, "%Y/%m/%d %H:%M")],
              "edit_url": "platform_admin:partnership_request_edit", "pk": o.pk} for o in page]
@@ -222,9 +219,6 @@ def partnership_request_edit(request, pk):
 @platform_staff_required
 def support_tickets(request):
     qs = SupportTicket.objects.select_related("user")
-    status = request.GET.get("status")
-    if status in dict(SupportTicket.STATUS_CHOICES):
-        qs = qs.filter(status=status)
     page = _paginate(request, qs)
     rows = [{"cells": [o.subject, o.user.full_name or o.user.phone_number, o.user.phone_number, o.get_status_display(),
                        jalali(o.created_at, "%Y/%m/%d %H:%M")],

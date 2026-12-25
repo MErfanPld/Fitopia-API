@@ -44,11 +44,6 @@ class ArticleForm(forms.ModelForm):
 def article_list(request):
     q = request.GET.get("q", "").strip()
     articles = Article.objects.select_related("category").prefetch_related("tags").order_by("-updated_at")
-    if q:
-        articles = articles.filter(
-            Q(title__icontains=q) | Q(category__name__icontains=q) |
-            Q(tags__name__icontains=q) | Q(author__icontains=q)
-        ).distinct()
     return render(request, "platform_admin/articles.html", {
         "page_obj": _paginate(request, articles), "q": q,
     })
@@ -111,3 +106,12 @@ def article_label_delete(request, kind, pk):
     else:
         messages.success(request, "حذف شد.")
     return redirect("platform_admin:article_" + kind)
+
+
+@platform_staff_required
+@require_POST
+def article_delete(request, pk):
+    article = get_object_or_404(Article, pk=pk)
+    article.delete()
+    messages.success(request, "مقاله حذف شد.")
+    return redirect("platform_admin:article_list")

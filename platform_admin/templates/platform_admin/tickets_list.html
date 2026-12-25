@@ -6,22 +6,15 @@
 <div class="page-head">
   <div><h2><i class="bi bi-ticket-detailed"></i> تیکت‌ها</h2><div class="sub">درخواست‌های تغییر اطلاعات و پیشنهاد رشته از طرف باشگاه‌ها</div></div>
 </div>
-<div class="filter-bar">
-  <div class="seg">
-    <a class="{% if status == 'pending' %}on{% endif %}" href="{% qs status='pending' page=None %}"><i class="bi bi-hourglass-split"></i> در انتظار</a>
-    <a class="{% if status == 'approved' %}on{% endif %}" href="{% qs status='approved' page=None %}"><i class="bi bi-check-circle"></i> تایید شده</a>
-    <a class="{% if status == 'rejected' %}on{% endif %}" href="{% qs status='rejected' page=None %}"><i class="bi bi-x-circle"></i> رد شده</a>
-    <a class="{% if status == 'all' %}on{% endif %}" href="{% qs status='all' page=None %}">همه</a>
-  </div>
-  <span class="result-count">{{ page_obj.paginator.count }} تیکت</span>
-</div>
+{% include "platform_admin/_collection_tools.html" %}
 <div class="table-wrap">
   <div class="table-scroll">
     <table class="table-modern stack">
-      <thead><tr><th>شماره</th><th>باشگاه</th><th>نوع</th><th>درخواست‌دهنده</th><th>وضعیت</th><th>تاریخ</th><th></th></tr></thead>
+      <thead><tr><th class="bulk-select-heading" scope="col">انتخاب</th><th>شماره</th><th>باشگاه</th><th>نوع</th><th>درخواست‌دهنده</th><th>وضعیت</th><th>تاریخ</th><th></th></tr></thead>
       <tbody>
       {% for t in page_obj %}
         <tr>
+        {% include "platform_admin/_bulk_cell.html" with pk=t.pk %}
           <td data-label="شماره"><a class="row-link" href="{% url 'platform_admin:ticket_detail' t.pk %}">#{{ t.id }}</a></td>
           <td data-label="باشگاه">{{ t.gym.name }}</td>
           <td data-label="نوع">{{ t.get_request_type_display }}</td>
@@ -31,7 +24,7 @@
           <td data-label="" class="actions"><div class="row-actions"><a href="{% url 'platform_admin:ticket_detail' t.pk %}" class="btn btn-soft btn-icon" title="بررسی"><i class="bi bi-eye"></i></a></div></td>
         </tr>
       {% empty %}
-        <tr><td colspan="7">{% include "platform_admin/_empty.html" with icon="check2-circle" text="تیکتی در این وضعیت نیست" %}</td></tr>
+        <tr><td colspan="8">{% include "platform_admin/_empty.html" with icon="check2-circle" text="تیکتی در این وضعیت نیست" %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

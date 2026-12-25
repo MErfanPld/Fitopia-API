@@ -23,6 +23,8 @@ User = get_user_model()
 
 
 def _paginate(request, qs, per_page=20):
+    from .collection_tools import ui_for
+    qs, per_page = ui_for(request, qs, per_page)
     paginator = Paginator(qs, per_page)
     return paginator.get_page(request.GET.get("page"))
 
@@ -200,12 +202,6 @@ def dashboard(request):
 def users_list(request):
     q = request.GET.get("q", "").strip()
     qs = User.objects.all().order_by("-created_at")
-    if q:
-        qs = qs.filter(
-            Q(full_name__icontains=q)
-            | Q(phone_number__icontains=q)
-            | Q(username__icontains=q)
-        )
     return render(
         request,
         "platform_admin/users_list.html",
@@ -369,7 +365,7 @@ def gym_delete(request, pk):
     with transaction.atomic():
         gym = get_object_or_404(Gym.objects.select_for_update(), pk=pk)
         name = gym.name
-        if any(manager.exists() for manager in (gym.payouts,gym.weekly_settlements,gym.visits,gym.tokens,gym.customers)):
+        if any(manager.exists() for manager in (gym.payouts,gym.weekly_settlements,gym.visits,gym.tokens,gym.customers,gym.change_requests,gym.staff_accesses,gym.reviews,gym.coaches,gym.plans)):
             messages.error(request, "باشگاه دارای سابقه پرداخت، مراجعه، بلیت یا مشتری قابل حذف نیست.")
             return redirect("platform_admin:gym_account", pk=pk)
         gym.delete()
@@ -422,7 +418,8 @@ def gym_staff_delete(request, pk):
 @platform_staff_required
 def plans_list(request):
     qs = Plan.objects.annotate(sub_count=Count("subscriptions")).order_by("order", "price")
-    return render(request, "platform_admin/plans_list.html", {"plans": qs})
+    page = _paginate(request, qs)
+    return render(request, "platform_admin/plans_list.html", {"plans": page, "page_obj": page})
 
 
 @platform_staff_required
@@ -455,29 +452,21 @@ def plan_edit(request, pk):
 @platform_staff_required
 @require_POST
 def plan_delete(request, pk):
-    plan = get_object_or_404(Plan, pk=pk)
-    if plan.subscriptions.exists():
-        messages.error(request, "این پلن اشتراک دارد و قابل حذف نیست.")
-        return redirect("platform_admin:plan_edit", pk=pk)
-    name = plan.name
-    plan.delete()
+    with transaction.atomic():
+        plan = get_object_or_404(Plan.objects.select_for_update(), pk=pk)
+        if plan.subscriptions.exists() or plan.payments.exists():
+            messages.error(request, "این پلن سابقه اشتراک یا پرداخت دارد و قابل حذف نیست.")
+            return redirect("platform_admin:plan_edit", pk=pk)
+        name = plan.name
+        plan.delete()
     messages.warning(request, f"پلن «{name}» حذف شد.")
     return redirect("platform_admin:plans_list")
-
 
 @platform_staff_required
 def subscriptions_list(request):
     status = request.GET.get("status", "")
     q = request.GET.get("q", "").strip()
     qs = UserSubscription.objects.select_related("user", "plan").order_by("-created_at")
-    if status in {"active", "expired", "cancelled"}:
-        qs = qs.filter(status=status)
-    if q:
-        qs = qs.filter(
-            Q(user__full_name__icontains=q)
-            | Q(user__phone_number__icontains=q)
-            | Q(plan__name__icontains=q)
-        )
     return render(
         request,
         "platform_admin/subscriptions_list.html",
@@ -505,8 +494,6 @@ def subscription_cancel(request, pk):
 def tickets_list(request):
     status = request.GET.get("status", "pending")
     qs = GymChangeRequest.objects.select_related("gym", "requested_by").order_by("-created_at")
-    if status in {"pending", "approved", "rejected"}:
-        qs = qs.filter(status=status)
     return render(
         request,
         "platform_admin/tickets_list.html",

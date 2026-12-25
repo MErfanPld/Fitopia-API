@@ -2,6 +2,7 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -41,24 +42,25 @@ def user_create(request):
 @platform_staff_required
 @require_POST
 def user_delete(request, pk):
-    user = get_object_or_404(User, pk=pk)
-    if not may_manage_platform_account(request.user,user):
-        messages.error(request, "فقط مدیر کل می‌تواند حساب ادمین پلتفرم را حذف کند.")
-        return redirect("platform_admin:user_detail", pk=pk)
-    if user.pk == request.user.pk:
-        messages.error(request, "نمی‌توانید خودتان را حذف کنید.")
-        return redirect("platform_admin:user_detail", pk=pk)
-    if user.is_superuser and not User.objects.filter(is_superuser=True, is_active=True).exclude(pk=user.pk).exists():
-        messages.error(request, "آخرین مدیر کل فعال قابل حذف نیست.")
-        return redirect("platform_admin:user_detail", pk=pk)
-    from gym_panel.models import GymStaffAccess
-    if user.subscriptions.exists() or GymStaffAccess.objects.filter(user=user).exists():
-        messages.error(request, "این کاربر دارای سابقه عملیاتی است؛ به جای حذف، حساب را غیرفعال کنید.")
-        return redirect("platform_admin:user_detail", pk=pk)
-    name = str(user)
-    user.delete()
-    messages.warning(request, f"کاربر «{name}» حذف شد.")
-    return redirect("platform_admin:users_list")
+    with transaction.atomic():
+        user = get_object_or_404(User.objects.select_for_update(), pk=pk)
+        if not may_manage_platform_account(request.user,user):
+            messages.error(request, "فقط مدیر کل می‌تواند حساب ادمین پلتفرم را حذف کند.")
+            return redirect("platform_admin:user_detail", pk=pk)
+        if user.pk == request.user.pk:
+            messages.error(request, "نمی‌توانید خودتان را حذف کنید.")
+            return redirect("platform_admin:user_detail", pk=pk)
+        if user.is_superuser and not User.objects.filter(is_superuser=True, is_active=True).exclude(pk=user.pk).exists():
+            messages.error(request, "آخرین مدیر کل فعال قابل حذف نیست.")
+            return redirect("platform_admin:user_detail", pk=pk)
+        from .collection_tools import has_dependencies
+        if has_dependencies(user):
+            messages.error(request, "این کاربر دارای سابقه عملیاتی است؛ به جای حذف، حساب را غیرفعال کنید.")
+            return redirect("platform_admin:user_detail", pk=pk)
+        name = str(user)
+        user.delete()
+        messages.warning(request, f"کاربر «{name}» حذف شد.")
+        return redirect("platform_admin:users_list")
 
 
 # ── Facilities ────────────────────────────────────────────
@@ -67,8 +69,6 @@ def user_delete(request, pk):
 def facilities_list(request):
     q = request.GET.get("q", "").strip()
     qs = GymFacility.objects.all().order_by("title")
-    if q:
-        qs = qs.filter(title__icontains=q)
     return render(
         request,
         "platform_admin/facilities_list.html",
@@ -116,8 +116,13 @@ def facility_edit(request, pk):
 @platform_staff_required
 @require_POST
 def facility_delete(request, pk):
-    obj = get_object_or_404(GymFacility, pk=pk)
-    obj.delete()
+    from .collection_tools import has_dependencies
+    with transaction.atomic():
+        obj = get_object_or_404(GymFacility.objects.select_for_update(), pk=pk)
+        if has_dependencies(obj):
+            messages.error(request, "این مورد دارای اطلاعات وابسته است و قابل حذف نیست.")
+            return redirect("platform_admin:facilities_list")
+        obj.delete()
     messages.warning(request, "امکانات حذف شد.")
     return redirect("platform_admin:facilities_list")
 
@@ -127,7 +132,8 @@ def facility_delete(request, pk):
 @platform_staff_required
 def categories_list(request):
     qs = SportCategory.objects.all().order_by("title")
-    return render(request, "platform_admin/categories_list.html", {"items": qs})
+    page = _paginate(request, qs)
+    return render(request, "platform_admin/categories_list.html", {"items": page, "page_obj": page})
 
 
 @platform_staff_required
@@ -170,8 +176,13 @@ def category_edit(request, pk):
 @platform_staff_required
 @require_POST
 def category_delete(request, pk):
-    obj = get_object_or_404(SportCategory, pk=pk)
-    obj.delete()
+    from .collection_tools import has_dependencies
+    with transaction.atomic():
+        obj = get_object_or_404(SportCategory.objects.select_for_update(), pk=pk)
+        if has_dependencies(obj):
+            messages.error(request, "این مورد دارای اطلاعات وابسته است و قابل حذف نیست.")
+            return redirect("platform_admin:categories_list")
+        obj.delete()
     messages.warning(request, "دسته‌بندی حذف شد.")
     return redirect("platform_admin:categories_list")
 
@@ -182,8 +193,6 @@ def category_delete(request, pk):
 def sports_list(request):
     q = request.GET.get("q", "").strip()
     qs = Sport.objects.select_related("category").order_by("category__title", "name")
-    if q:
-        qs = qs.filter(Q(name__icontains=q) | Q(category__title__icontains=q))
     return render(
         request,
         "platform_admin/sports_list.html",
@@ -231,8 +240,13 @@ def sport_edit(request, pk):
 @platform_staff_required
 @require_POST
 def sport_delete(request, pk):
-    obj = get_object_or_404(Sport, pk=pk)
-    obj.delete()
+    from .collection_tools import has_dependencies
+    with transaction.atomic():
+        obj = get_object_or_404(Sport.objects.select_for_update(), pk=pk)
+        if has_dependencies(obj):
+            messages.error(request, "این مورد دارای اطلاعات وابسته است و قابل حذف نیست.")
+            return redirect("platform_admin:sports_list")
+        obj.delete()
     messages.warning(request, "رشته حذف شد.")
     return redirect("platform_admin:sports_list")
 
@@ -243,12 +257,6 @@ def sport_delete(request, pk):
 def coaches_list(request):
     q = request.GET.get("q", "").strip()
     qs = GymCoach.objects.select_related("gym", "user").order_by("gym__name", "full_name")
-    if q:
-        qs = qs.filter(
-            Q(full_name__icontains=q)
-            | Q(specialty__icontains=q)
-            | Q(gym__name__icontains=q)
-        )
     return render(
         request,
         "platform_admin/coaches_list.html",
@@ -296,8 +304,13 @@ def coach_edit(request, pk):
 @platform_staff_required
 @require_POST
 def coach_delete(request, pk):
-    obj = get_object_or_404(GymCoach, pk=pk)
-    obj.delete()
+    from .collection_tools import has_dependencies
+    with transaction.atomic():
+        obj = get_object_or_404(GymCoach.objects.select_for_update(), pk=pk)
+        if has_dependencies(obj):
+            messages.error(request, "این مورد دارای اطلاعات وابسته است و قابل حذف نیست.")
+            return redirect("platform_admin:coaches_list")
+        obj.delete()
     messages.warning(request, "مربی حذف شد.")
     return redirect("platform_admin:coaches_list")
 
@@ -311,15 +324,6 @@ def tokens_list(request):
     qs = GymToken.objects.select_related(
         "subscription__user", "gym"
     ).order_by("-issued_at")
-    if status in {"active", "used", "expired"}:
-        qs = qs.filter(status=status)
-    if q:
-        qs = qs.filter(
-            Q(token_code__icontains=q)
-            | Q(subscription__user__full_name__icontains=q)
-            | Q(subscription__user__phone_number__icontains=q)
-            | Q(gym__name__icontains=q)
-        )
     return render(
         request,
         "platform_admin/tokens_list.html",

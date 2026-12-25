@@ -85,10 +85,13 @@ def check_student_limit(user, exclude_pk=None):
 
 def activate_plan(user, plan, source="purchase"):
     """New subscription starts after the user's latest active one of the same plan (stacking renewals)."""
-    now = timezone.now()
-    last = CoachPlanSubscription.objects.filter(user=user, plan=plan, ends_at__gt=now).order_by("-ends_at").first()
-    start = last.ends_at if last else now
-    return CoachPlanSubscription.objects.create(user=user, plan=plan, starts_at=start, ends_at=start + timedelta(days=plan.duration_days), source=source)
+    from django.contrib.auth import get_user_model
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().get(pk=user.pk)
+        now = timezone.now()
+        last = CoachPlanSubscription.objects.filter(user=user, plan=plan, ends_at__gt=now).order_by("-ends_at").first()
+        start = last.ends_at if last else now
+        return CoachPlanSubscription.objects.create(user=user, plan=plan, starts_at=start, ends_at=start + timedelta(days=plan.duration_days), source=source)
 
 
 def verify_plan_payment(pk):

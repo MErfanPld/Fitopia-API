@@ -146,6 +146,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.i18n",
                 "platform_admin.context_processors.panel_badges",
+                "platform_admin.collection_tools.collection_context",
             ],
         },
     },

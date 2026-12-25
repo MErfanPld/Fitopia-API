@@ -11,27 +11,25 @@
     <a class="btn btn-fp" href="{% url 'platform_admin:article_create' %}"><i class="bi bi-plus-lg"></i> مقاله جدید</a>
   </div>
 </div>
-<div class="filter-bar">
-  {% include "platform_admin/_search.html" with placeholder="عنوان، نویسنده، دسته یا برچسب..." %}
-  <span class="result-count">{{ page_obj.paginator.count }} مقاله</span>
-</div>
+{% include "platform_admin/_collection_tools.html" %}
 <div class="table-wrap"><div class="table-scroll">
   <table class="table-modern stack">
-    <thead><tr><th>مقاله</th><th>دسته‌بندی</th><th>برچسب‌ها</th><th>نویسنده</th><th>وضعیت</th><th>آخرین تغییر</th><th></th></tr></thead>
+    <thead><tr><th class="bulk-select-heading" scope="col">انتخاب</th><th>مقاله</th><th>دسته‌بندی</th><th>برچسب‌ها</th><th>نویسنده</th><th>وضعیت</th><th>آخرین تغییر</th><th></th></tr></thead>
     <tbody>
     {% for article in page_obj %}
       {% url 'platform_admin:article_edit' article.pk as edit_url %}
       <tr>
+        {% include "platform_admin/_bulk_cell.html" with pk=article.pk %}
         <td data-label="مقاله" style="white-space:normal;max-width:340px"><a class="row-link" href="{{ edit_url }}">{{ article.title }}</a></td>
         <td data-label="دسته‌بندی">{{ article.category }}</td>
         <td data-label="برچسب‌ها" style="white-space:normal">{% for tag in article.tags.all %}<span class="badge badge-muted">{{ tag }}</span> {% empty %}—{% endfor %}</td>
         <td data-label="نویسنده">{{ article.author }}</td>
         <td data-label="وضعیت"><span class="badge {{ article.published|yesno:'badge-active,badge-pending' }}">{{ article.published|yesno:"منتشر شده,پیش‌نویس" }}</span></td>
         <td data-label="آخرین تغییر" class="cell-sub">{{ article.updated_at|jalali:"%Y/%m/%d" }}</td>
-        <td class="actions"><div class="row-actions"><a class="btn btn-soft btn-sm" href="{{ edit_url }}"><i class="bi bi-pencil"></i> ویرایش</a></div></td>
+        <td class="actions"><div class="row-actions"><a class="btn btn-soft btn-sm" href="{{ edit_url }}"><i class="bi bi-pencil"></i> ویرایش</a><form method="post" action="{% url 'platform_admin:article_delete' article.pk %}" data-confirm="مقاله حذف شود؟ در صورت انتشار، صفحه عمومی آن نیز از دسترس خارج می‌شود.">{% csrf_token %}<button type="submit" class="btn btn-danger-soft btn-icon" title="حذف" aria-label="حذف"><i class="bi bi-trash" aria-hidden="true"></i></button></form></div></td>
       </tr>
     {% empty %}
-      <tr><td colspan="7">{% include "platform_admin/_empty.html" with icon="journal-text" text="مقاله‌ای یافت نشد" %}</td></tr>
+      <tr><td colspan="8">{% include "platform_admin/_empty.html" with icon="journal-text" text="مقاله‌ای یافت نشد" %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

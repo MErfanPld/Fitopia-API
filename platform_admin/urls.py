@@ -8,10 +8,19 @@ from . import owner_views
 from . import landing_views as lv
 from . import coach_plans
 from . import gym_owner_terms
+from . import collection_tools, history_views
 
 app_name = "platform_admin"
 
 urlpatterns = [
+    path("bulk/<str:resource>/", collection_tools.bulk_action, name="bulk_action"),
+    path("history/payments/", history_views.history_list, {"resource":"payments"}, name="history_payments"),
+    path("history/visits/", history_views.history_list, {"resource":"visits"}, name="history_visits"),
+    path("history/payouts/", history_views.history_list, {"resource":"payouts"}, name="history_payouts"),
+    path("history/settlements/", history_views.history_list, {"resource":"settlements"}, name="history_settlements"),
+    path("history/coach-payments/", history_views.history_list, {"resource":"coach-payments"}, name="history_coach_payments"),
+    path("history/coach-subscriptions/", history_views.history_list, {"resource":"coach-subscriptions"}, name="history_coach_subscriptions"),
+    path("history/<str:resource>/<int:pk>/", history_views.history_detail, name="history_detail"),
     path("gym-owner-terms/", gym_owner_terms.gym_owner_terms, name="gym_owner_terms"),
     path("login/", views.login_view, name="login"),
     path("logout/", views.logout_view, name="logout"),
@@ -63,7 +72,9 @@ urlpatterns = [
     path("plans/<int:pk>/delete/", views.plan_delete, name="plan_delete"),
     path("coach-plans/", coach_plans.coach_plans_list, name="coach_plans_list"),
     path("coach-plans/new/", coach_plans.coach_plan_edit, name="coach_plan_create"),
+    path("coach-plans/grant/", coach_plans.coach_plan_grant, name="coach_plan_grant"),
     path("coach-plans/<int:pk>/", coach_plans.coach_plan_edit, name="coach_plan_edit"),
+    path("coach-plans/<int:pk>/delete/", coach_plans.coach_plan_delete, name="coach_plan_delete"),
     path("subscriptions/", views.subscriptions_list, name="subscriptions_list"),
     path("subscriptions/<int:pk>/cancel/", views.subscription_cancel, name="subscription_cancel"),
     path("subscriptions/grant/", owner_views.subscription_grant, name="subscription_grant"),
@@ -81,6 +92,7 @@ urlpatterns = [
     path("blog/", blog_views.article_list, name="article_list"),
     path("blog/new/", blog_views.article_edit, name="article_create"),
     path("blog/<int:pk>/", blog_views.article_edit, name="article_edit"),
+    path("blog/<int:pk>/delete/", blog_views.article_delete, name="article_delete"),
     path("landing/settings/", lv.landing_settings, name="landing_settings"),
     path("landing/testimonials/", lv.testimonial_list, name="testimonial_list"),
     path("landing/testimonials/new/", lv.testimonial_create, name="testimonial_create"),

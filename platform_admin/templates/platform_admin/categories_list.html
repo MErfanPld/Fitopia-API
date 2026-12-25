@@ -7,22 +7,25 @@
   <div class="page-actions"><a href="{% url 'platform_admin:category_create' %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> دستهٔ جدید</a></div>
 </div>
 
+{% include "platform_admin/_collection_tools.html" %}
 <div class="table-wrap">
   <div class="table-scroll">
     <table class="table-modern stack">
-      <thead><tr><th>عنوان</th><th>اسلاگ</th><th></th></tr></thead>
+      <thead><tr><th class="bulk-select-heading" scope="col">انتخاب</th><th>عنوان</th><th>اسلاگ</th><th></th></tr></thead>
       <tbody>
       {% for o in items %}
         <tr>
+        {% include "platform_admin/_bulk_cell.html" with pk=o.pk %}
           <td data-label="عنوان"><span class="cell-title">{{ o.title }}</span></td>
           <td data-label="اسلاگ"><span class="tag" dir="ltr">{{ o.slug }}</span></td>
-          <td data-label="" class="actions"><div class="row-actions"><a href="{% url 'platform_admin:category_edit' o.pk %}" class="btn btn-soft btn-icon" title="ویرایش"><i class="bi bi-pencil"></i></a></div></td>
+          <td data-label="" class="actions"><div class="row-actions"><a href="{% url 'platform_admin:category_edit' o.pk %}" class="btn btn-soft btn-icon" title="ویرایش"><i class="bi bi-pencil"></i></a><form method="post" action="{% url 'platform_admin:category_delete' o.pk %}" data-confirm="این مورد حذف شود؟">{% csrf_token %}<button type="submit" class="btn btn-danger-soft btn-icon" title="حذف" aria-label="حذف"><i class="bi bi-trash" aria-hidden="true"></i></button></form></div></td>
         </tr>
       {% empty %}
-        <tr><td colspan="9">{% include "platform_admin/_empty.html" with icon="folder2-open" text="دسته‌ای ثبت نشده" %}</td></tr>
+        <tr><td colspan="4">{% include "platform_admin/_empty.html" with icon="folder2-open" text="دسته‌ای ثبت نشده" %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
+{% include "platform_admin/_pagination.html" %}
 {% endblock %}

@@ -1,0 +1,14 @@
+{% if collection.actions %}
+<form method="post" id="panel-bulk-form" action="{% url 'platform_admin:bulk_action' collection.key %}" class="collection-bulk" data-confirm="عملیات انتخاب‌شده روی موارد مشخص‌شده اعمال شود؟">
+  {% csrf_token %}
+  <label class="bulk-all"><input type="checkbox" class="form-check-input" data-bulk-all> انتخاب همه این صفحه</label>
+  <span data-selection-count class="result-count" aria-live="polite">۰ انتخاب</span>
+  <div class="bulk-action-panel" data-bulk-action-panel>
+    <select name="action" aria-label="عملیات گروهی" class="form-select" id="bulk-action" required>
+      <option value="">عملیات گروهی</option>{% for action,label in collection.actions %}<option value="{{ action }}">{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-fp" data-bulk-submit>اعمال روی انتخاب‌شده‌ها</button>
+    <small class="collection-bulk-note">حداکثر ۱۰۰ مورد در هر عملیات؛ رکوردهای مالی و سابقه‌های وابسته حفظ می‌شوند.</small>
+  </div>
+</form>
+{% endif %}

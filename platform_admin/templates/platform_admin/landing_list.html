@@ -6,21 +6,22 @@
   <div><h2><i class="bi bi-{{ icon }}"></i> {{ title }}</h2><div class="sub">{{ sub }}</div></div>
   {% if create_url %}<div class="page-actions"><a href="{% url create_url %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> افزودن</a></div>{% endif %}
 </div>
-<div class="filter-bar"><span class="result-count">{{ page_obj.paginator.count }} مورد</span></div>
+{% include "platform_admin/_collection_tools.html" %}
 <div class="table-wrap">
   <div class="table-scroll">
     <table class="table-modern stack">
-      <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}<th></th></tr></thead>
+      <thead><tr><th class="bulk-select-heading" scope="col">انتخاب</th>{% for c in columns %}<th>{{ c }}</th>{% endfor %}<th></th></tr></thead>
       <tbody>
       {% for r in rows %}
         <tr>
+        {% include "platform_admin/_bulk_cell.html" with pk=r.pk %}
           {% for cell in r.cells %}<td style="max-width:360px;white-space:normal">{{ cell }}</td>{% endfor %}
           <td class="actions"><div class="row-actions">
             <a href="{% url r.edit_url r.pk %}" class="btn btn-soft btn-sm"><i class="bi bi-pencil"></i> مشاهده / ویرایش</a>
           </div></td>
         </tr>
       {% empty %}
-        <tr><td colspan="{{ columns|length|add:1 }}">{% include "platform_admin/_empty.html" with icon=icon text="موردی ثبت نشده" %}</td></tr>
+        <tr><td colspan="{{ columns|length|add:2 }}">{% include "platform_admin/_empty.html" with icon=icon text="موردی ثبت نشده" %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

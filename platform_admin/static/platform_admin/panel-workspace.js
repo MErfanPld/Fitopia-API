@@ -166,3 +166,28 @@
     select(0);
   });
 })();
+
+(() => {
+  const form=document.getElementById("panel-bulk-form");
+  if(!form)return;
+  const boxes=[...document.querySelectorAll('input[name="ids"][form="panel-bulk-form"]')];
+  const all=form.querySelector("[data-bulk-all]");
+  const count=form.querySelector("[data-selection-count]");
+  const action=form.querySelector("select[name=action]");
+  const submit=form.querySelector("[data-bulk-submit]");
+  const panel=form.querySelector("[data-bulk-action-panel]");
+  function update(){
+    const n=boxes.filter(b=>b.checked).length;
+    all.checked=boxes.length>0&&n===boxes.length;
+    all.indeterminate=n>0&&n<boxes.length;
+    all.disabled=boxes.length===0;
+    count.textContent=n.toLocaleString("fa-IR")+" انتخاب";
+    submit.disabled=!n||!action.value;
+    if(panel)panel.hidden=n===0;
+    form.setAttribute("data-confirm",action.value?("«"+action.options[action.selectedIndex].textContent+"» روی "+n.toLocaleString("fa-IR")+" مورد انجام شود؟"):"عملیات روی موارد انتخاب‌شده انجام شود؟");
+  }
+  boxes.forEach(b=>b.addEventListener("change",update));
+  all.addEventListener("change",()=>{boxes.forEach(b=>{b.checked=all.checked;});update();});
+  action.addEventListener("change",update);
+  update();
+})();

@@ -1,0 +1,36 @@
+{% if collection %}
+<form method="get" action="{{ collection.list_url }}" class="collection-filters" role="search" aria-label="فیلترهای فهرست">
+  <div class="collection-primary">
+    <div class="collection-search">
+      <label class="visually-hidden" for="collection-q">جستجو</label>
+      <input id="collection-q" type="search" maxlength="200" name="q" value="{{ collection.q }}" class="form-control" placeholder="جستجو در این فهرست…">
+    </div>
+    <button class="btn btn-fp" type="submit"><i class="bi bi-search" aria-hidden="true"></i> جستجو / اعمال</button>
+    <a class="btn btn-soft" href="{{ collection.clear_url }}">پاک‌کردن</a>
+    <span class="result-count">{{ page_obj.paginator.count }} مورد</span>
+  </div>
+  {% if collection.errors %}<div class="field-error" role="alert">{% for error in collection.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+  <details class="collection-advanced"{% if collection.expanded %} open{% endif %}>
+    <summary><i class="bi bi-sliders" aria-hidden="true"></i> فیلترهای بیشتر و مرتب‌سازی <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+    <div class="collection-filter-fields">
+      {% for f in collection.controls %}
+      <div><label for="collection-{{ f.name }}">{{ f.label }}</label>
+        <select id="collection-{{ f.name }}" class="form-select" name="{{ f.name }}"><option value="">همه</option>
+        {% for o in f.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+      {% if collection.dates %}
+      <div><label for="collection-date-from">از تاریخ</label><input id="collection-date-from" class="form-control" name="date_from" dir="ltr" maxlength="16" placeholder="۱۴۰۵/۰۱/۰۱" value="{{ collection.dates.date_from }}"></div>
+      <div><label for="collection-date-to">تا تاریخ</label><input id="collection-date-to" class="form-control" name="date_to" dir="ltr" maxlength="16" placeholder="۱۴۰۵/۱۲/۲۹" value="{{ collection.dates.date_to }}"></div>
+      {% endif %}
+      {% if collection.sorts %}
+      <div><label for="collection-sort">مرتب‌سازی</label><select id="collection-sort" name="sort" class="form-select"><option value="">پیش‌فرض</option>{% for s in collection.sorts %}<option value="{{ s.value }}"{% if s.selected %} selected{% endif %}>{{ s.label }}</option>{% endfor %}</select></div>
+      {% endif %}
+      <div><label for="collection-size">تعداد هر صفحه</label><select id="collection-size" name="per_page" class="form-select">{% for s in collection.sizes %}<option value="{{ s.value }}"{% if s.selected %} selected{% endif %}>{{ s.value }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="collection-filter-footer"><button class="btn btn-fp btn-sm" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> اعمال فیلترها</button></div>
+  </details>
+</form>
+{% include "platform_admin/_bulk_tools.html" %}
+{% endif %}

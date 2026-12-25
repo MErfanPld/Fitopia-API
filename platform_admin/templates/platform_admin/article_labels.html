@@ -20,12 +20,14 @@
     </form>
   </div>
   <div class="col-lg-8">
-    <div class="table-wrap"><div class="table-scroll">
+    {% include "platform_admin/_collection_tools.html" %}
+<div class="table-wrap"><div class="table-scroll">
       <table class="table-modern stack">
-        <thead><tr><th>نام</th><th>تعداد مقالات</th><th></th></tr></thead>
+        <thead><tr><th class="bulk-select-heading" scope="col">انتخاب</th><th>نام</th><th>تعداد مقالات</th><th></th></tr></thead>
         <tbody>
         {% for label in page_obj %}
           <tr>
+        {% include "platform_admin/_bulk_cell.html" with pk=label.pk %}
             <td data-label="نام" class="cell-title">{{ label }}</td>
             <td data-label="تعداد مقالات">{{ label.total }}</td>
             <td class="actions"><div class="row-actions">
@@ -35,7 +37,7 @@
               </form>
             </div></td>
           </tr>
-        {% empty %}<tr><td colspan="3">{% include "platform_admin/_empty.html" with icon=icon text="موردی ثبت نشده" %}</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="4">{% include "platform_admin/_empty.html" with icon=icon text="موردی ثبت نشده" %}</td></tr>{% endfor %}
         </tbody>
       </table>
     </div></div>

@@ -50,17 +50,21 @@
     </div>
     <div class="gym-filter-actions">
       <button type="submit" class="btn btn-fp"><i class="bi bi-funnel" aria-hidden="true"></i> اعمال فیلتر</button>
-      {% if q or gender or status or popular or sport %}<a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-soft"><i class="bi bi-x-lg" aria-hidden="true"></i> پاک‌کردن فیلترها</a>{% endif %}
+      {% if q or gender or status or popular or sport or request.GET.sort or request.GET.per_page %}<a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-soft"><i class="bi bi-x-lg" aria-hidden="true"></i> پاک‌کردن فیلترها</a>{% endif %}
+      <div class="gym-list-options"><label for="gym-list-sort">ترتیب</label><select class="form-select form-select-sm" id="gym-list-sort" name="sort"><option value="">پیش‌فرض</option>{% for s in collection.sorts %}<option value="{{ s.value }}"{% if s.selected %} selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
+      <label for="gym-list-size">هر صفحه</label><select id="gym-list-size" name="per_page" class="form-select form-select-sm">{% for s in collection.sizes %}<option value="{{ s.value }}"{% if s.selected %} selected{% endif %}>{{ s.value }}</option>{% endfor %}</select></div>
       <span class="result-count">{{ page_obj.paginator.count }} باشگاه</span>
     </div>
   </form>
+  {% include "platform_admin/_bulk_tools.html" %}
   <div class="table-wrap">
     <div class="table-scroll">
       <table class="table-modern stack gym-directory">
-        <thead><tr><th>باشگاه</th><th>گروه و وضعیت</th><th>ساعت عادی و تسویه</th><th>رشته و کارکنان</th><th>عملیات</th></tr></thead>
+        <thead><tr><th class="bulk-select-heading" scope="col">انتخاب</th><th>باشگاه</th><th>گروه و وضعیت</th><th>ساعت عادی و تسویه</th><th>رشته و کارکنان</th><th>عملیات</th></tr></thead>
         <tbody>
         {% for g in page_obj %}
           <tr>
+        {% include "platform_admin/_bulk_cell.html" with pk=g.pk %}
             <td data-label="باشگاه" class="gym-name-cell">
               <div class="gym-info-cell">
                 {% if g.cover_image %}<img class="gym-list-cover" src="{{ g.cover_image.url }}" alt="" loading="lazy">{% else %}<span class="gym-list-cover placeholder" aria-hidden="true"><i class="bi bi-building"></i></span>{% endif %}
@@ -110,7 +114,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="5">{% if q or gender or status or popular or sport %}{% include "platform_admin/_empty.html" with icon="search" text="باشگاهی مطابق فیلترها پیدا نشد" %}{% else %}{% include "platform_admin/_empty.html" with icon="building" text="باشگاهی ثبت نشده" cta_url="/panel/gyms/new/" cta_label="افزودن باشگاه" %}{% endif %}</td></tr>
+          <tr><td colspan="6">{% if q or gender or status or popular or sport %}{% include "platform_admin/_empty.html" with icon="search" text="باشگاهی مطابق فیلترها پیدا نشد" %}{% else %}{% include "platform_admin/_empty.html" with icon="building" text="باشگاهی ثبت نشده" cta_url="/panel/gyms/new/" cta_label="افزودن باشگاه" %}{% endif %}</td></tr>
         {% endfor %}
         </tbody>
       </table>

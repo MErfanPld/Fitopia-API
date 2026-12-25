@@ -127,7 +127,8 @@
 <a href="{% url 'platform_admin:reports' %}" class="nav-link-fp {% if name == 'reports' %}active{% endif %}">
       <i class="bi bi-graph-up-arrow"></i> گزارش مالی و تسویه
     </a>
-    <a href="/admin/" target="_blank" rel="noopener" class="nav-link-fp">
+    <a href="{% url 'platform_admin:history_payments' %}" class="nav-link-fp {% if name|slice:':8' == 'history_' %}active{% endif %}"><i class="bi bi-clock-history"></i> سوابق و تراکنش‌ها</a>
+<a href="/admin/" target="_blank" rel="noopener" class="nav-link-fp">
       <i class="bi bi-gear"></i> ادمین Django
     </a>
     </div></details>

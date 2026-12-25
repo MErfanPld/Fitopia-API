@@ -7,17 +7,15 @@
   <div><h2><i class="bi bi-people"></i> کاربران</h2><div class="sub">مدیریت حساب‌های کاربری، باشگاه‌داران و ادمین‌ها</div></div>
   <div class="page-actions"><a href="{% url 'platform_admin:user_create' %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> کاربر جدید</a></div>
 </div>
-<div class="filter-bar">
-  {% include "platform_admin/_search.html" with placeholder="نام، موبایل یا نام کاربری..." %}
-  <span class="result-count">{{ page_obj.paginator.count }} کاربر</span>
-</div>
+{% include "platform_admin/_collection_tools.html" %}
 <div class="table-wrap">
   <div class="table-scroll">
     <table class="table-modern stack">
-      <thead><tr><th>کاربر</th><th>موبایل</th><th>وضعیت</th><th>نقش</th><th>عضویت</th><th></th></tr></thead>
+      <thead><tr><th class="bulk-select-heading" scope="col">انتخاب</th><th>کاربر</th><th>موبایل</th><th>وضعیت</th><th>نقش</th><th>عضویت</th><th></th></tr></thead>
       <tbody>
       {% for u in page_obj %}
         <tr>
+        {% if not u.is_staff and not u.is_superuser %}{% include "platform_admin/_bulk_cell.html" with pk=u.pk %}{% else %}<td class="bulk-select-cell" data-label="" title="عملیات گروهی برای ادمین مجاز نیست">—</td>{% endif %}
           <td data-label="کاربر"><a class="row-link" href="{% url 'platform_admin:user_detail' u.pk %}">{{ u.full_name|default:"بدون نام" }}</a>
             <div class="cell-sub" dir="ltr">{{ u.username|default:"" }}</div></td>
           <td data-label="موبایل" dir="ltr" class="num">{{ u.phone_number|default:"—" }}</td>
@@ -29,10 +27,10 @@
             {% if not u.is_superuser and not u.is_staff and not u.is_staff_user %}<span class="tag">کاربر</span>{% endif %}
           </div></td>
           <td data-label="عضویت" class="cell-sub">{{ u.created_at|jalali:"%Y/%m/%d" }}</td>
-          <td data-label="" class="actions"><div class="row-actions"><a href="{% url 'platform_admin:user_detail' u.pk %}" class="btn btn-soft btn-icon" title="مشاهده و ویرایش"><i class="bi bi-pencil"></i></a></div></td>
+          <td data-label="" class="actions"><div class="row-actions"><a href="{% url 'platform_admin:user_detail' u.pk %}" class="btn btn-soft btn-icon" title="مشاهده و ویرایش"><i class="bi bi-pencil"></i></a>{% if not u.is_staff and not u.is_superuser %}<form method="post" action="{% url 'platform_admin:user_delete' u.pk %}" data-confirm="این مورد حذف شود؟">{% csrf_token %}<button type="submit" class="btn btn-danger-soft btn-icon" title="حذف" aria-label="حذف"><i class="bi bi-trash" aria-hidden="true"></i></button></form>{% endif %}</div></td>
         </tr>
       {% empty %}
-        <tr><td colspan="6">{% include "platform_admin/_empty.html" with icon="people" text="کاربری یافت نشد" %}</td></tr>
+        <tr><td colspan="7">{% include "platform_admin/_empty.html" with icon="people" text="کاربری یافت نشد" %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

@@ -6,10 +6,12 @@
   <div><h2><i class="bi bi-images"></i> اسلایدر صفحه اصلی</h2><div class="sub">بنرهای نمایش‌داده‌شده در اپلیکیشن</div></div>
   <div class="page-actions"><a href="{% url 'platform_admin:slider_create' %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> اسلایدر جدید</a></div>
 </div>
+{% include "platform_admin/_collection_tools.html" %}
 <div class="row g-3">
   {% for s in items %}
   <div class="col-12 col-md-6 col-xl-4">
     <div class="card-fp h-100 p-0 overflow-hidden">
+      <label class="slider-select"><input type="checkbox" name="ids" form="panel-bulk-form" value="{{ s.pk }}" class="form-check-input"> انتخاب اسلایدر</label>
       {% if s.image %}<img src="{{ s.image.url }}" alt="{{ s.title }}" class="w-100" style="height:150px;object-fit:cover">{% endif %}
       <div class="p-3">
         <div class="d-flex justify-content-between align-items-start gap-2">
@@ -17,7 +19,7 @@
           {% if s.is_active %}<span class="badge badge-active">فعال</span>{% else %}<span class="badge badge-muted">غیرفعال</span>{% endif %}
         </div>
         <div class="cell-sub mb-2">ترتیب نمایش: {{ s.order }}</div>
-        <a href="{% url 'platform_admin:slider_edit' s.pk %}" class="btn btn-soft btn-sm"><i class="bi bi-pencil"></i> ویرایش</a>
+        <div class="row-actions"><a href="{% url 'platform_admin:slider_edit' s.pk %}" class="btn btn-soft btn-sm"><i class="bi bi-pencil"></i> ویرایش</a><form method="post" action="{% url 'platform_admin:slider_delete' s.pk %}" data-confirm="اسلایدر حذف شود؟">{% csrf_token %}<button type="submit" class="btn btn-danger-soft btn-sm"><i class="bi bi-trash" aria-hidden="true"></i> حذف</button></form></div>
       </div>
     </div>
   </div>
@@ -25,4 +27,5 @@
   <div class="col-12"><div class="card-fp">{% include "platform_admin/_empty.html" with icon="images" text="اسلایدری ثبت نشده" %}</div></div>
   {% endfor %}
 </div>
+{% include "platform_admin/_pagination.html" %}
 {% endblock %}

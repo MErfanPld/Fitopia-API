@@ -194,3 +194,43 @@ body {font-size:14px;line-height:1.75;transition:none}
 .workspace-disclosure[open]>summary{padding-bottom:.8rem;margin-bottom:.9rem;border-bottom:1px solid var(--fp-border)}
 .workspace-disclosure[open]>summary>i:last-child{transform:rotate(180deg)}
 @media(max-width:767.98px) {.report-money-grid{grid-template-columns:1fr;gap:.6rem}.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:1.2rem}.report-metrics>div:nth-child(odd){border:0;padding:0}}
+/* Server-backed collection search, filters and scoped bulk actions. */
+.collection-filters,.collection-bulk {border:1px solid var(--fp-border);background:var(--fp-surface);border-radius:12px;padding:.9rem;margin-bottom:.9rem}
+.collection-filter-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:.75rem;align-items:end}
+.collection-filter-fields label {display:block;font-weight:650;font-size:.75rem;margin-bottom:.35rem;color:var(--fp-muted)}
+.collection-filter-fields .collection-search {grid-column:span 2}
+.collection-filter-fields input,.collection-filter-fields select {width:100%;min-width:0;font-size:.8rem}
+.collection-filter-footer {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin-top:.85rem}
+.collection-filter-footer .result-count {margin-inline-start:auto}
+.collection-bulk {display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;padding:.7rem .85rem}
+.bulk-all,.slider-select {display:inline-flex;align-items:center;gap:.45rem;cursor:pointer;font-size:.82rem;font-weight:650;color:var(--fp-text)}
+.collection-bulk .form-check-input,.bulk-select-cell .form-check-input,.slider-select .form-check-input {margin:0!important;width:1.15rem;height:1.15rem;cursor:pointer}
+.collection-bulk .form-select {margin-inline-start:auto;width:auto;max-width:100%;min-height:36px;font-size:.8rem}
+.collection-bulk-note {flex-basis:100%;color:var(--fp-muted);font-size:.72rem}
+.bulk-select-cell,.bulk-select-heading {width:64px;text-align:center!important}
+.slider-select {padding:.6rem .8rem;width:100%;border-bottom:1px solid var(--fp-border)}
+@media(max-width:991.98px) {.table-modern.stack .bulk-select-cell {justify-content:flex-start!important;width:100%;padding-bottom:.5rem;border-bottom:1px solid var(--fp-border);margin-bottom:.4rem}}
+@media(max-width:575.98px) {.collection-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}.collection-filter-fields .collection-search {grid-column:1/-1}.collection-bulk {gap:.6rem}.collection-bulk .form-select {margin-inline-start:0;flex:1 1 52%}.collection-bulk [data-bulk-submit]{flex:1 1 auto}}
+.history-tabs {display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:1rem}
+.history-tabs .btn {min-height:36px;font-size:.8rem}
+
+.gym-list-options{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;font-size:.75rem;color:var(--fp-muted)}
+.gym-list-options select{width:auto;min-height:36px;font-size:.78rem}
+.collection-primary {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.collection-primary .collection-search {flex:1;min-width:min(100%,210px)}
+.collection-primary .result-count {margin-inline-start:auto}
+.collection-primary .btn {min-height:42px}
+.collection-advanced {border-top:1px solid var(--fp-border);margin-top:.7rem;padding-top:.45rem}
+.collection-advanced>summary {display:flex;align-items:center;gap:.5rem;cursor:pointer;list-style:none;font-size:.81rem;font-weight:650;color:var(--fp-muted);min-height:32px}
+.collection-advanced>summary::-webkit-details-marker {display:none}
+.collection-advanced>summary>i:last-child{margin-inline-start:auto;transition:transform .15s}
+.collection-advanced[open]>summary>i:last-child{transform:rotate(180deg)}
+.collection-advanced .collection-filter-fields {margin-top:.6rem}
+.bulk-action-panel {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;flex:1;min-width:0}
+.bulk-action-panel .collection-bulk-note{flex-basis:100%}
+@media(max-width:575.98px) {
+.collection-primary .collection-search {flex-basis:100%}
+.collection-primary .btn {min-height:38px;font-size:.77rem}
+.collection-bulk {padding:.6rem .8rem}
+.bulk-action-panel {flex-basis:100%}
+}
