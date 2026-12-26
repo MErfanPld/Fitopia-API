@@ -169,6 +169,10 @@ def financial_summary(weeks, payouts):
             for sport in week["sports"][key].values():
                 add_sport(summary["sports"], key, sport["sport_id"], sport["sport_name"],
                           sport["credits"], sport["amount"])
+                entry=summary["sports"][key][str(sport["sport_id"]) if sport["sport_id"] else "unknown"]
+                for state_key in ("amount_settled","amount_unsettled","amount_unreconciled"):
+                    entry.setdefault(state_key,0)
+                entry["amount_"+state]+=sport["amount"]
         for key in TARIFFS:
             amounts = week["tariff"][key]
             add(summary[key], amounts["credits"], amounts["amount"])

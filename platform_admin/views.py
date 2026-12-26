@@ -137,7 +137,7 @@ def _daily_series(qs, date_field, days, value=None):
 
 def _delta(cur, prev):
     if prev == 0:
-        return {"pct": None, "dir": "up" if cur > 0 else "flat"}
+        return {"pct": None if cur > 0 else 0, "dir": "up" if cur > 0 else "flat"}
     pct = round((cur - prev) * 100 / prev)
     return {"pct": abs(pct), "dir": "up" if pct > 0 else ("down" if pct < 0 else "flat")}
 
@@ -146,26 +146,50 @@ def _delta(cur, prev):
 def dashboard(request):
     from django.db.models import Count, Sum
     from gym_panel.models import GymVisit
+    from gym.models import GymPayout
+    from gym.settlements import token_visits
+    from .user_roles import directory_queryset, directory_rule
+    from accounts.models import SupportTicket
+    import jdatetime
 
     now = timezone.now()
+    today = timezone.localdate()
+    memberships = GymStaffAccess.objects.filter(user__is_active=True, user__is_staff_user=True, is_active=True).filter(
+        Q(start_date__isnull=True) | Q(start_date__lte=today),
+        Q(end_date__isnull=True) | Q(end_date__gte=today),
+    )
+    visits = token_visits(GymVisit.objects.all())
+    earned = dict(visits.values("gym_id").annotate(total=Sum("price", default=0)).order_by().values_list("gym_id", "total"))
+    paid = dict(GymPayout.objects.values("gym_id").annotate(total=Sum("amount", default=0)).order_by().values_list("gym_id", "total"))
+    outstanding = {gym: total - (paid.get(gym, 0) or 0) for gym, total in earned.items()}
+
     d7, d14 = now - timezone.timedelta(days=7), now - timezone.timedelta(days=14)
     users_7 = User.objects.filter(created_at__gte=d7).count()
     users_p7 = User.objects.filter(created_at__gte=d14, created_at__lt=d7).count()
     from subscriptions.models import PaymentTransaction
     subs_q = PaymentTransaction.objects.filter(status=PaymentTransaction.STATUS_PAID,
                                                 is_test=False, verified_at__isnull=False)
-    rev_7 = subs_q.filter(verified_at__gte=d7).aggregate(s=Sum("amount"))["s"] or 0
-    rev_p7 = subs_q.filter(verified_at__gte=d14, verified_at__lt=d7).aggregate(s=Sum("amount"))["s"] or 0
+    from coach_panel.models import CoachPlanPayment
+    coach_payments = CoachPlanPayment.objects.filter(status="paid", is_test=False, verified_at__isnull=False)
+    def verified_amount(qs, **conditions):
+        return qs.filter(**conditions).aggregate(s=Sum("amount", default=0))["s"]
+    athlete_rev_7 = verified_amount(subs_q, verified_at__gte=d7)
+    coach_rev_7 = verified_amount(coach_payments, verified_at__gte=d7)
+    rev_7 = athlete_rev_7 + coach_rev_7
+    rev_p7 = verified_amount(subs_q, verified_at__gte=d14, verified_at__lt=d7) + verified_amount(
+        coach_payments, verified_at__gte=d14, verified_at__lt=d7)
     tok_7 = GymToken.objects.filter(issued_at__gte=d7).count()
     tok_p7 = GymToken.objects.filter(issued_at__gte=d14, issued_at__lt=d7).count()
 
     labels, new_users = _daily_series(User.objects.all(), "created_at", 14)
-    _, revenue = _daily_series(subs_q, "verified_at", 14, value="amount")
+    _, athlete_revenue = _daily_series(subs_q, "verified_at", 14, value="amount")
+    _, coach_revenue = _daily_series(coach_payments, "verified_at", 14, value="amount")
+    revenue = [a + b for a, b in zip(athlete_revenue, coach_revenue)]
     _, tokens = _daily_series(GymToken.objects.all(), "issued_at", 14)
 
-    month_start = timezone.localdate().replace(day=1)
+    month_start = jdatetime.date.fromgregorian(date=today).replace(day=1).togregorian()
     top = list(
-        GymVisit.objects.filter(source="token", created_at__date__gte=month_start)
+        visits.filter(settlement_at__date__gte=month_start)
         .values("gym_id", "gym__name").annotate(n=Count("id")).order_by("-n")[:5]
     )
     top_max = max([t["n"] for t in top], default=1)
@@ -176,6 +200,15 @@ def dashboard(request):
         "stats": {
             "users": User.objects.count(),
             "users_active": User.objects.filter(is_active=True).count(),
+            "owners": memberships.filter(role="owner").values("user_id").distinct().count(),
+            "gym_staff": memberships.exclude(role="owner").values("user_id").distinct().count(),
+            "coaches": directory_queryset(User.objects.all()).filter(directory_rule("coach")).count(),
+            "admins": User.objects.filter(Q(is_staff=True) | Q(is_superuser=True), is_active=True).count(),
+            "visits_today": visits.filter(settlement_at__date=today).count(),
+            "visits_7": visits.filter(settlement_at__gte=d7).count(),
+            "support_open": SupportTicket.objects.filter(status="open").count(),
+            "gym_balance": sum(max(0, v) for v in outstanding.values()),
+            "gym_balance_count": sum(v > 0 for v in outstanding.values()),
             "gyms": Gym.objects.count(),
             "gyms_open": Gym.objects.filter(is_open=True).count(),
             "plans": Plan.objects.count(),
@@ -184,7 +217,7 @@ def dashboard(request):
             "tickets_pending": GymChangeRequest.objects.filter(status="pending").count(),
             "tokens_today": GymToken.objects.filter(
                 issued_at__date=timezone.localdate()).count(),
-            "users_7": users_7, "rev_7": rev_7, "tok_7": tok_7,
+            "users_7": users_7, "rev_7": rev_7, "athlete_rev_7": athlete_rev_7, "coach_rev_7": coach_rev_7, "tok_7": tok_7,
         },
         "deltas": {
             "users": _delta(users_7, users_p7),
@@ -203,12 +236,20 @@ def dashboard(request):
 @platform_staff_required
 def users_list(request):
     q = request.GET.get("q", "").strip()
-    qs = User.objects.all().order_by("-created_at")
-    return render(
-        request,
-        "platform_admin/users_list.html",
-        {"page_obj": _paginate(request, qs), "q": q},
-    )
+    from .user_roles import directory_queryset, directory_rule, TABS
+    qs = directory_queryset(User.objects.all()).order_by("-created_at", "-pk")
+    tabs = []
+    for key,label,icon in TABS:
+        params=request.GET.copy()
+        params.pop("page",None)
+        if key: params["role"]=key
+        else: params.pop("role", None)
+        tabs.append({"key":key,"label":label,"icon":icon,"query":params.urlencode(),
+                     "count":qs.filter(directory_rule(key)).count() if key else qs.count(),
+                     "selected":request.GET.get("role","")==key})
+    return render(request,"platform_admin/users_list.html", {
+        "page_obj": _paginate(request, qs), "q":q,"role_tabs":tabs,
+    })
 
 
 @platform_staff_required
@@ -216,8 +257,36 @@ def users_list(request):
 def user_detail(request, pk):
     user_obj = get_object_or_404(User, pk=pk)
     can_manage_user = may_manage_platform_account(request.user,user_obj)
-    form = SafeUserEditForm(request.POST or None, request.FILES or None, instance=user_obj, actor=request.user)
-    if request.method == "POST" and form.is_valid():
+    from .user_roles import MembershipForm, eligible, scoped_operation_status
+    from django.core.exceptions import ValidationError
+    from gym_panel.permissions import effective_permission_codes
+    from gym_panel.models import StaffPermission
+    assignment = request.method == "POST" and request.POST.get("action") == "assign_gym"
+    form = SafeUserEditForm(request.POST if request.method == "POST" and not assignment else None,
+                            request.FILES if request.method == "POST" and not assignment else None, instance=user_obj, actor=request.user)
+    membership_form = None
+    selected_gym = None
+    gym_id = request.POST.get("gym_id","") if assignment else request.GET.get("gym_id","")
+    eligible_for_gym = eligible(user_obj) and can_manage_user
+    if eligible_for_gym and gym_id.isascii() and gym_id.isdigit() and len(gym_id)<=10:
+        selected_gym = Gym.objects.filter(pk=int(gym_id)).first()
+        if selected_gym:
+            existing = user_obj.gym_accesses.filter(gym=selected_gym).first()
+            if existing:
+                return redirect("platform_admin:gym_staff_edit",pk=existing.pk)
+            membership_form=MembershipForm(request.POST if assignment else None,gym=selected_gym)
+    if assignment:
+        if not membership_form:
+            messages.error(request,"حساب یا باشگاه برای اتصال مجاز نیست.")
+        elif membership_form.is_valid():
+            try:
+                membership_form.save(user_obj,request.user)
+            except ValidationError as exc:
+                membership_form.add_error(None,exc)
+            else:
+                messages.success(request,"دسترسی باشگاه ایجاد شد.")
+                return redirect("platform_admin:user_detail",pk=pk)
+    if request.method == "POST" and not assignment and form.is_valid():
         with transaction.atomic():
             if user_obj.is_superuser and not form.cleaned_data.get("is_active") and not User.objects.select_for_update().filter(is_superuser=True,is_active=True).exclude(pk=user_obj.pk).exists():
                 form.add_error("is_active","آخرین مدیر کل فعال قابل غیرفعال‌کردن نیست.")
@@ -226,11 +295,20 @@ def user_detail(request, pk):
                 messages.success(request, "کاربر به‌روزرسانی شد.")
                 return redirect("platform_admin:user_detail", pk=pk)
     subs = user_obj.subscriptions.select_related("plan").order_by("-created_at")[:20]
-    return render(
-        request,
-        "platform_admin/user_detail.html",
-        {"obj": user_obj, "form": form, "subs": subs, "can_manage_user": can_manage_user},
-    )
+    grants = list(user_obj.gym_accesses.select_related("gym").prefetch_related("sport_units__sport","permissions").order_by("gym__name"))
+    for grant in grants:
+        codes=effective_permission_codes(grant)
+        grant.permission_labels=[label for code,label in StaffPermission.CODE_CHOICES if code in codes]
+        day=timezone.localdate()
+        grant.currently_active = bool(grant.is_active and user_obj.is_active and user_obj.is_staff_user
+            and (not grant.start_date or grant.start_date<=day) and (not grant.end_date or grant.end_date>=day))
+        grant.scoped_status=scoped_operation_status(grant) if grant.gym.sport_units_enabled and grant.role!="owner" else []
+    return render(request,"platform_admin/user_detail.html", {
+        "obj":user_obj,"form":form,"subs":subs,"can_manage_user":can_manage_user,
+        "grants":grants,"coaches":user_obj.coach_profiles.select_related("gym"),
+        "eligible_for_gym":eligible_for_gym,"gym_options":Gym.objects.order_by("name","pk") if eligible_for_gym else [],
+        "selected_gym":selected_gym,"membership_form":membership_form,
+    })
 
 
 @platform_staff_required
@@ -409,8 +487,13 @@ def gym_peak_delete(request, pk):
 @require_POST
 def gym_staff_delete(request, pk):
     with transaction.atomic():
-        access = get_object_or_404(GymStaffAccess.objects.select_for_update(), pk=pk)
-        gym_id = access.gym_id
+        original = get_object_or_404(GymStaffAccess.objects.select_related("user"), pk=pk)
+        gym_id = original.gym_id
+        Gym.objects.select_for_update().get(pk=gym_id)
+        access = get_object_or_404(GymStaffAccess.objects.select_for_update().select_related("user"), pk=pk)
+        if not may_manage_platform_account(request.user,access.user):
+            messages.error(request,"فقط مدیر کل می‌تواند دسترسی این حساب را تغییر دهد.")
+            return redirect("platform_admin:gym_detail",pk=gym_id)
         access.is_active = False
         access.save(update_fields=["is_active"])
     messages.warning(request, "دسترسی کارمند غیرفعال شد؛ سابقه آن حفظ شده است.")
@@ -588,33 +671,48 @@ def gym_day_delete(request, pk):
 @platform_staff_required
 @require_http_methods(["GET", "POST"])
 def gym_staff_edit(request, pk):
+    from django.contrib.auth.password_validation import validate_password
+    from django.core.exceptions import ValidationError
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+    from .user_roles import MembershipForm, eligible
+    from gym_panel.permissions import inherits_role_defaults
+
     access = get_object_or_404(GymStaffAccess.objects.select_related("user", "gym"), pk=pk)
-    form = GymStaffEditForm(request.POST or None, initial={
-        "full_name": access.user.full_name, "role": access.role, "is_active": access.is_active,
-    })
-    if request.method == "POST" and form.is_valid():
-        from django.contrib.auth.password_validation import validate_password
-        from django.core.exceptions import ValidationError
-        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
-        password = form.cleaned_data["password"]
-        if not may_manage_platform_account(request.user,access.user):
-            form.add_error(None,"فقط مدیر کل می‌تواند حساب ادمین پلتفرم را ویرایش کند.")
-        elif password:
-            try: validate_password(password,access.user)
-            except ValidationError as exc: form.add_error("password",exc)
-        if not form.errors:
-            with transaction.atomic():
-                user = access.user
-                user.full_name = form.cleaned_data["full_name"]
-                if password:
-                    user.set_password(password)
-                user.save(update_fields=["full_name"] + (["password"] if password else []))
-                if password:
-                    for token in OutstandingToken.objects.filter(user=user):
-                        BlacklistedToken.objects.get_or_create(token=token)
-                access.role = form.cleaned_data["role"]
-                access.is_active = form.cleaned_data["is_active"]
-                access.save(update_fields=["role", "is_active"])
-            messages.success(request, "اطلاعات و دسترسی کارمند ذخیره شد.")
-            return redirect("platform_admin:gym_detail", pk=access.gym_id)
-    return render(request, "platform_admin/gym_staff_edit.html", {"form": form, "access": access})
+    if not may_manage_platform_account(request.user,access.user) or not eligible(access.user):
+        messages.error(request,"این حساب برای تغییر نقش باشگاه مجاز نیست.")
+        return redirect("platform_admin:gym_detail",pk=access.gym_id)
+    data = request.POST.copy() if request.method == "POST" else None
+    metadata = GymStaffEditForm(data, initial={"full_name":access.user.full_name,
+                            "role":access.role,"is_active":access.is_active})
+    # Similarly to the old form, legacy callers can submit role/title without
+    # editing existing granular permissions. The new form always sends a
+    # marker, including when deliberately removing all permissions or units.
+    if data is not None and not data.get("membership_fields"):
+        data["use_role_defaults"]="default" if inherits_role_defaults(access) or access.role=="owner" else "custom"
+        if data.get("role")!="owner":
+            data.setlist("permissions",list(access.permissions.values_list("code",flat=True)))
+            data.setlist("sport_units",list(access.sport_units.values_list("pk",flat=True)))
+    form = MembershipForm(data,gym=access.gym,access=access)
+    if request.method == "POST":
+        membership_valid, metadata_valid = form.is_valid(), metadata.is_valid()
+        if metadata_valid:
+            password=metadata.cleaned_data["password"]
+            if password:
+                try: validate_password(password,access.user)
+                except ValidationError as exc: metadata.add_error("password",exc)
+        if membership_valid and metadata_valid and not metadata.errors:
+            try:
+                with transaction.atomic():
+                    access = form.save(access.user,request.user)
+                    user=access.user
+                    user.full_name=metadata.cleaned_data["full_name"]
+                    if password: user.set_password(password)
+                    user.save(update_fields=["full_name"]+(["password"] if password else []))
+                    if password:
+                        for token in OutstandingToken.objects.filter(user=user):
+                            BlacklistedToken.objects.get_or_create(token=token)
+                messages.success(request,"اطلاعات و دسترسی کارمند ذخیره شد.")
+                return redirect("platform_admin:gym_detail",pk=access.gym_id)
+            except ValidationError as exc:
+                form.add_error(None,exc)
+    return render(request,"platform_admin/gym_staff_edit.html",{"form":form,"metadata":metadata,"access":access})

@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.text import slugify
 
-from gym.models import Gym, GymCoach, GymFacility, GymPeakWindow, GymDayHours, Sport, SportCategory
+from gym.models import Gym, GymCoach, GymFacility, GymPeakWindow, GymDayHours, GymSportUnit, Sport, SportCategory
 from gym_panel.models import GymStaffAccess
 from subscriptions.models import Plan
 from coach_panel.models import CoachPlan
@@ -224,6 +224,8 @@ class GymForm(forms.ModelForm):
     special_close_time = forms.TimeField(required=False, label="پایان این روز", widget=forms.TimeInput(attrs={**_CTRL, "type": "time"}))
 
     # ── کارمند جدید در همان فرم ──
+    staff_editor_present = forms.BooleanField(required=False, initial=True, widget=forms.HiddenInput)
+    staff_editor_enabled = forms.BooleanField(required=False, label="افزودن حساب به این باشگاه", widget=forms.CheckboxInput(attrs=_CHK))
     staff_full_name = forms.CharField(
         required=False, max_length=255,
         label="نام کارمند",
@@ -233,20 +235,22 @@ class GymForm(forms.ModelForm):
         required=False,
         label="موبایل کارمند",
         widget=forms.TextInput(
-            attrs={**_CTRL, "dir": "ltr", "placeholder": "0912..."}
+            attrs={**_CTRL, "dir": "ltr", "placeholder": "0912...", "autocomplete":"off"}
         ),
     )
     staff_username = forms.CharField(
         required=False, max_length=150,
         label="نام کاربری (اختیاری)",
-        widget=forms.TextInput(attrs={**_CTRL, "dir": "ltr"}),
+        widget=forms.TextInput(attrs={**_CTRL, "dir": "ltr", "autocomplete":"off"}),
     )
     staff_password = forms.CharField(
         required=False,
         label="رمز عبور کارمند",
-        widget=forms.PasswordInput(attrs={**_CTRL, "placeholder": "حداقل ۸ کاراکتر؛ فقط کاربر جدید"}),
+        widget=forms.PasswordInput(attrs={**_CTRL, "placeholder": "حداقل ۸ کاراکتر؛ فقط کاربر جدید", "autocomplete":"new-password"}),
         min_length=8, max_length=128, strip=False,
     )
+    staff_units = forms.ModelMultipleChoiceField(queryset=GymSportUnit.objects.none(), required=False,
+        label="واحدهای ورزشی مجاز", widget=forms.CheckboxSelectMultiple)
     staff_role = forms.ChoiceField(
         required=False,
         label="نقش",
@@ -395,8 +399,15 @@ class GymForm(forms.ModelForm):
         self.fields["off_peak_price"].help_text = "تعرفه عمومی قدیمی؛ فقط در نبود مبلغ گروه استفاده می‌شود."
         self.fields["off_peak_percent"].help_text = "درصد کم‌تردد قدیمی؛ مبنای جایگزین در نبود تعرفه صریح."
         self.fields["popularity_score"].label = "امتیاز محبوبیت"
+        # Browser autofill must not turn an optional folded form into a staff
+        # operation. The explicit switch is present in the new browser form;
+        # old callers submitting actual fields are still supported.
+        if self.is_bound and self.data.get("staff_editor_present") and not self.data.get("staff_editor_enabled"):
+            for name in ("staff_full_name","staff_phone","staff_role","staff_username","staff_password","staff_gender","staff_units"):
+                self.fields[name].disabled=True
         self.fields["staff_password"].help_text = "فقط برای حساب جدید. رمز حساب موجود از این فرم قابل تغییر نیست."
         if self.instance.pk:
+            self.fields["staff_units"].queryset = self.instance.sport_units.filter(is_active=True).select_related("sport").order_by("sport__name","gender")
             for win in self.instance.peak_windows.filter(weekday__isnull=True).order_by("pk"):
                 group = "women" if win.gender == "female" else "men"
                 if win.slot in (1, 2):
@@ -706,6 +717,11 @@ class GymForm(forms.ModelForm):
                             self.add_error("staff_username", "نام کاربری قبلاً استفاده شده است.")
             if not role:
                 self.add_error("staff_role", "نقش کارمند را انتخاب کنید.")
+            staff_units = cleaned.get("staff_units")
+            if role == "owner" and staff_units:
+                self.add_error("staff_units","مالک به همه واحدها دسترسی دارد؛ انتخاب واحد لازم نیست.")
+            if self.instance.pk and self.instance.sport_units_enabled and role and role!="owner" and not staff_units:
+                self.add_error("staff_units","برای کارمند فعال حداقل یک واحد ورزشی فعال انتخاب کنید.")
         return cleaned
 
     def _create_inline_sports(self):
@@ -763,9 +779,14 @@ class GymForm(forms.ModelForm):
             user=user, gym=gym, defaults={"role":self.cleaned_data["staff_role"], "is_active":True},
         )
         if not created:
-            access.role = self.cleaned_data["staff_role"]
-            access.is_active = True
-            access.save(update_fields=["role","is_active"])
+            # Existing grants should be edited explicitly. This prevents a
+            # second inline registration from silently changing permissions.
+            raise forms.ValidationError("این کاربر از قبل به باشگاه متصل است؛ از ویرایش دسترسی استفاده کنید.")
+        units = self.cleaned_data.get("staff_units")
+        if access.role != "owner" and gym.sport_units_enabled and not units:
+            raise forms.ValidationError("برای کارمند فعال حداقل یک واحد ورزشی فعال انتخاب کنید.")
+        if units:
+            access.sport_units.set(units)
         if not user.is_staff_user:
             # This flag enables only the role-scoped gym panel and is an
             # explicit consequence of attaching the account; never change
@@ -1055,4 +1076,4 @@ class GymStaffEditForm(forms.Form):
     full_name = forms.CharField(label="نام و نام خانوادگی", max_length=150, required=False, widget=forms.TextInput(attrs=_CTRL))
     role = forms.ChoiceField(label="نقش", choices=GymStaffAccess.ROLE_CHOICES, widget=forms.Select(attrs=_SEL))
     is_active = forms.BooleanField(label="دسترسی فعال", required=False, widget=forms.CheckboxInput(attrs=_CHK))
-    password = forms.CharField(label="رمز جدید، در صورت نیاز", required=False, min_length=6, widget=forms.PasswordInput(attrs=_CTRL))
+    password = forms.CharField(label="رمز جدید، در صورت نیاز", required=False, min_length=8, widget=forms.PasswordInput(attrs={**_CTRL,"autocomplete":"new-password"}))

@@ -11,8 +11,48 @@
   </div>
   <div class="page-actions">
     {% if obj.is_active %}<span class="badge badge-active">فعال</span>{% else %}<span class="badge badge-muted">غیرفعال</span>{% endif %}
+    {% if request.user.is_superuser and obj.is_active %}<a href="{% url 'sms_center:index' %}?audience=user&amp;target={{ obj.pk }}" class="btn btn-soft"><i class="bi bi-chat-dots" aria-hidden="true"></i> پیامک به کاربر</a>{% endif %}
     <a href="{% url 'platform_admin:users_list' %}" class="btn btn-soft"><i class="bi bi-arrow-right"></i> بازگشت</a>
   </div>
+</div>
+<div class="form-section mb-3">
+  <div class="form-section-title"><i class="bi bi-building"></i> ارتباط با باشگاه‌ها و مجوزها</div>
+  {% for grant in grants %}
+  <div class="border-bottom py-3">
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+      <a class="row-link" href="{% url 'platform_admin:gym_detail' grant.gym_id %}">{{ grant.gym.name }}</a>
+      <span class="tag info">{{ grant.get_role_display }}</span>
+      {% if grant.currently_active %}<span class="badge badge-active">فعال</span>{% else %}<span class="badge badge-muted">غیرفعال / خارج از دوره</span>{% endif %}
+      {% if eligible_for_gym %}<a class="btn btn-soft btn-sm" href="{% url 'platform_admin:gym_staff_edit' grant.pk %}"><i class="bi bi-pencil"></i> نقش و مجوزها</a>{% endif %}
+    </div>
+    {% if grant.role == 'owner' %}<p class="form-text mb-1">تمام واحدها و امکانات باشگاه</p>
+    {% else %}<p class="form-text mb-1">{% if grant.gym.sport_units_enabled %}محدوده: {% for unit in grant.sport_units.all %}{{ unit.sport.name }} ({{ unit.get_gender_display }}){% if not unit.is_active %} - غیرفعال{% endif %}{% if not forloop.last %}، {% endif %}{% empty %}بدون واحد مجاز{% endfor %}{% else %}محدوده باشگاه (مدل پذیرش فعلی){% endif %}</p>{% endif %}
+    <div class="form-text">مجوزهای تعریف‌شده نقش (پیش از اعمال محدودیت واحد):</div>
+    <div class="d-flex flex-wrap gap-1">{% for label in grant.permission_labels %}<span class="tag">{{ label }}</span>{% empty %}<span class="cell-sub">بدون مجوز اختصاصی</span>{% endfor %}</div>
+    {% if grant.gym.sport_units_enabled and grant.role != 'owner' %}
+      <div class="mt-2"><strong>دسترسی عملیاتی فعلی در واحدهای مجاز</strong>
+      {% for label,allowed in grant.scoped_status %}<div class="d-flex flex-wrap gap-2 my-1"><span class="badge {% if allowed %}badge-active{% else %}badge-muted{% endif %}">{% if allowed %}مجاز{% else %}مسدود{% endif %}</span><span>{{ label }}</span></div>{% endfor %}
+      <small class="form-text">دفتر مالی و پرداخت مستقیم اعضا، پرونده مشتریان، دوره‌ها، حضور مستقیم، کارکنان و مربیان، تنظیمات کلی و فیش انتقال کل باشگاه برای کارمند محدود به واحد مسدود است.</small></div>
+    {% endif %}
+  </div>
+  {% empty %}<p class="cell-sub">هیچ ارتباطی با باشگاه ثبت نشده است.</p>{% endfor %}
+  {% for coach in coaches %}<div class="py-2"><span class="tag">پروفایل مربی</span> <a class="row-link" href="{% url 'platform_admin:gym_detail' coach.gym_id %}">{{ coach.gym.name }}</a> · {{ coach.full_name }} <a class="btn btn-soft btn-sm" href="{% url 'platform_admin:coach_edit' coach.pk %}">ویرایش مربی</a></div>{% endfor %}
+  {% if obj.coach_public_profile %}<p class="cell-sub">پروفایل عمومی مربی ثبت شده.</p>{% endif %}
+  {% if eligible_for_gym %}
+    <form method="get" class="d-flex flex-wrap gap-2 align-items-end mt-3">
+      <div style="flex:1;min-width:180px"><label for="assign-gym" class="form-label">انتخاب باشگاه برای ایجاد یا ویرایش ارتباط</label>
+      <select class="form-select" id="assign-gym" name="gym_id" required><option value="">انتخاب باشگاه…</option>{% for gym in gym_options %}<option value="{{ gym.pk }}"{% if selected_gym.pk == gym.pk %} selected{% endif %}>{{ gym.name }}</option>{% endfor %}</select></div>
+      <button type="submit" class="btn btn-soft"><i class="bi bi-person-plus"></i> انتخاب</button>
+    </form>
+    {% if membership_form %}
+      <form method="post" class="mt-3 border-top pt-3" novalidate>{% csrf_token %}
+        <input type="hidden" name="action" value="assign_gym"><input type="hidden" name="gym_id" value="{{ selected_gym.pk }}">
+        <h3 class="h6">ایجاد دسترسی در {{ selected_gym.name }}</h3>
+        {% include "platform_admin/_membership_fields.html" with form=membership_form %}
+        <button type="submit" class="btn btn-fp mt-3"><i class="bi bi-check2"></i> ایجاد دسترسی</button>
+      </form>
+    {% endif %}
+  {% else %}<p class="form-text mt-2">اتصال مستقیم حساب ادمین پلتفرم یا کاربر غیرفعال به باشگاه مجاز نیست.</p>{% endif %}
 </div>
 <div class="row g-3">
   <div class="col-12 col-lg-7">

@@ -1,7 +1,7 @@
 from django.urls import path
 
 from . import blog_views
-from .gym_accounts import gym_account
+from .gym_accounts import gym_account, payout_receipt, weekly_payouts
 from . import views
 from . import crud_views
 from . import owner_views
@@ -35,6 +35,8 @@ urlpatterns = [
     path("gyms/new/", views.gym_create, name="gym_create"),
     path("gyms/<int:pk>/", views.gym_detail, name="gym_detail"),
     path("gyms/<int:pk>/account/", gym_account, name="gym_account"),
+    path("gyms/<int:pk>/account/receipts/<int:payout_id>/", payout_receipt, name="gym_payout_receipt"),
+    path("weekly-payouts/", weekly_payouts, name="weekly_payouts"),
     path("gyms/<int:pk>/units/", sport_unit_views.unit_list, name="gym_units"),
     path("gyms/<int:pk>/units/activate/", sport_unit_views.unit_activate, name="gym_units_activate"),
     path("gyms/<int:pk>/units/new/", sport_unit_views.unit_edit, name="gym_unit_create"),

@@ -25,10 +25,10 @@
   </div>
   <div class="col-lg-6">
     <form method="post" class="card-fp">{% csrf_token %}
-      <div class="card-title-fp">ثبت پرداخت انجام‌شده</div>
-      {% for field in payment %}{% include "platform_admin/_field.html" %}{% endfor %}
-      <p class="form-text">فقط واریز انجام‌شده را ثبت کنید. این فرم انتقال وجه انجام نمی‌دهد.</p>
-      <button class="btn btn-fp" name="action" value="payment">ثبت پرداخت</button>
+      <div class="card-title-fp">روز واریز هفتگی</div>
+      <label class="form-label">روز پرداخت<select name="weekday" class="form-control">{% for value,label in weekdays %}<option value="{{ value }}" {% if weekday == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <p class="form-text">دوره محاسبه چهارشنبه تا سه‌شنبه ثابت می‌ماند؛ روز انتخابی فقط موعد پرداخت است.</p>
+      <button class="btn btn-fp" name="action" value="schedule">ذخیره روز پرداخت</button>
     </form>
   </div>
 </div>
@@ -46,6 +46,11 @@
     <div class="col-md-4"><div class="card-fp">نامشخص (سوابق قدیمی) · {{ finances.gender.unknown.credits }} ورود<br><strong>{{ finances.gender.unknown.amount|money }}</strong> تومان</div></div>
   </div>
   <p class="form-text mb-0">جنسیت و مبلغ هنگام پذیرش ثبت می‌شوند؛ جنسیت سوابق قبلی حدس زده نمی‌شود.</p>
+  <details class="mt-2"><summary>مانده و تسویه به تفکیک رشته</summary>
+    {% for row in finances.sports.female.values %}<p>بانوان · {{ row.sport_name }}: تسویه‌نشده {{ row.amount_unsettled|money }} · تسویه‌شده {{ row.amount_settled|money }} · نیازمند بررسی {{ row.amount_unreconciled|money }}</p>{% endfor %}
+    {% for row in finances.sports.male.values %}<p>آقایان · {{ row.sport_name }}: تسویه‌نشده {{ row.amount_unsettled|money }} · تسویه‌شده {{ row.amount_settled|money }} · نیازمند بررسی {{ row.amount_unreconciled|money }}</p>{% endfor %}
+    {% for row in finances.sports.unknown.values %}<p>نامشخص · {{ row.sport_name }}: تسویه‌نشده {{ row.amount_unsettled|money }} · تسویه‌شده {{ row.amount_settled|money }} · نیازمند بررسی {{ row.amount_unreconciled|money }}</p>{% endfor %}
+  </details>
   {% if finances.unallocated_paid %}<p class="small mt-3">پرداخت‌های بدون تخصیص هفتگی: {{ finances.unallocated_paid|money }} تومان. برای تطبیق، از همان کد پیگیری و تاریخ پرداخت قبلی استفاده کنید؛ انتقال مجدد لازم نیست.</p>{% endif %}
   {% if finances.amount_unreconciled %}<p class="text-warning small">سوابق نیازمند تطبیق: {{ finances.amount_unreconciled|money }} تومان. پرداخت مجدد خودکار ممنوع است.</p>{% endif %}
 </div>
@@ -67,15 +72,16 @@
       <td data-label="نامشخص">{{ week.gender.unknown.credits }} ورود<br>{{ week.gender.unknown.amount|money }}</td>
       <td data-label="مبلغ کل">{{ week.total|money }}<br><small>{{ week.count }} ورود</small></td>
       <td data-label="وضعیت پرداخت">
-        {% if week.status == 'settled' %}تأییدشده · {{ week.settlement.confirmed_at|jalali:"%Y/%m/%d %H:%M" }}
+        {% if week.status == 'settled' %}تأییدشده · {{ week.settlement.confirmed_at|jalali:"%Y/%m/%d %H:%M" }} {% if week.settlement.payout.evidence %}<a href="{% url 'platform_admin:gym_payout_receipt' gym.pk week.settlement.payout.pk %}">رسید</a>{% else %}<small>سابقه قدیمی بدون رسید</small>{% endif %}
         {% elif week.status == 'unreconciled' %}<span class="text-warning">نیازمند تطبیق · پرداخت مجدد ممنوع</span>
         {% elif week.finished and week.total > 0 %}
-        <details><summary class="small">ثبت / تطبیق پرداخت هفته</summary>
-          <form method="post" class="mt-2">{% csrf_token %}
+        <details><summary class="small">ثبت / تطبیق پرداخت هفته · موعد {{ week.due_date|jalali }}</summary>
+          <form method="post" enctype="multipart/form-data" class="mt-2">{% csrf_token %}
             <input type="hidden" name="period_start" value="{{ week.start|date:'Y-m-d' }}">
             <input type="hidden" name="amount" value="{{ week.total|unlocalize }}">
             <label class="form-label small">کد پیگیری واقعی<input required name="reference" maxlength="80" autocomplete="off" class="form-control form-control-sm"></label>
             <label class="form-label small">تاریخ و ساعت واقعی<input required name="paid_at" dir="ltr" data-jdp autocomplete="off" placeholder="۱۴۰۴/۰۱/۰۱ ۱۲:۳۰" class="form-control form-control-sm"></label>
+            <label class="form-label small">تصویر رسید واقعی<input type="file" name="receipt" accept="image/jpeg,image/png" required class="form-control form-control-sm"></label>
             <button class="btn btn-fp btn-sm" name="action" value="confirm_week">تأیید واریز</button>
           </form>
         </details>
@@ -102,7 +108,7 @@
     <tr>
       <td data-label="زمان پرداخت">{{ p.paid_at|jalali:"%Y/%m/%d %H:%M" }}</td>
       <td data-label="مبلغ">{{ p.amount|money }}</td>
-      <td data-label="کد پیگیری">{{ p.reference }}</td>
+      <td data-label="کد پیگیری">{{ p.reference }} {% if p.evidence %}<a href="{% url 'platform_admin:gym_payout_receipt' gym.pk p.pk %}">دریافت رسید</a>{% else %}<small>بدون رسید قدیمی</small>{% endif %}</td>
       <td data-label="دوره">{% if p.weekly_settlement %}{{ p.weekly_settlement.period_start|jalali }}{% else %}تخصیص نیافته{% endif %}</td><td data-label="توضیحات">{{ p.note|default:"—" }}</td>
       <td data-label="ثبت‌کننده">{{ p.recorded_by|default:"—" }}</td>
       <td data-label="زمان ثبت">{{ p.created_at|jalali:"%Y/%m/%d %H:%M" }}</td>

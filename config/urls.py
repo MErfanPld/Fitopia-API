@@ -19,6 +19,7 @@ def health_check(request):
 urlpatterns = [
     path("admin/", admin.site.urls),
     # پنل ادمین فارسی پلتفرم (is_staff / superuser)
+    path("panel/sms/", include("sms_center.urls")),
     path("panel/", include("platform_admin.urls")),
     path("api/health/", health_check, name="health"),
     path("api/media/private/<path:path>", PrivateMediaView.as_view(), name="private-media"),

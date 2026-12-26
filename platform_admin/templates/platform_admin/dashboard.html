@@ -17,6 +17,7 @@
         <li><a class="dropdown-item" href="{% url 'platform_admin:gym_create' %}"><i class="bi bi-building-add"></i> باشگاه جدید</a></li>
         <li><a class="dropdown-item" href="{% url 'platform_admin:user_create' %}"><i class="bi bi-person-plus"></i> کاربر جدید</a></li>
         <li><a class="dropdown-item" href="{% url 'platform_admin:plan_create' %}"><i class="bi bi-tags"></i> پلن جدید</a></li>
+        {% if request.user.is_superuser %}<li><a class="dropdown-item" href="{% url 'sms_center:index' %}"><i class="bi bi-chat-dots"></i> ارسال پیامک</a></li>{% endif %}
         <li><a class="dropdown-item" href="{% url 'platform_admin:subscription_grant' %}"><i class="bi bi-gift"></i> اشتراک دستی</a></li>
         <li><a class="dropdown-item" href="{% url 'platform_admin:tickets_list' %}"><i class="bi bi-ticket-detailed"></i> تیکت‌های باشگاه‌ها {% if stats.tickets_pending %}<span class="badge badge-pending">{{ stats.tickets_pending }}</span>{% endif %}</a></li>
       </ul>
@@ -33,7 +34,7 @@
   <article class="dashboard-kpi">
     <div class="dashboard-kpi-label"><a href="{% url 'platform_admin:reports' %}">دریافتی واقعی ۷ روز اخیر</a><i class="bi bi-wallet2" aria-hidden="true"></i></div>
     <div class="n">{{ stats.rev_7|money }} <small style="font-size:.68rem;font-weight:600">تومان</small></div>
-    <div class="kpi-sub">{{ stats.subs_active }} اشتراک فعال</div>
+    <div class="kpi-sub">ورزشکار {{ stats.athlete_rev_7|money }} · مربی {{ stats.coach_rev_7|money }}</div><div class="kpi-sub">{{ stats.subs_active }} اشتراک فعال ورزشکار</div>
     <span class="delta {{ deltas.revenue.dir }} mt-2">{% if deltas.revenue.dir == 'up' %}▲{% elif deltas.revenue.dir == 'down' %}▼{% else %}—{% endif %} {% if deltas.revenue.pct is not None %}{{ deltas.revenue.pct }}٪{% else %}جدید{% endif %}</span>
   </article>
   <article class="dashboard-kpi">
@@ -48,6 +49,21 @@
     <div class="kpi-sub">{{ stats.gyms_open }} باز · {{ stats.plans }} پلن تعریف‌شده</div>
   </article>
 </div>
+<section class="card-fp dashboard-operations mb-3" aria-label="خلاصه عملیات">
+  <div class="workspace-panel-title mb-3">
+    <div><h3 class="dashboard-card-title mb-1">وضعیت عملیاتی</h3><span class="kpi-sub">نقش‌ها، پذیرش و مانده حساب باشگاه‌ها</span></div>
+  </div>
+  <div class="dashboard-operation-grid">
+    <a class="dashboard-operation" href="{% url 'platform_admin:users_list' %}?role=owner"><i class="bi bi-person-badge" aria-hidden="true"></i><span>مالک باشگاه فعال<strong>{{ stats.owners }}</strong></span></a>
+    <a class="dashboard-operation" href="{% url 'platform_admin:users_list' %}?role=employee"><i class="bi bi-person-workspace" aria-hidden="true"></i><span>کارمند باشگاه فعال<strong>{{ stats.gym_staff }}</strong></span></a>
+    <a class="dashboard-operation" href="{% url 'platform_admin:users_list' %}?role=coach"><i class="bi bi-person-check" aria-hidden="true"></i><span>حساب مربی<strong>{{ stats.coaches }}</strong></span></a>
+    <a class="dashboard-operation" href="{% url 'platform_admin:users_list' %}?role=staff"><i class="bi bi-shield-check" aria-hidden="true"></i><span>ادمین فعال<strong>{{ stats.admins }}</strong></span></a>
+    <a class="dashboard-operation" href="{% url 'platform_admin:history_visits' %}"><i class="bi bi-door-open" aria-hidden="true"></i><span>ورود تأییدشده امروز<strong>{{ stats.visits_today }}</strong><small>{{ stats.visits_7 }} ورود در ۷ روز</small></span></a>
+    <a class="dashboard-operation" href="{% url 'platform_admin:weekly_payouts' %}"><i class="bi bi-cash-stack" aria-hidden="true"></i><span>مانده مثبت حساب باشگاه‌ها<strong>{{ stats.gym_balance|money }} <small>تومان</small></strong><small>{{ stats.gym_balance_count }} باشگاه · شامل دوره جاری</small></span></a>
+    <a class="dashboard-operation" href="{% url 'platform_admin:support_tickets' %}"><i class="bi bi-chat-dots" aria-hidden="true"></i><span>تیکت باز کاربران<strong>{{ stats.support_open }}</strong></span></a>
+    <a class="dashboard-operation" href="{% url 'platform_admin:tickets_list' %}"><i class="bi bi-ticket-detailed" aria-hidden="true"></i><span>درخواست در انتظار باشگاه<strong>{{ stats.tickets_pending }}</strong></span></a>
+  </div>
+</section>
 <div class="dashboard-grid">
   <section class="card-fp">
     <div class="workspace-panel-title mb-3">
@@ -62,7 +78,7 @@
   </section>
   <section class="card-fp">
     <div class="workspace-panel-title mb-3">
-      <div><h3 class="dashboard-card-title mb-1">باشگاه‌های برتر</h3><span class="kpi-sub">بیشترین ورود این ماه</span></div>
+      <div><h3 class="dashboard-card-title mb-1">باشگاه‌های برتر</h3><span class="kpi-sub">بیشترین ورود ماه شمسی جاری</span></div>
       <a class="btn btn-soft btn-sm" href="{% url 'platform_admin:gyms_list' %}">همه باشگاه‌ها</a>
     </div>
     {% for g in top_gyms %}

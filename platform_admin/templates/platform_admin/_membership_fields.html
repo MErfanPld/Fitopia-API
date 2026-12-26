@@ -1,0 +1,21 @@
+{% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+<div class="form-grid">
+  {% include "platform_admin/_field.html" with field=form.role %}
+  {% include "platform_admin/_field.html" with field=form.is_active %}
+  {% include "platform_admin/_field.html" with field=form.use_role_defaults %}
+</div>
+<div class="form-text mb-2">مالک به همه مجوزها دسترسی دارد. در حالت پیش‌فرض نقش، فهرست سفارشی را خالی بگذارید. مجوزهای این فرم تعریف نقش هستند؛ محدودیت واحد هنگام اجرای عملیات بررسی می‌شود.</div>
+{% if form.scoped_status %}<div class="mb-3"><strong>دسترسی عملیاتی ذخیره‌شده (پیش از تغییر این فرم)</strong>
+{% for label,allowed in form.scoped_status %}<div class="d-flex flex-wrap gap-2 my-1"><span class="badge {% if allowed %}badge-active{% else %}badge-muted{% endif %}">{% if allowed %}مجاز{% else %}مسدود{% endif %}</span><span>{{ label }}</span></div>{% endfor %}</div>{% endif %}
+<details class="mb-3"><summary class="fw-semibold">مجوزهای پیش‌فرض هر نقش</summary>
+{% for label,codes in form.default_roles %}<div class="py-2"><strong>{{ label }}</strong><div class="d-flex flex-wrap gap-1">{% for code in codes %}<span class="tag">{{ code }}</span>{% endfor %}</div></div>{% endfor %}
+</details>
+<div class="row g-3">
+  <div class="col-12 col-md-6">
+    {% include "platform_admin/_field.html" with field=form.permissions %}
+  </div>
+  <div class="col-12 col-md-6">
+    {% include "platform_admin/_field.html" with field=form.sport_units %}
+    {% if form.scoped %}<p class="form-text">برای کارمند فعال حداقل یک واحد فعال لازم است. دفتر مالی کل باشگاه و پرداخت مستقیم اعضا، پرونده مشتریان، دوره‌ها، حضور مستقیم، کارکنان و مربیان، تنظیمات کلی و فیش پرداخت کل باشگاه برای کارمند محدود به واحد مسدود است.</p>{% else %}<p class="form-text">تا فعال‌سازی پذیرش تفکیکی، محدوده کارمند کل باشگاه و مطابق مجوزهای نقش است.</p>{% endif %}
+  </div>
+</div>

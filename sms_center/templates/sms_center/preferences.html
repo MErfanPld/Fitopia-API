@@ -1,0 +1,10 @@
+{% extends "platform_admin/base.html" %}
+{% load fp_extras %}
+{% block title %}رضایت و لغو پیامک{% endblock %}
+{% block header_title %}رضایت و لغو پیامک{% endblock %}
+{% block content %}
+<div class="page-head"><div><h2>تنظیمات دریافت پیامک</h2><div class="sub">درخواست عدم دریافت یا رضایت مستند تبلیغات را ثبت کنید. پیامک‌های امنیتی OTP جدا هستند.</div></div><a class="btn btn-soft" href="{% url 'sms_center:index' %}">بازگشت</a></div>
+<div class="card p-3 p-md-4 mb-3"><form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}<div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<div class="form-text mb-2">برای ثبت رضایت تبلیغات باید اجازه واقعی مخاطب اخذ شده باشد.</div><button class="btn btn-fp">ثبت درخواست</button></form></div>
+<div class="table-wrap"><div class="table-scroll"><table class="table-modern stack"><thead><tr><th>موبایل</th><th>وضعیت</th><th>مستند درخواست</th><th>مسئول ثبت</th><th>تاریخ</th></tr></thead><tbody>{% for e in page %}<tr><td data-label="موبایل" dir="ltr">{{ e.phone }}</td><td data-label="وضعیت">{{ e.get_state_display }}</td><td data-label="مستند">{{ e.reason }}</td><td data-label="مسئول">{{ e.actor|default:"—" }}</td><td data-label="تاریخ">{{ e.created_at|jalali:"%Y/%m/%d %H:%M" }}</td></tr>{% empty %}<tr><td colspan="5">درخواستی ثبت نشده است.</td></tr>{% endfor %}</tbody></table></div></div>
+{% include "sms_center/pagination.html" %}
+{% endblock %}

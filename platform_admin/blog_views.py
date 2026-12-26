@@ -26,9 +26,14 @@ class ArticleForm(forms.ModelForm):
         self.fields["slug"].disabled = bool(self.instance.published_at)
         self.fields["published"].help_text = "برای بازگرداندن مقاله به پیش‌نویس، انتشار عمومی را خاموش کنید."
         for field in self.fields.values():
-            field.widget.attrs["class"] = (
-                "form-check-input" if getattr(field.widget, "input_type", None) == "checkbox" else "form-control"
-            )
+            # A checkbox group renders a div, not a single input. Bootstrap's
+            # form-check-input gives that div a fixed 1em width/height.
+            if isinstance(field.widget, forms.CheckboxSelectMultiple):
+                field.widget.attrs["class"] = "article-tag-choices"
+            elif isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs["class"] = "form-check-input"
+            else:
+                field.widget.attrs["class"] = "form-control"
 
         self.fields["category"].widget.attrs["class"] = "form-select"
 

@@ -82,6 +82,7 @@ DJANGO_HTTPS = os.environ.get("DJANGO_HTTPS", "false").lower() in (
 )
 
 INSTALLED_APPS = [
+    "sms_center",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",

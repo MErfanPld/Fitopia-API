@@ -1,0 +1,54 @@
+{% extends "platform_admin/base.html" %}
+{% load fp_extras %}
+{% block title %}مرکز پیامک{% endblock %}
+{% block header_title %}مرکز پیامک{% endblock %}
+{% block content %}
+<div class="page-head"><div><h2><i class="bi bi-chat-dots"></i> مرکز پیامک</h2><div class="sub">پیام مستقیم به کاربر، باشگاه یا گروه‌های مشخص</div></div><div class="page-actions"><a class="btn btn-soft" href="{% url 'sms_center:preferences' %}"><i class="bi bi-shield-check"></i> رضایت و عدم دریافت</a></div></div>
+{% if not ready %}<div class="alert alert-warning">درگاه پیامک متن آزاد تنظیم یا فعال نشده است. می‌توانید پیش‌نمایش بگیرید؛ تا فعال‌سازی، ارسال ممکن نیست.</div>{% endif %}
+<div class="card p-3 p-md-4 mb-4">
+  <h5 class="mb-3">پیام جدید</h5>
+  <form method="post" id="compose">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="row g-3">
+      <div class="col-md-6"><label class="form-label" for="{{ form.audience.id_for_label }}">{{ form.audience.label }}</label>{{ form.audience }}{{ form.audience.errors }}</div>
+      <div class="col-md-6"><label class="form-label" for="{{ form.promotional.id_for_label }}">{{ form.promotional.label }}</label>{{ form.promotional }}{{ form.promotional.errors }}</div>
+      <div class="col-12" id="target-wrap">{{ form.target }}{{ form.target.errors }}
+        <label class="form-label" for="recipient-search">جستجوی مخاطب با نام، موبایل یا شناسه</label>
+        <div class="d-flex flex-wrap gap-2"><input class="form-control flex-grow-1" style="width:auto;min-width:0" id="recipient-search" autocomplete="off" type="search"><button class="btn btn-soft" type="button" id="recipient-find">جستجو</button></div>
+        <label class="form-label mt-2" for="recipient-results">انتخاب نتیجه</label>
+        <select class="form-select" id="recipient-results"><option value="">مخاطب را جستجو کنید</option></select>
+        <div id="recipient-status" class="small text-muted mt-2" aria-live="polite"></div>
+      </div>
+      <div class="col-12"><label class="form-label" for="{{ form.message.id_for_label }}">{{ form.message.label }}</label>{{ form.message }}{{ form.message.errors }}<div class="form-text">حداکثر ۱۰۰۰ نویسه؛ تبلیغات فقط برای مخاطبان با رضایت ثبت‌شده. شماره‌های تکراری و مسدود حذف می‌شوند.</div></div>
+    </div>
+    <div class="mt-3"><button class="btn btn-fp" type="submit"><i class="bi bi-eye"></i> محاسبه و پیش‌نمایش (بدون ارسال)</button></div>
+  </form>
+</div>
+<div class="page-head"><h2>تاریخچه پیام‌ها</h2></div>
+<div class="table-wrap"><div class="table-scroll"><table class="table-modern stack">
+<thead><tr><th>مخاطبان</th><th>تعداد</th><th>وضعیت</th><th>ایجادکننده</th><th>تاریخ</th><th></th></tr></thead>
+<tbody>{% for c in page %}<tr><td data-label="مخاطبان">{{ c.audience }}</td><td data-label="تعداد">{{ c.recipient_count }}</td><td data-label="وضعیت">{{ c.get_state_display }}</td><td data-label="ایجادکننده">{{ c.created_by|default:"—" }}</td><td data-label="تاریخ">{{ c.created_at|jalali:"%Y/%m/%d %H:%M" }}</td><td data-label=""><a class="btn btn-soft" href="{% url 'sms_center:detail' c.pk %}">جزئیات</a></td></tr>{% empty %}<tr><td colspan="6">پیامی ثبت نشده است.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% include "sms_center/pagination.html" %}
+<script>
+(() => {
+ const audience=document.getElementById('id_audience'), wrap=document.getElementById('target-wrap'), hidden=document.getElementById('id_target'), input=document.getElementById('recipient-search'), results=document.getElementById('recipient-results'), status=document.getElementById('recipient-status'), button=document.getElementById('recipient-find');
+ let version=0;
+ function mode(reset){const single=['user','gym'].includes(audience.value);wrap.hidden=!single;if(reset){version++;hidden.value='';results.replaceChildren(new Option('مخاطب را جستجو کنید',''));status.textContent='';input.value='';}else if(single&&hidden.value){results.replaceChildren(new Option('{{ target_label|escapejs }}'||'شناسه '+hidden.value,hidden.value));}}
+ audience.addEventListener('change',()=>mode(true));mode(false);
+ async function lookup(){
+  const mine=++version, kind=audience.value, q=input.value.trim();
+  hidden.value=''; results.replaceChildren(new Option('انتخاب مخاطب','')); if(!q){status.textContent='نام یا شماره را وارد کنید.';return;}
+  status.textContent='در حال جستجو…';
+  try {
+   const url=new URL("{% url 'sms_center:lookup' %}",location.origin);url.searchParams.set('kind',kind);url.searchParams.set('q',q);
+   const response=await fetch(url,{headers:{Accept:'application/json'},cache:'no-store'});if(!response.ok)throw Error();
+   const data=await response.json();if(mine!==version)return;
+   for(const item of data.results)results.add(new Option(item.label,item.id));status.textContent=data.results.length?'نتیجه را انتخاب کنید.':'مخاطبی پیدا نشد.';
+  }catch(e){if(mine===version)status.textContent='جستجو انجام نشد؛ دوباره امتحان کنید.';}
+ }
+ button.addEventListener('click',lookup);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();lookup();}});
+ results.addEventListener('change',()=>hidden.value=results.value);
+})();
+</script>
+{% endblock %}

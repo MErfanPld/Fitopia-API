@@ -3,6 +3,13 @@
   const form = document.getElementById("gym-form");
   if (!form) return;
   const gender = document.getElementById("id_gender");
+  const staffEnabled = document.getElementById("id_staff_editor_enabled");
+  if (staffEnabled) {
+    const controls = [...form.querySelectorAll('[name^="staff_"]')].filter(el => !['staff_editor_present','staff_editor_enabled'].includes(el.name));
+    const syncStaff = () => controls.forEach(el => { el.disabled = !staffEnabled.checked; });
+    staffEnabled.addEventListener("change", syncStaff);
+    syncStaff();
+  }
   const persianNumber = n => Number(n).toLocaleString("fa-IR");
 
   function normalizedText(text) {

@@ -15,8 +15,23 @@
       {% if gym %}
         <a class="btn btn-soft" href="{% url 'platform_admin:gym_units' gym.pk %}"><i class="bi bi-grid"></i> بخش‌های ورزشی</a>
         <a class="btn btn-soft" href="{% url 'platform_admin:gym_account' gym.pk %}"><i class="bi bi-wallet2" aria-hidden="true"></i> حساب مالی و تسویه</a>
+        {% if request.user.is_superuser and gym.kind == 'gym' %}<a class="btn btn-soft" href="{% url 'sms_center:index' %}?audience=gym&amp;target={{ gym.pk }}"><i class="bi bi-chat-dots" aria-hidden="true"></i> پیامک به باشگاه</a>{% endif %}
       {% endif %}
       <a href="{% url 'platform_admin:gyms_list' %}" class="btn btn-soft"><i class="bi bi-arrow-right" aria-hidden="true"></i> فهرست باشگاه‌ها</a>
+    </div>
+  </div>
+  <div class="form-section mb-3">
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+      <div>
+        <strong><i class="bi bi-grid"></i> واحدهای ورزشی (رشته × جنسیت)</strong>
+        {% if gym %}
+          {% if gym.sport_units_enabled %}<span class="badge badge-active">پذیرش تفکیکی فعال</span>{% else %}<span class="badge badge-muted">آماده‌سازی واحدها</span>{% endif %}
+          <p class="form-text mb-0">برای هر رشته و گروه، برنامه، تعرفه و بخش مجاز کارکنان را جدا تعریف کنید. فعال‌سازی نهایی پس از تکمیل واحدها انجام می‌شود.</p>
+        {% else %}
+          <p class="form-text mb-0">ابتدا باشگاه و مالک را ثبت کنید. بعد از ذخیره، همین فرم دکمه تعریف واحدهای مستقل و فعال‌سازی تفکیکی را نشان می‌دهد.</p>
+        {% endif %}
+      </div>
+      {% if gym %}<a class="btn btn-soft" href="{% url 'platform_admin:gym_unit_create' gym.pk %}"><i class="bi bi-plus"></i> تعریف واحد ورزشی</a>{% endif %}
     </div>
   </div>
   {% if form.errors or day_hours.total_error_count or day_rates.total_error_count or sport_prices.total_error_count or videos.total_error_count or banners.total_error_count %}
@@ -239,12 +254,14 @@
       <section id="gym-staff" class="gym-section" aria-labelledby="gym-staff-title">
         <header class="gym-section-header">
           <div class="gym-step-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></div>
-          <div><h3 id="gym-staff-title">۶. کارکنان و دسترسی</h3><p>افزودن کارمند جدید یا مشاهدهٔ دسترسی کارکنان فعلی.</p></div>
+          <div><h3 id="gym-staff-title">۶. کارکنان و دسترسی</h3><p>مالک، مدیر، حسابدار و کارمند را متصل کنید و پس از ذخیره مجوزها را تنظیم کنید.</p></div>
         </header>
-        <details class="gym-subsection" {% if form.staff_full_name.value or form.staff_phone.value or form.staff_role.value or form.staff_username.errors or form.staff_password.errors or form.staff_role.errors or form.staff_gender.errors or form.staff_phone.errors or form.staff_full_name.errors %}open{% endif %}>
+        <details class="gym-subsection" {% if form.staff_editor_enabled.value or form.staff_units.errors or form.staff_full_name.value or form.staff_phone.value or form.staff_role.value or form.staff_username.errors or form.staff_password.errors or form.staff_role.errors or form.staff_gender.errors or form.staff_phone.errors or form.staff_full_name.errors %}open{% endif %}>
           <summary><span class="gym-subsection-title"><i class="bi bi-person-plus" aria-hidden="true"></i>افزودن کارمند به این باشگاه</span><span class="gym-subsection-meta"><span class="gym-count-badge">اختیاری</span><i class="bi bi-chevron-down gym-chevron" aria-hidden="true"></i></span></summary>
           <div class="gym-subsection-body">
-            <p class="gym-hint">در صورت تکمیل اطلاعات، با ذخیرهٔ باشگاه کارمند ایجاد یا به همین باشگاه متصل می‌شود. اگر قصد افزودن کارمند ندارید، این بخش را خالی بگذارید.</p>
+            {{ form.staff_editor_present }}
+            {% include "platform_admin/_gym_field.html" with field=form.staff_editor_enabled %}
+            <p class="gym-hint">برای اتصال کاربر موجود یا ایجاد کارمند جدید ابتدا گزینه افزودن حساب را فعال کنید. در کاربر موجود فقط موبایل و نقش لازم است و رمز جدید وارد نکنید.</p>
             <div class="gym-field-grid gym-grid-3">
               {% include "platform_admin/_gym_field.html" with field=form.staff_full_name %}
               {% include "platform_admin/_gym_field.html" with field=form.staff_phone %}
@@ -253,15 +270,16 @@
               {% include "platform_admin/_gym_field.html" with field=form.staff_password custom_help="برای کارمند جدید، رمز عبور حداقل ۸ کاراکتر و مطابق معیارهای امنیتی." %}
               {% include "platform_admin/_gym_field.html" with field=form.staff_gender %}
             </div>
+            {% if gym %}{% include "platform_admin/_gym_field.html" with field=form.staff_units %}{% endif %}
           </div>
         </details>
         {% if staff %}
-          <div class="gym-existing-title"><h4>کارکنان فعلی</h4></div>
+          <div class="gym-existing-title"><h4>کارکنان فعلی</h4><a class="btn btn-soft btn-sm" href="{% url 'platform_admin:gym_units' gym.pk %}">مدیریت واحدهای ورزشی</a></div>
           <div class="gym-staff-list">
             {% for person in staff %}
               <div class="gym-staff-person">
                 <div class="gym-person-name">
-                  <strong>{{ person.user.full_name|default:person.user }}</strong>
+                  <strong><a class="row-link" href="{% url 'platform_admin:user_detail' person.user_id %}">{{ person.user.full_name|default:person.user }}</a></strong>
                   <span dir="ltr">{{ person.user.phone_number }}</span>
                 </div>
                 <span class="gym-person-role">{{ person.get_role_display }}{% if not person.is_active %} <span class="badge badge-muted">غیرفعال</span>{% endif %}</span>

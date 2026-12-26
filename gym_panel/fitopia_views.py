@@ -9,7 +9,9 @@ from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from drf_spectacular.types import OpenApiTypes
 
-from gym.models import GymPayout, GymWeeklySettlement, GymSportUnit
+from gym.models import Gym, GymPayout, GymWeeklySettlement, GymSportUnit, GymPayoutEvidence
+from gym.payouts import payout_due, scheduled_day
+from .payout_views import is_owner
 from gym.sport_units import unit_visit_filter, user_has_unit_access
 from gym.settlements import (
     aggregate_weeks, confirmed_breakdown, financial_summary, owner_counts, token_visits,
@@ -86,6 +88,7 @@ class SettlementPayoutSchema(serializers.Serializer):
     amount = serializers.IntegerField()
     paid_at = serializers.DateTimeField()
     reference = serializers.CharField()
+    has_receipt = serializers.BooleanField(required=False)
 
 
 class SettlementPayoutRowSchema(SettlementPayoutSchema):
@@ -97,6 +100,7 @@ class SettlementWeekSchema(serializers.Serializer):
     period_start = serializers.DateField()
     period_end = serializers.DateField()
     finished = serializers.BooleanField()
+    due_date = serializers.DateField(required=False)
     status = serializers.ChoiceField(choices=("settled", "unsettled", "unreconciled"))
     count = serializers.IntegerField()
     amount = serializers.IntegerField()
@@ -116,6 +120,8 @@ class FitopiaSettlementsSchema(serializers.Serializer):
     page_size = serializers.IntegerField()
     payouts = SettlementPayoutRowSchema(many=True)
     payouts_total = serializers.IntegerField()
+    can_manage_bank = serializers.BooleanField(required=False)
+    payout_weekday = serializers.IntegerField(required=False)
     payment_page = serializers.IntegerField()
     payment_page_size = serializers.IntegerField()
 
@@ -230,13 +236,18 @@ class FitopiaSettlementsView(views.APIView):
             and (not end or row["period_start"] <= end)
             and (not state or row["status"] == state)
         ), key=lambda row: row["period_start"], reverse=True)
+        gym=Gym.objects.get(pk=gym_id)
+        weekday=scheduled_day(gym)
+        owner=is_owner(request.user,gym_id)
+        receipt_ids=set(GymPayoutEvidence.objects.filter(payout__gym_id=gym_id).values_list("payout_id",flat=True)) if owner else set()
         data = []
         for row in selected[(page - 1) * 30:page * 30]:
             settlement = row["settlement"]
             payout = settlement.payout if settlement else None
             item = {key: value for key, value in row.items() if key != "settlement"}
             item["payout"] = ({"amount": payout.amount, "paid_at": payout.paid_at,
-                               "reference": payout.reference} if payout else None)
+                               "reference": payout.reference, "has_receipt":payout.pk in receipt_ids} if payout else None)
+            item["due_date"]=payout_due(row["period_start"],weekday)
             item["confirmed_gender"] = confirmed_breakdown(settlement) if settlement else None
             data.append(item)
 
@@ -248,9 +259,9 @@ class FitopiaSettlementsView(views.APIView):
         for payout in payout_qs[(payment_page - 1) * 30:payment_page * 30]:
             record = getattr(payout, "weekly_settlement", None)
             payouts.append({"id": payout.pk, "amount": payout.amount, "paid_at": payout.paid_at,
-                            "reference": payout.reference,
+                            "reference": payout.reference,"has_receipt":payout.pk in receipt_ids,
                             "period_start": record.period_start if record else None})
-        return Response({"scope": scope, "summary": summary, "weeks": data, "total": len(selected),
+        return Response({"scope": scope,"can_manage_bank":owner,"payout_weekday":weekday, "summary": summary, "weeks": data, "total": len(selected),
                          "page": page, "page_size": 30, "payouts": payouts,
                          "payouts_total": payout_total, "payment_page": payment_page,
                          "payment_page_size": 30}, headers={"Cache-Control": "private, no-store"})

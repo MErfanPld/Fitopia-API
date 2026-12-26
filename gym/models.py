@@ -665,3 +665,4 @@ class GymDayHours(models.Model):
 
 # Explicit sports units live in a separate module to keep the legacy Gym model stable.
 from .sport_unit_models import GymSportUnit  # noqa: E402,F401
+from .payout_models import GymPayoutSchedule, GymPayoutEvidence  # noqa: E402,F401

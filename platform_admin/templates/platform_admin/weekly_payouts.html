@@ -1,0 +1,20 @@
+{% extends "platform_admin/base.html" %}
+{% load fp_extras %}
+{% block title %}تسویه باشگاه‌ها{% endblock %}
+{% block header_title %}تسویه باشگاه‌ها{% endblock %}
+{% block content %}
+<div class="card-fp"><div class="card-title-fp">مانده و تسویه هفتگی باشگاه‌ها</div>
+<p class="form-text">مبلغ دوره بسته پیش از تطبیق پرداخت‌های قدیمی است. انتقال وجه در سامانه انجام نمی‌شود.</p>
+<div class="table-scroll"><table class="table-modern stack">
+<thead><tr><th>باشگاه</th><th>مانده بانوان</th><th>مانده آقایان</th><th>نامشخص</th><th>مانده کل</th><th>دوره بسته</th><th>موعد قدیمی‌ترین</th><th>حساب / عملیات</th></tr></thead>
+<tbody>{% for r in rows %}<tr>
+<td data-label="باشگاه">{{ r.gym.name }}</td>
+<td data-label="مانده بانوان">{{ r.summary.gender.female.amount_unsettled|money }}</td>
+<td data-label="مانده آقایان">{{ r.summary.gender.male.amount_unsettled|money }}</td>
+<td data-label="نامشخص">{{ r.summary.gender.unknown.amount_unsettled|money }}</td>
+<td data-label="مانده کل">{{ r.summary.balance|money }}</td>
+<td data-label="دوره بسته">{{ r.ready|money }}</td>
+<td data-label="موعد">{% if r.due %}{{ r.due|jalali }}{% else %}—{% endif %}<br><small>{{ r.weekday_label }}</small></td>
+<td data-label="حساب و عملیات">{% if r.bank_ready %}<span class="text-success">حساب کامل</span>{% else %}<span class="text-warning">حساب ناقص</span>{% endif %}<br><a class="btn btn-soft btn-sm" href="{% url 'platform_admin:gym_account' r.gym.pk %}">جزئیات و تسویه · رشته‌ها</a></td>
+</tr>{% empty %}<tr><td colspan="8">مانده‌ای ثبت نشده است.</td></tr>{% endfor %}</tbody>
+</table></div></div>{% endblock %}

@@ -7,6 +7,12 @@
   <div><h2><i class="bi bi-people"></i> کاربران</h2><div class="sub">مدیریت حساب‌های کاربری، باشگاه‌داران و ادمین‌ها</div></div>
   <div class="page-actions"><a href="{% url 'platform_admin:user_create' %}" class="btn btn-fp"><i class="bi bi-plus-lg"></i> کاربر جدید</a></div>
 </div>
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="نوع حساب">
+  {% for tab in role_tabs %}
+  <a class="btn {% if tab.selected %}btn-fp{% else %}btn-soft{% endif %}" href="?{{ tab.query }}"{% if tab.selected %} aria-current="page"{% endif %}><i class="bi bi-{{ tab.icon }}" aria-hidden="true"></i> {{ tab.label }} <span class="badge {% if tab.selected %}bg-light text-dark{% else %}badge-muted{% endif %}">{{ tab.count }}</span></a>
+  {% endfor %}
+</nav>
+<p class="form-text mb-3">تب‌ها ممکن است هم‌پوشانی داشته باشند؛ کاربری که اشتراک فیتوپیا دارد و مالک یا مربی هم هست در هر دو تب نمایش داده می‌شود. حساب‌های بدون نقش باشگاهی یا مدیریتی نیز در تب کاربران هستند.</p>
 {% include "platform_admin/_collection_tools.html" %}
 <div class="table-wrap">
   <div class="table-scroll">
@@ -23,8 +29,10 @@
           <td data-label="نقش"><div class="d-flex gap-1 flex-wrap">
             {% if u.is_superuser %}<span class="tag dark">سوپریوزر</span>{% endif %}
             {% if u.is_staff %}<span class="tag primary">ادمین</span>{% endif %}
-            {% if u.is_staff_user %}<span class="tag info">باشگاه‌دار</span>{% endif %}
-            {% if not u.is_superuser and not u.is_staff and not u.is_staff_user %}<span class="tag">کاربر</span>{% endif %}
+            {% if u.directory_owner %}<span class="tag info">باشگاه‌دار</span>{% endif %}
+            {% if u.directory_employee %}<span class="tag">کارمند باشگاه</span>{% endif %}
+            {% if u.directory_coach_role or u.directory_coach_profile or u.directory_public_coach %}<span class="tag">مربی</span>{% endif %}
+            {% if u.directory_athlete or not u.is_superuser and not u.is_staff and not u.directory_owner and not u.directory_employee and not u.directory_coach_role and not u.directory_coach_profile and not u.directory_public_coach %}<span class="tag">کاربر</span>{% endif %}
           </div></td>
           <td data-label="عضویت" class="cell-sub">{{ u.created_at|jalali:"%Y/%m/%d" }}</td>
           <td data-label="" class="actions"><div class="row-actions"><a href="{% url 'platform_admin:user_detail' u.pk %}" class="btn btn-soft btn-icon" title="مشاهده و ویرایش"><i class="bi bi-pencil"></i></a>{% if not u.is_staff and not u.is_superuser %}<form method="post" action="{% url 'platform_admin:user_delete' u.pk %}" data-confirm="این مورد حذف شود؟">{% csrf_token %}<button type="submit" class="btn btn-danger-soft btn-icon" title="حذف" aria-label="حذف"><i class="bi bi-trash" aria-hidden="true"></i></button></form>{% endif %}</div></td>

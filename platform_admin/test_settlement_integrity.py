@@ -10,6 +10,7 @@ from gym.settlements import week_start
 from gym_panel.models import GymStaffAccess, GymVisit, StaffPermission, GymCustomer, FinanceTransaction
 from subscriptions.models import Plan, PaymentTransaction
 
+from .payout_test_fixtures import receipt,set_bank
 User = get_user_model()
 
 
@@ -29,6 +30,7 @@ class SettlementIntegrityTests(TestCase):
         self.paid_at = timezone.make_aware(datetime.combine(self.period + timedelta(days=7), datetime.min.time()).replace(hour=15))
         self.admin_url = reverse("platform_admin:gym_account", args=[self.gym.pk])
         self.client.force_login(self.admin)
+        set_bank(self.gym)
         self.api = APIClient()
         self.api.force_authenticate(self.owner)
         self.visit_url = f"/api/gym-panel/gyms/{self.gym.pk}/fitopia/visits/"
@@ -42,7 +44,7 @@ class SettlementIntegrityTests(TestCase):
         return visit
 
     def payment(self, **kw):
-        return dict(action="confirm_week", period_start=self.period.isoformat(), amount=180,
+        return dict(receipt=receipt(),action="confirm_week", period_start=self.period.isoformat(), amount=180,
                     reference="BANK001", paid_at=self.paid_at.strftime("%Y-%m-%dT%H:%M"),
                     **kw)
 
@@ -78,7 +80,7 @@ class SettlementIntegrityTests(TestCase):
         self.assertEqual(result.data["summary"]["balance"], 0)
         self.assertEqual(result.data["summary"]["amount_settled"], 180)
         # Repeated submission must not produce another payout.
-        self.client.post(self.admin_url,data)
+        self.client.post(self.admin_url,dict(data,receipt=receipt()))
         self.assertEqual(self.gym.payouts.count(),1)
         # Changing a historical row is detected, not silently reallocated.
         GymVisit.objects.filter(gym=self.gym, settlement_gender="male").update(price=110)
@@ -90,15 +92,15 @@ class SettlementIntegrityTests(TestCase):
         for bad in (dict(data,period_start=week_start(timezone.localdate()).isoformat()),
                     dict(data,amount=179), dict(data,reference=""),
                     dict(data,paid_at=self.when.strftime("%Y-%m-%dT%H:%M"))):
-            self.client.post(self.admin_url,bad)
+            self.client.post(self.admin_url,dict(bad,receipt=receipt()))
         self.assertFalse(self.gym.weekly_settlements.exists())
         self.assertFalse(self.gym.payouts.exists())
-        self.client.post(self.admin_url,dict(data,action="payment"))
+        GymPayout.objects.create(gym=self.gym,amount=180,reference=data["reference"],paid_at=self.paid_at,recorded_by=self.admin)
         self.assertEqual(self.gym.payouts.count(),1)
         self.assertEqual(self.api.get(self.settle_url).data["summary"]["unallocated_paid"],180)
-        self.client.post(self.admin_url,dict(data,reference="another-bank-payment"))
+        self.client.post(self.admin_url,dict(data,reference="another-bank-payment",receipt=receipt()))
         self.assertFalse(self.gym.weekly_settlements.exists())
-        self.client.post(self.admin_url,data)
+        self.client.post(self.admin_url,dict(data,receipt=receipt()))
         self.assertEqual(self.gym.payouts.count(),1)
         self.assertEqual(self.gym.weekly_settlements.count(),1)
 

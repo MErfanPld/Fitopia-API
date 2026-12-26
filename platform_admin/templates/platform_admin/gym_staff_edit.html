@@ -1,11 +1,17 @@
 {% extends "platform_admin/base.html" %}
-{% block title %}ویرایش کارمند{% endblock %}
-{% block header_title %}ویرایش کارمند{% endblock %}
+{% block title %}ویرایش دسترسی باشگاه{% endblock %}
+{% block header_title %}ویرایش دسترسی باشگاه{% endblock %}
 {% block content %}
-<div class="page-head"><h2>ویرایش {{ access.user.full_name|default:access.user.phone_number }}</h2><a class="btn btn-soft" href="{% url 'platform_admin:gym_detail' access.gym_id %}">بازگشت به باشگاه</a></div>
-<form method="post" class="card-fp" style="max-width:640px">{% csrf_token %}
-<p class="mb-3">شماره ورود {{ access.user.phone_number }}</p>
-{% for field in form %}{% include "platform_admin/_field.html" with field=field %}{% endfor %}
-<button class="btn btn-fp">ذخیره کارمند</button>
+<div class="page-head"><div><h2>ویرایش {{ access.user.full_name|default:access.user.phone_number }}</h2><p class="sub">{{ access.gym.name }}</p></div><div class="page-actions"><a class="btn btn-soft" href="{% url 'platform_admin:user_detail' access.user_id %}">حساب کاربر</a><a class="btn btn-soft" href="{% url 'platform_admin:gym_detail' access.gym_id %}">بازگشت به باشگاه</a></div></div>
+<form method="post" autocomplete="off" novalidate>{% csrf_token %}<input type="hidden" name="membership_fields" value="1">
+<div class="form-section"><div class="form-section-title"><i class="bi bi-person"></i> حساب کارمند</div>
+<p class="mb-3">شماره ورود <span dir="ltr">{{ access.user.phone_number }}</span></p>
+{% if metadata.non_field_errors %}<div class="alert alert-danger">{{ metadata.non_field_errors }}</div>{% endif %}
+<div class="form-grid">{% include "platform_admin/_field.html" with field=metadata.full_name %}{% include "platform_admin/_field.html" with field=metadata.password %}</div>
+</div>
+<div class="form-section"><div class="form-section-title"><i class="bi bi-shield-lock"></i> مجوزها و واحدهای ورزشی</div>
+{% include "platform_admin/_membership_fields.html" %}
+</div>
+<div class="form-actions"><button class="btn btn-fp">ذخیره دسترسی</button></div>
 </form>
 {% endblock %}

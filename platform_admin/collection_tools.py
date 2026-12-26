@@ -67,7 +67,7 @@ def by_date(field_name):
 
 SPECS = {
  "users": Collection(User,"users_list",("full_name","phone_number","username"),ACTIVE+(DELETE,),
-    (active(),sel("gender","جنسیت","gender",(("male","آقا"),("female","خانم"))),sel("role","نوع حساب","role",(("customer","کاربر"),("owner","باشگاه‌دار"),("staff","ادمین")))),"created_at",by_date("created_at")),
+    (active(),sel("gender","جنسیت","gender",(("male","آقا"),("female","خانم"))),sel("role","نوع حساب","role",(("customer","کاربر"),("owner","باشگاه‌دار"),("coach","مربی"),("employee","کارمند باشگاه"),("staff","ادمین")))),"created_at",by_date("created_at")),
  "gyms": Collection(Gym,"gyms_list",("name","address","phone","phone_secondary"),ACTIVE+(DELETE,),sort=by_name("name")),
  "facilities": Collection(GymFacility,"facilities_list",("title",),(DELETE,),sort=by_name("title")),
  "categories": Collection(SportCategory,"categories_list",("title","slug"),(DELETE,),sort=by_name("title")),
@@ -131,9 +131,8 @@ def ui_for(request, qs, per_page):
         if value in valid_values:
             expanded=True
             if lookup=="role":
-                rule={"customer":Q(is_staff=False,is_superuser=False,is_staff_user=False),
-                      "owner":Q(is_staff=False,is_superuser=False,is_staff_user=True),
-                      "staff":Q(is_staff=True)|Q(is_superuser=True)}[value]
+                from .user_roles import directory_rule
+                rule=directory_rule(value)
                 qs=qs.filter(rule)
             else:
                 qs=qs.filter(**{lookup:value in ("1",) if lookup in ("is_active","is_free","published") else value})

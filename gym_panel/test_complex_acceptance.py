@@ -10,6 +10,7 @@ from gym_panel.models import GymStaffAccess, GymVisit
 from subscriptions.models import Plan, PaymentTransaction, UserSubscription
 from users.models import User
 
+from platform_admin.payout_test_fixtures import receipt,set_bank
 PWD = 'Qa-only-Complex-726!'
 
 @override_settings(PAYMENT_MODE='test', PAYMENT_PROVIDER='', OTP_DEV_FIXED_CODE='11111', SMS_BACKEND='accounts.sms.console_backend', REALTIME_ENABLED=False)
@@ -109,18 +110,19 @@ class WholeComplexAcceptance(TestCase):
         this_week=week_start(timezone.localdate())
         paid_time=timezone.localtime(timezone.now()-timedelta(minutes=1)).strftime('%Y-%m-%dT%H:%M')
         account_url=f'/panel/gyms/{self.gym.pk}/account/'
+        set_bank(self.gym)
         confirmation={'action':'confirm_week','period_start':str(this_week),'amount':'200000','reference':'QA-DO-NOT-TRANSFER-1','paid_at':paid_time}
-        panel.post(account_url,confirmation)
+        panel.post(account_url,dict(confirmation,receipt=receipt()))
         self.assertFalse(GymWeeklySettlement.objects.filter(gym=self.gym).exists())
         past=timezone.now()-timedelta(days=7)
         GymVisit.objects.filter(gym=self.gym,source='token').update(created_at=past,check_in_at=past)
         confirmation['period_start']=str(this_week-timedelta(days=7))
-        response=panel.post(account_url,confirmation); self.assertEqual(response.status_code,302)
+        response=panel.post(account_url,dict(confirmation,receipt=receipt())); self.assertEqual(response.status_code,302)
         settlement=GymWeeklySettlement.objects.get(gym=self.gym)
         self.assertEqual((settlement.amount,settlement.visit_count),(200000,2))
         self.assertEqual(settlement.gender_breakdown['female']['amount'],110000)
         self.assertEqual(settlement.gender_breakdown['male']['amount'],90000)
-        panel.post(account_url,confirmation)
+        panel.post(account_url,dict(confirmation,receipt=receipt()))
         self.assertEqual(GymWeeklySettlement.objects.filter(gym=self.gym).count(),1)
         self.assertEqual(GymPayout.objects.filter(gym=self.gym).count(),1)
         reconciled=owner.get(self.base+'fitopia/settlements/')

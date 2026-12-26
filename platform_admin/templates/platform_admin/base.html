@@ -46,6 +46,11 @@
     <a href="{% url 'platform_admin:users_list' %}" class="nav-link-fp {% if name|slice:':5' == 'user_' or name == 'users_list' %}active{% endif %}">
       <i class="bi bi-people"></i> کاربران
     </a>
+    {% if request.user.is_superuser %}
+    <a href="{% url 'sms_center:index' %}" class="nav-link-fp {% if request.resolver_match.namespace == 'sms_center' %}active{% endif %}">
+      <i class="bi bi-chat-dots"></i> مرکز پیامک
+    </a>
+    {% endif %}
     <details class="nav-group" open><summary><i class="bi bi-building" aria-hidden="true"></i><span>باشگاه و ورزش</span>
       <i class="bi bi-chevron-down group-chevron" aria-hidden="true"></i></summary><div class="nav-group-items">
 <a href="{% url 'platform_admin:gyms_list' %}" class="nav-link-fp {% if name == 'gyms_list' or name|slice:':4' == 'gym_' and name != 'gym_owner_terms' %}active{% endif %}">
@@ -127,6 +132,7 @@
 <a href="{% url 'platform_admin:reports' %}" class="nav-link-fp {% if name == 'reports' %}active{% endif %}">
       <i class="bi bi-graph-up-arrow"></i> گزارش مالی و تسویه
     </a>
+    <a href="{% url 'platform_admin:weekly_payouts' %}" class="nav-link-fp {% if name == 'weekly_payouts' %}active{% endif %}"><i class="bi bi-calendar-check"></i> تسویه هفتگی باشگاه‌ها</a>
     <a href="{% url 'platform_admin:history_payments' %}" class="nav-link-fp {% if name|slice:':8' == 'history_' %}active{% endif %}"><i class="bi bi-clock-history"></i> سوابق و تراکنش‌ها</a>
 <a href="/admin/" target="_blank" rel="noopener" class="nav-link-fp">
       <i class="bi bi-gear"></i> ادمین Django
