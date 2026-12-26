@@ -28,7 +28,7 @@
       <td>{{ u.sport.name }}</td><td>{{ u.get_gender_display }}</td>
       <td>{{ u.manager_name|default:"—" }}</td>
       <td><span dir="ltr">{{ u.open_time|time:"H:i"|default:"—" }} – {{ u.close_time|time:"H:i"|default:"—" }}</span></td>
-      <td>{{ u.visit_price|default_if_none:"—" }}</td><td>{% if u.is_active %}فعال{% else %}غیرفعال{% endif %}</td>
+      <td>{{ u.visit_price|default_if_none:"—" }}</td><td>{% if u.owner_setup_pending %}<span class="badge text-bg-warning">درخواست مالک؛ منتظر تایید</span>{% elif u.is_active %}فعال{% else %}غیرفعال{% endif %}</td>
       <td><a class="btn btn-soft btn-sm" href="{% url 'platform_admin:gym_unit_edit' gym.pk u.pk %}">ویرایش</a></td>
     </tr>{% empty %}<tr><td colspan="7">بخشی تعریف نشده است.</td></tr>{% endfor %}</tbody>
   </table>

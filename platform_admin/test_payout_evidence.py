@@ -30,6 +30,32 @@ class PayoutEvidenceTests(TestCase):
             GymVisit.objects.filter(pk=v.pk).update(created_at=when,check_in_at=when)
         self.payload=dict(action="confirm_week",period_start=str(self.period),amount=200,reference="QA-FAKE-TRANSFER",
                           paid_at=(self.period+timedelta(days=7)).isoformat()+"T12:00")
+    def test_visible_payment_form_eligible_period_and_no_false_partial(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'id="weekly-payment-form"')
+        self.assertContains(response, 'name="amount" id="weekly-amount" type="number"')
+        self.assertContains(response, 'name="receipt" id="weekly-receipt"')
+        self.assertContains(response, 'name="note" id="weekly-note"')
+        self.assertEqual(response.context["selected_period"], self.period.isoformat())
+        self.assertEqual([w["start"] for w in response.context["payable_weeks"]], [self.period])
+        current = week_start(timezone.localdate())
+        visit = GymVisit.objects.create(gym=self.gym,source="token",price=500,settlement_gender="male")
+        now=timezone.now()
+        GymVisit.objects.filter(pk=visit.pk).update(created_at=now,check_in_at=now)
+        response = self.client.get(self.url, {"period":current.isoformat()})
+        self.assertEqual(response.context["selected_period"],self.period.isoformat())
+        self.assertEqual(len(response.context["payable_weeks"]),1)
+        self.owner_api.put(self.base+"bank-account/",{"card":CARD,"iban":IBAN},format="json")
+        response=self.client.post(self.url,dict(self.payload,amount=199,receipt=receipt()),follow=True)
+        self.assertContains(response,"مبلغ واقعی واردشده با سهم قطعی هفته برابر نیست.")
+        self.assertFalse(GymPayout.objects.exists())
+        self.client.post(self.url,dict(self.payload,receipt=receipt(),note="QA confirmed actual transfer"))
+        self.assertEqual(GymPayout.objects.get().note,"QA confirmed actual transfer")
+        response=self.client.get(self.url)
+        self.assertEqual(response.context["payable_weeks"],[])
+        self.assertContains(response,"در حال حاضر دوره بسته و پرداخت‌نشده با مبلغ مثبت وجود ندارد.")
+        self.assertContains(response,"<fieldset disabled>",html=False)
+
     def test_owner_bank_receipt_close_and_authorization(self):
         u=self.base+"bank-account/"
         self.assertEqual(self.staff_api.put(u,{"card":CARD,"iban":IBAN},format="json").status_code,403)

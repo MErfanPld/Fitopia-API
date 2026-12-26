@@ -154,6 +154,23 @@ class StaffPermissionAdmin(admin.ModelAdmin):
     )
     autocomplete_fields = ("staff_access",)
 
+    def get_actions(self,request):
+        actions=super().get_actions(request)
+        actions.pop("delete_selected",None)
+        return actions
+
+    def has_change_permission(self,request,obj=None):
+        return not (obj and obj.staff_access.permission_team_id) and super().has_change_permission(request,obj)
+
+    def has_delete_permission(self,request,obj=None):
+        return not (obj and obj.staff_access.permission_team_id) and super().has_delete_permission(request,obj)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name=="staff_access":
+            from .models import GymStaffAccess
+            kwargs["queryset"]=GymStaffAccess.objects.filter(permission_team__isnull=True)
+        return super().formfield_for_foreignkey(db_field,request,**kwargs)
+
 
 @admin.register(FinanceTransaction)
 class FinanceTransactionAdmin(admin.ModelAdmin):

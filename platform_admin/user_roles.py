@@ -9,6 +9,7 @@ from django.utils import timezone
 from gym.models import Gym, GymSportUnit, GymCoach
 from gym_panel.models import GymStaffAccess, StaffPermission
 from gym_panel.permissions import ROLE_DEFAULTS, effective_permission_codes, inherits_role_defaults
+from gym_panel.permission_teams import gym_owner_setup_in_progress
 from coach_panel.models import CoachProfile
 from subscriptions.models import UserSubscription
 
@@ -124,8 +125,12 @@ class MembershipForm(forms.Form):
                 self.add_error("sport_units","مالک به همه واحدها دسترسی دارد؛ واحد مشخص انتخاب نکنید.")
         elif use_defaults and permissions:
             self.add_error("permissions","در حالت پیش‌فرض نقش، مجوز سفارشی انتخاب نکنید.")
-        if role != "owner" and data.get("is_active") and self.gym.sport_units_enabled and not (units is not None and units.filter(is_active=True).exists()):
-            self.add_error("sport_units","در باشگاه تفکیکی، حداقل یک واحد فعال برای کارمند لازم است.")
+        pending=gym_owner_setup_in_progress(self.gym)
+        selected=list(units) if units is not None else []
+        requires_units=self.gym.sport_units_enabled or bool(getattr(self.access,"onboarding_unit_scope",False)) or (pending and not self.access)
+        if role != "owner" and data.get("is_active") and requires_units and not any(
+            u.is_active or (not self.gym.sport_units_enabled and getattr(u,"owner_setup_pending",False)) for u in selected):
+            self.add_error("sport_units","در باشگاه تفکیکی یا در حال راه‌اندازی، حداقل یک واحد مجاز برای کارمند لازم است.")
         return data
 
     def save(self,user,actor):
@@ -147,12 +152,22 @@ class MembershipForm(forms.Form):
             locked_units=GymSportUnit.objects.select_for_update().filter(gym=gym,pk__in=ids)
             if set(locked_units.values_list("pk",flat=True)) != set(ids):
                 raise ValidationError("بخش ورزشی نامعتبر است.")
-            if data["role"]!="owner" and data["is_active"] and gym.sport_units_enabled and not locked_units.filter(is_active=True).exists():
-                raise ValidationError("حداقل یک بخش فعال برای کارمند لازم است.")
+            selected=list(locked_units)
+            pending_selected=any(getattr(u,"owner_setup_pending",False) for u in selected)
+            pending=gym_owner_setup_in_progress(gym)
+            requires_units=gym.sport_units_enabled or bool(getattr(current,"onboarding_unit_scope",False)) or (pending and current is None)
+            if data["role"]!="owner" and data["is_active"] and requires_units and not any(
+                u.is_active or (not gym.sport_units_enabled and getattr(u,"owner_setup_pending",False)) for u in selected):
+                raise ValidationError("حداقل یک بخش مجاز برای کارمند لازم است.")
             access=current or GymStaffAccess(user=user,gym=gym)
             access.role=data["role"]
+            if (hasattr(access,"onboarding_unit_scope") and access.role!="owner"
+                and not gym.sport_units_enabled and (pending_selected or (current is None and pending))):
+                access.onboarding_unit_scope=True
             access.is_active=data["is_active"]
             access.use_role_defaults=(access.role == "owner" or data["use_role_defaults"]=="default")
+            if access.permission_team_id and (access.use_role_defaults or set(access.permission_team.codes)!=set(data["permissions"])):
+                access.permission_team=None
             access.save()
             access.permissions.exclude(code__in=data["permissions"]).delete()
             StaffPermission.objects.bulk_create(

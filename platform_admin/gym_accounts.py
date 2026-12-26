@@ -148,8 +148,11 @@ def gym_account(request, pk):
                 if GymPayoutEvidence.objects.filter(sha256=digest).exists():
                     messages.error(request,"این تصویر رسید قبلاً ثبت شده است.")
                     return redirect("platform_admin:gym_account",pk=pk)
-                if data["amount"] != summary["total"] or timezone.localtime(data["paid_at"]).date() < end:
-                    messages.error(request, "مبلغ باید با سهم قطعی دوره برابر و واریز پس از پایان دوره باشد.")
+                if data["amount"] != summary["total"]:
+                    messages.error(request, f"مبلغ واقعی واردشده با سهم قطعی هفته برابر نیست. مبلغ مورد انتظار: {summary['total']:,} تومان. پرداخت جزئی از این فرم قابل ثبت نیست.")
+                    return redirect("platform_admin:gym_account", pk=pk)
+                if timezone.localtime(data["paid_at"]).date() < end:
+                    messages.error(request, "زمان واریز باید پس از پایان دوره هفتگی باشد.")
                     return redirect("platform_admin:gym_account", pk=pk)
                 payout = GymPayout.objects.filter(gym=gym, reference=data["reference"]).first()
                 if payout:
@@ -204,6 +207,17 @@ def gym_account(request, pk):
     for week in weeks:
         week["start"], week["end"], week["total"] = week["period_start"], week["period_end"], week["amount"]
         week["due_date"]=payout_due(week["start"],weekday)
+    payable_weeks = [
+        week for week in weeks
+        if week["finished"] and week["status"] == "unsettled" and week["total"] > 0
+    ]
+    # A query parameter from the weekly table is only a display convenience;
+    # all selected periods and financial values are revalidated on POST.
+    requested_period = request.GET.get("period", "")
+    selected_period = next(
+        (week["start"].isoformat() for week in payable_weeks if week["start"].isoformat() == requested_period),
+        payable_weeks[0]["start"].isoformat() if payable_weeks else "",
+    )
     ordinary = visits.filter(pricing_window=0).aggregate(count=Count("pk"), amount=Sum("price", default=0))
     quiet_1 = visits.filter(pricing_window=1).aggregate(count=Count("pk"), amount=Sum("price", default=0))
     quiet_2 = visits.filter(pricing_window=2).aggregate(count=Count("pk"), amount=Sum("price", default=0))
@@ -212,7 +226,7 @@ def gym_account(request, pk):
         "gym": gym, "bank": bank, "payment": payment, "earned": earned, "paid": paid,
         "balance": earned - paid, "finances": finances, "visits": visits.count(), "ordinary": ordinary, "quiet_1": quiet_1, "quiet_2": quiet_2, "unknown": unknown, "weeks": weeks,
         "show_visits": show_visits, "weekday":weekday,"weekdays":GymPayoutSchedule.days,
-        "bank_ready":bank_ready(initial), "page_obj": Paginator(history, 25).get_page(request.GET.get("page")),
+        "bank_ready":bank_ready(initial), "payable_weeks":payable_weeks, "selected_period":selected_period, "page_obj": Paginator(history, 25).get_page(request.GET.get("page")),
     })
 
 

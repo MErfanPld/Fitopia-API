@@ -226,9 +226,9 @@ def dashboard(request):
         },
         "chart": {"labels": labels, "users": new_users, "revenue": revenue, "tokens": tokens},
         "top_gyms": top,
-        "recent_tickets": GymChangeRequest.objects.select_related("gym", "requested_by")[:6],
+        "recent_tickets": GymChangeRequest.objects.select_related("gym", "requested_by").order_by("-created_at", "-pk")[:6],
         "recent_users": User.objects.order_by("-created_at")[:6],
-        "recent_subs": UserSubscription.objects.select_related("user", "plan")[:6],
+        "recent_subs": UserSubscription.objects.select_related("user", "plan").order_by("-created_at", "-pk")[:6],
     }
     return render(request, "platform_admin/dashboard.html", ctx)
 

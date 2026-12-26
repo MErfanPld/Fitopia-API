@@ -90,29 +90,47 @@
   </section>
 </div>
 <section class="card-fp workspace-activity" data-workspace-tabs>
-  <div class="workspace-panel-title mb-2"><h3 class="dashboard-card-title mb-0">فعالیت‌های اخیر</h3></div>
-  <div class="workspace-tabs" role="tablist" aria-label="نوع فعالیت">
-    <button type="button" role="tab" id="recent-tickets-tab" aria-controls="recent-tickets" aria-selected="true">تیکت‌ها</button>
-    <button type="button" role="tab" id="recent-users-tab" aria-controls="recent-users" aria-selected="false">کاربران</button>
-    <button type="button" role="tab" id="recent-subs-tab" aria-controls="recent-subs" aria-selected="false">اشتراک‌ها</button>
+  <div class="workspace-panel-title mb-3">
+    <div><h3 class="dashboard-card-title mb-1">فعالیت‌های اخیر</h3><span class="kpi-sub">آخرین رویدادهای ثبت‌شده در پلتفرم</span></div>
+    <span class="activity-live-label"><i class="bi bi-clock-history" aria-hidden="true"></i> به ترتیب جدیدترین</span>
   </div>
-  <div class="workspace-tabpanel" id="recent-tickets" role="tabpanel" aria-labelledby="recent-tickets-tab">
+  <div class="workspace-tabs activity-tabs" role="tablist" aria-label="نوع فعالیت">
+    <button type="button" role="tab" id="recent-tickets-tab" aria-controls="recent-tickets" aria-selected="true"><i class="bi bi-ticket-detailed" aria-hidden="true"></i> تیکت‌ها</button>
+    <button type="button" role="tab" id="recent-users-tab" aria-controls="recent-users" aria-selected="false"><i class="bi bi-person-plus" aria-hidden="true"></i> کاربران</button>
+    <button type="button" role="tab" id="recent-subs-tab" aria-controls="recent-subs" aria-selected="false"><i class="bi bi-credit-card" aria-hidden="true"></i> اشتراک‌ها</button>
+  </div>
+  <div class="workspace-tabpanel activity-panel" id="recent-tickets" role="tabpanel" aria-labelledby="recent-tickets-tab">
     {% for t in recent_tickets %}
-      <a class="fp-list-item" href="{% url 'platform_admin:ticket_detail' t.pk %}"><span><strong>{{ t.gym.name }}</strong><small class="d-block cell-sub">{{ t.get_request_type_display }}</small></span><span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span></a>
-    {% empty %}<div class="activity-empty">تیکتی ثبت نشده است.</div>{% endfor %}
-    <a class="btn btn-soft btn-sm mt-2" href="{% url 'platform_admin:tickets_list' %}">همه تیکت‌ها <i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+      <a class="activity-row" href="{% url 'platform_admin:ticket_detail' t.pk %}">
+        <span class="activity-icon activity-icon-ticket"><i class="bi bi-chat-square-text" aria-hidden="true"></i></span>
+        <span class="activity-copy"><strong>{{ t.gym.name }}</strong><small>{{ t.get_request_type_display }}</small></span>
+        <span class="activity-meta"><span class="badge badge-{{ t.status }}">{{ t.get_status_display }}</span><time datetime="{{ t.created_at|date:'c' }}">{{ t.created_at|jalali:"%Y/%m/%d %H:%M" }}</time></span>
+        <i class="bi bi-chevron-left activity-arrow" aria-hidden="true"></i>
+      </a>
+    {% empty %}<div class="activity-empty"><i class="bi bi-inbox" aria-hidden="true"></i><span>تیکتی ثبت نشده است.</span></div>{% endfor %}
+    <a class="btn btn-soft btn-sm activity-all" href="{% url 'platform_admin:tickets_list' %}">همه تیکت‌ها <i class="bi bi-arrow-left" aria-hidden="true"></i></a>
   </div>
-  <div class="workspace-tabpanel" id="recent-users" role="tabpanel" aria-labelledby="recent-users-tab">
+  <div class="workspace-tabpanel activity-panel" id="recent-users" role="tabpanel" aria-labelledby="recent-users-tab">
     {% for u in recent_users %}
-      <a class="fp-list-item" href="{% url 'platform_admin:user_detail' u.pk %}"><span><strong>{{ u.full_name|default:u }}</strong><small class="d-block cell-sub" dir="ltr">{{ u.phone_number|default:u.username }}</small></span><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
-    {% empty %}<div class="activity-empty">کاربری ثبت نشده است.</div>{% endfor %}
-    <a class="btn btn-soft btn-sm mt-2" href="{% url 'platform_admin:users_list' %}">همه کاربران <i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+      <a class="activity-row" href="{% url 'platform_admin:user_detail' u.pk %}">
+        <span class="activity-icon activity-icon-user"><i class="bi bi-person-check" aria-hidden="true"></i></span>
+        <span class="activity-copy"><strong>{{ u.full_name|default:u }}</strong><small dir="ltr">{{ u.phone_number|default:u.username|default:"—" }}</small></span>
+        <span class="activity-meta"><span class="badge {% if u.is_active %}badge-active{% else %}badge-muted{% endif %}">{% if u.is_active %}فعال{% else %}غیرفعال{% endif %}</span><time datetime="{{ u.created_at|date:'c' }}">{{ u.created_at|jalali:"%Y/%m/%d %H:%M" }}</time></span>
+        <i class="bi bi-chevron-left activity-arrow" aria-hidden="true"></i>
+      </a>
+    {% empty %}<div class="activity-empty"><i class="bi bi-people" aria-hidden="true"></i><span>کاربری ثبت نشده است.</span></div>{% endfor %}
+    <a class="btn btn-soft btn-sm activity-all" href="{% url 'platform_admin:users_list' %}">همه کاربران <i class="bi bi-arrow-left" aria-hidden="true"></i></a>
   </div>
-  <div class="workspace-tabpanel" id="recent-subs" role="tabpanel" aria-labelledby="recent-subs-tab">
+  <div class="workspace-tabpanel activity-panel" id="recent-subs" role="tabpanel" aria-labelledby="recent-subs-tab">
     {% for s in recent_subs %}
-      <div class="fp-list-item"><span><strong>{{ s.user }}</strong><small class="d-block cell-sub">{{ s.plan.name }}</small></span><span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span></div>
-    {% empty %}<div class="activity-empty">اشتراکی ثبت نشده است.</div>{% endfor %}
-    <a class="btn btn-soft btn-sm mt-2" href="{% url 'platform_admin:subscriptions_list' %}">همه اشتراک‌ها <i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+      <a class="activity-row" href="{% url 'platform_admin:history_detail' 'subscriptions' s.pk %}">
+        <span class="activity-icon activity-icon-sub"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+        <span class="activity-copy"><strong>{{ s.user }}</strong><small>{{ s.plan.name }}</small></span>
+        <span class="activity-meta"><span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span><time datetime="{{ s.created_at|date:'c' }}">{{ s.created_at|jalali:"%Y/%m/%d %H:%M" }}</time></span>
+        <i class="bi bi-chevron-left activity-arrow" aria-hidden="true"></i>
+      </a>
+    {% empty %}<div class="activity-empty"><i class="bi bi-credit-card" aria-hidden="true"></i><span>اشتراکی ثبت نشده است.</span></div>{% endfor %}
+    <a class="btn btn-soft btn-sm activity-all" href="{% url 'platform_admin:subscriptions_list' %}">همه اشتراک‌ها <i class="bi bi-arrow-left" aria-hidden="true"></i></a>
   </div>
 </section>
 {{ chart|json_script:"chart-data" }}

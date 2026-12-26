@@ -51,7 +51,9 @@ def admission_terms(gym, sport_id, gender, at=None, lock=False):
 
 
 def access_is_unit_scoped(access):
-    return bool(access and access.role != "owner" and Gym.objects.filter(pk=access.gym_id, sport_units_enabled=True).exists())
+    return bool(access and access.role != "owner" and (
+        access.onboarding_unit_scope or Gym.objects.filter(pk=access.gym_id, sport_units_enabled=True).exists()
+    ))
 
 
 def scoped_units(user, gym_id):
@@ -62,6 +64,8 @@ def scoped_units(user, gym_id):
         return GymSportUnit.objects.none()
     if not access_is_unit_scoped(access):
         return None
+    if not Gym.objects.filter(pk=gym_id, sport_units_enabled=True).exists():
+        return GymSportUnit.objects.none()
     return access.sport_units.filter(gym_id=gym_id, is_active=True)
 
 
@@ -112,7 +116,8 @@ def unit_payload(u, *, at=None, staff=False, finance=False):
     row["day_overrides"] = [{k: d.get(k) for k in ("weekday", "is_closed", "open_time", "close_time")} for d in u.day_overrides]
     row["quiet_day_windows"] = [{k: d.get(k) for k in ("weekday", "slot", "start_time", "end_time")} for d in u.quiet_day_windows]
     if staff:
-        row.update(is_active=u.is_active, manager_name=u.manager_name, manager_phone=u.manager_phone)
+        row.update(is_active=u.is_active, owner_setup_pending=u.owner_setup_pending,
+                   manager_name=u.manager_name, manager_phone=u.manager_phone)
     if finance:
         row.update(visit_price=u.visit_price, quiet_price_1=u.quiet_price_1, quiet_price_2=u.quiet_price_2)
     return row

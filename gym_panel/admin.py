@@ -10,6 +10,15 @@ class StaffPermissionInline(admin.TabularInline):
     model = StaffPermission
     extra = 0
 
+    def has_add_permission(self, request, obj=None):
+        return not (obj and obj.permission_team_id) and super().has_add_permission(request,obj)
+
+    def has_change_permission(self, request, obj=None):
+        return not (obj and obj.permission_team_id) and super().has_change_permission(request,obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return not (obj and obj.permission_team_id) and super().has_delete_permission(request,obj)
+
 
 @admin.register(GymCustomer)
 class GymCustomerAdmin(admin.ModelAdmin):
@@ -49,6 +58,10 @@ class GymStaffAccessAdmin(admin.ModelAdmin):
     search_fields = ("user__username", "user__phone_number", "user__full_name", "employee_number")
     autocomplete_fields = ("user", "gym")
     inlines = [StaffPermissionInline]
+    readonly_fields = ("permission_team",)
+
+    def get_readonly_fields(self, request, obj=None):
+        return self.readonly_fields + (("user","gym","role","use_role_defaults") if obj and obj.permission_team_id else ())
 
 
 class GymTicketMessageInline(admin.TabularInline):

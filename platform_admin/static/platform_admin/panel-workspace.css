@@ -248,3 +248,30 @@ body {font-size:14px;line-height:1.75;transition:none}
 .article-tag-choices label {height:auto;white-space:normal;word-break:normal}
 @media(max-width:1199.98px) {.dashboard-operation-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:360px) {.dashboard-operation-grid {grid-template-columns:minmax(0,1fr)}}
+
+
+/* Recent activities: separate icon, subject, state and actual event time. */
+.activity-live-label {display:flex;align-items:center;gap:.45rem;color:var(--fp-muted);font-size:.76rem}
+.activity-tabs {display:flex;gap:.4rem;flex-wrap:wrap}
+.activity-tabs [role=tab] {display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:40px}
+.activity-panel {padding-top:.4rem}
+.activity-row {display:grid;grid-template-columns:42px minmax(0,1fr) minmax(112px,auto) 14px;align-items:center;gap:.75rem;min-height:67px;padding:.65rem .4rem;border-bottom:1px solid var(--fp-border);text-decoration:none;color:var(--fp-text);border-radius:8px}
+.activity-row:hover,.activity-row:focus-visible {background:var(--fp-surface-2);color:var(--fp-text)}
+.activity-icon {display:grid;place-items:center;width:42px;height:42px;background:var(--fp-surface-2);border:1px solid var(--fp-border);border-radius:11px;font-size:1.13rem;color:var(--fp-primary)}
+.activity-copy {min-width:0;display:grid;gap:.25rem;overflow-wrap:anywhere}
+.activity-copy strong {font-weight:750;font-size:.88rem;line-height:1.5}
+.activity-copy small {font-size:.74rem;line-height:1.7;color:var(--fp-muted);text-align:right}
+.activity-meta {display:flex;align-items:flex-end;flex-direction:column;gap:.35rem;min-width:0}
+.activity-meta time {font-size:.69rem;color:var(--fp-muted);font-variant-numeric:tabular-nums;white-space:nowrap;direction:ltr}
+.activity-arrow {color:var(--fp-muted);font-size:.75rem}
+.activity-all {margin-top:.85rem;display:inline-flex;align-items:center;gap:.4rem}
+.activity-panel .activity-empty {display:grid;justify-items:center;gap:.5rem;padding:1.8rem 1rem}
+.activity-panel .activity-empty>i {font-size:1.6rem;color:var(--fp-muted)}
+@media(max-width:480px) {
+  .activity-row {grid-template-columns:34px minmax(0,1fr) auto;gap:.5rem;padding:.65rem .15rem}
+  .activity-icon {width:34px;height:34px;font-size:1rem}
+  .activity-arrow {display:none}
+  .activity-copy strong {font-size:.79rem}
+  .activity-meta time {font-size:.61rem}
+  .activity-meta .badge {font-size:.65rem}
+}

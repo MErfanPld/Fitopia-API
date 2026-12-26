@@ -46,7 +46,7 @@ class StaffSportUnitPayloadSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GymSportUnit
-        fields = ("id", "sport_id", "sport_name", "gender", "is_active", "is_open_now",
+        fields = ("id", "sport_id", "sport_name", "gender", "is_active", "owner_setup_pending", "is_open_now",
                   "work_days", "open_time", "close_time", "day_overrides", "manager_name", "manager_phone",
                   "session_price", "monthly_price", "quarterly_price", "yearly_price",
                   "visit_price", "quiet_start_1", "quiet_end_1", "quiet_price_1", "quiet_start_2", "quiet_end_2",

@@ -44,6 +44,8 @@ class GymStaffAccess(models.Model):
     is_active = models.BooleanField(default=True, verbose_name="فعال")
     # False + no rows means explicitly no permissions, rather than inheriting role defaults.
     use_role_defaults = models.BooleanField(default=True)
+    permission_team = models.ForeignKey("GymPermissionTeam", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="members", verbose_name="گروه مجوزها")
     sport_units = models.ManyToManyField("gym.GymSportUnit", blank=True, related_name="staff_accesses", verbose_name="بخش‌های مجاز")
     start_date = models.DateField(null=True, blank=True, verbose_name="تاریخ شروع")
     end_date = models.DateField(null=True, blank=True, verbose_name="تاریخ پایان")
@@ -53,6 +55,10 @@ class GymStaffAccess(models.Model):
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
     onboarding_password_set_at = models.DateTimeField(null=True, blank=True)
     profile_completed_at = models.DateTimeField(null=True, blank=True)
+    units_completed_at = models.DateTimeField(null=True, blank=True)
+    employees_completed_at = models.DateTimeField(null=True, blank=True)
+    # New staff assigned before platform activation cannot inherit broad legacy access.
+    onboarding_unit_scope = models.BooleanField(default=False, editable=False)
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
 
     class Meta:
@@ -344,3 +350,5 @@ from .coach_models import (  # noqa: E402,F401
     SupplementItem,
     StudentMonthlyStat,
 )
+
+from .permission_team_models import GymPermissionTeam  # noqa: E402,F401

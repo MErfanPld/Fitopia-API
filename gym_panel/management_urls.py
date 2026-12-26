@@ -2,6 +2,7 @@ from django.urls import path
 from . import management_views as v
 from tokens import staff_views as token_staff
 from .fitopia_views import FitopiaVisitsView, FitopiaSettlementsView
+from .permission_team_views import PermissionTeamListCreateView, PermissionTeamDetailView
 from .payout_views import OwnerPayoutBankView, OwnerPayoutReceiptView
 
 urlpatterns = [
@@ -17,6 +18,8 @@ urlpatterns = [
     path("gyms/<int:gym_id>/members/", v.CustomerExpandedListCreateView.as_view()),
     path("gyms/<int:gym_id>/members/<int:pk>/", v.CustomerExpandedDetailView.as_view()),
     path("gyms/<int:gym_id>/single-sessions/", v.SingleSessionListCreateView.as_view()),
+    path("gyms/<int:gym_id>/permission-teams/", PermissionTeamListCreateView.as_view(), name="gym-permission-teams"),
+    path("gyms/<int:gym_id>/permission-teams/<int:pk>/", PermissionTeamDetailView.as_view(), name="gym-permission-team-detail"),
     path("gyms/<int:gym_id>/employees/", v.EmployeeListCreateView.as_view()),
     path("gyms/<int:gym_id>/employees/<int:pk>/", v.EmployeeDetailView.as_view()),
     path("gyms/<int:gym_id>/employees/<int:pk>/permissions/", v.EmployeePermissionsView.as_view()),

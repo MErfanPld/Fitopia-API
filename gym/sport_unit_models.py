@@ -12,6 +12,7 @@ class GymSportUnit(models.Model):
     sport = models.ForeignKey("gym.Sport", on_delete=models.PROTECT, related_name="gym_units", verbose_name="رشته")
     gender = models.CharField(max_length=6, choices=[("male", "آقایان"), ("female", "بانوان")], verbose_name="گروه")
     is_active = models.BooleanField(default=True, verbose_name="فعال")
+    owner_setup_pending = models.BooleanField(default=False, editable=False, verbose_name="درخواست راه‌اندازی مالک")
     work_days = models.CharField(max_length=20, blank=True, default="", validators=[RegexValidator(r"^(?:[0-6](?:,[0-6])*)?$", "کد روزها نامعتبر است.")], verbose_name="روزهای کاری")
     open_time = models.TimeField(null=True, blank=True, verbose_name="شروع کار")
     close_time = models.TimeField(null=True, blank=True, verbose_name="پایان کار")

@@ -138,6 +138,8 @@ def unit_edit(request, pk, unit_id=None):
                 saved = form.save(commit=False)
                 saved.gym = locked_gym
                 saved.full_clean()
+                if locked_gym.sport_units_enabled and saved.is_active:
+                    saved.owner_setup_pending = False
                 saved.save()
                 # Keep the global union for plan configuration/older read clients.
                 if locked_gym.sport_units_enabled:
@@ -182,6 +184,8 @@ def unit_activate(request, pk):
         if missing:
             messages.error(request, f"{len(missing)} کارمند فعال هنوز بخش ورزشی مجاز ندارد. ابتدا دسترسی‌ها را مشخص کنید.")
             return redirect("platform_admin:gym_units", pk=pk)
+        # The platform has explicitly approved and priced these active units.
+        gym.sport_units.filter(pk__in=ids).update(owner_setup_pending=False)
         gym.sport_units_enabled = True
         gym.save(update_fields=["sport_units_enabled"])
         gym.sports.add(*(unit.sport_id for unit in active_units))

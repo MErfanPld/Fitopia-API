@@ -176,6 +176,11 @@ class StaffAccessSerializer(serializers.ModelSerializer):
     effective_permissions = serializers.SerializerMethodField()
     use_role_defaults = serializers.SerializerMethodField()
     unit_scoped = serializers.SerializerMethodField()
+    permission_team_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    permission_team_name = serializers.CharField(source="permission_team.name", read_only=True, allow_null=True)
+    permission_mode = serializers.ChoiceField(choices=["default","custom","team"],required=False,write_only=True)
+    custom_permission_codes = serializers.ListField(child=serializers.ChoiceField(choices=[x[0] for x in StaffPermission.CODE_CHOICES]),
+        required=False,allow_empty=True,max_length=len(StaffPermission.CODE_CHOICES),write_only=True)
     sport_unit_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, write_only=True, max_length=100)
     user_phone = serializers.CharField(source="user.phone_number", read_only=True)
     username = serializers.CharField(required=False, allow_blank=True, write_only=True)
@@ -192,6 +197,7 @@ class StaffAccessSerializer(serializers.ModelSerializer):
             "id", "user", "username", "login_username", "user_phone", "user_full_name", "gym", "role",
             "is_active", "start_date", "end_date", "employee_number", "permission_codes",
             "effective_permissions", "use_role_defaults", "unit_scoped", "sport_unit_ids", "created_at",
+            "permission_team_id","permission_team_name","permission_mode","custom_permission_codes",
             "password", "phone_number", "full_name", "gender",
         ]
         read_only_fields = ["gym", "created_at"]
@@ -215,18 +221,55 @@ class StaffAccessSerializer(serializers.ModelSerializer):
         # New employee role must be explicit or limited to staff; never default to owner.
         if self.instance is None:
             attrs.setdefault("role", "staff")
-            if attrs.get("user") and (attrs["user"].is_superuser or attrs["user"].is_staff):
+            if attrs.get("user") and (attrs["user"].is_superuser or attrs["user"].is_staff or not attrs["user"].is_active):
                 raise serializers.ValidationError({"user": "حساب مدیریت پلتفرم قابل افزودن نیست."})
-        if "sport_unit_ids" in attrs:
-            from gym.models import GymSportUnit
-            gym_id = self.context["view"].kwargs["gym_id"]
-            units = attrs["sport_unit_ids"]
-            if len(units) != len(set(units)):
-                raise serializers.ValidationError({"sport_unit_ids": "واحد تکراری مجاز نیست."})
-            if GymSportUnit.objects.filter(gym_id=gym_id, id__in=units, is_active=True).count() != len(units):
-                raise serializers.ValidationError({"sport_unit_ids": "واحد باید فعال و متعلق به این باشگاه باشد."})
-            if units and attrs.get("role", getattr(self.instance, "role", "staff")) == "owner":
-                raise serializers.ValidationError({"sport_unit_ids": "مالک به همه واحدها دسترسی دارد."})
+        from gym.models import Gym, GymSportUnit
+        from .permission_teams import active_team, gym_owner_setup_in_progress
+        gym_id=self.context["view"].kwargs["gym_id"]
+        gym=Gym.objects.get(pk=gym_id)
+        role=attrs.get("role",getattr(self.instance,"role","staff"))
+        mode=attrs.get("permission_mode")
+        team_id=attrs.get("permission_team_id")
+        custom=attrs.get("custom_permission_codes",[])
+        if mode is None and ("permission_team_id" in attrs or "custom_permission_codes" in attrs):
+            raise serializers.ValidationError({"permission_mode":"روش تخصیص مجوز را انتخاب کنید."})
+        if mode:
+            if role=="owner" and mode!="default":
+                raise serializers.ValidationError({"permission_mode":"مالک همواره تمام مجوزها را دارد."})
+            if len(custom)!=len(set(custom)):
+                raise serializers.ValidationError({"custom_permission_codes":"مجوز تکراری مجاز نیست."})
+            if mode=="team":
+                if not team_id or custom:
+                    raise serializers.ValidationError({"permission_team_id":"یک گروه فعال بدون مجوز سفارشی انتخاب کنید."})
+                self.selected_team=active_team(gym_id,team_id)
+            elif team_id or (mode=="default" and custom):
+                raise serializers.ValidationError({"permission_mode":"روش تخصیص و مجوزها هم‌خوانی ندارند."})
+        from .permissions import get_staff_access
+        actor_access=get_staff_access(self.context["request"].user,gym_id)
+        actor_is_owner=bool(actor_access and actor_access.role=="owner")
+        onboarding=gym_owner_setup_in_progress(gym)
+        # A draft owner-created unit can be assigned only by the owner and
+        # only before explicit activation. It never grants access before admin
+        # approval; scoped_units filters inactive units at runtime.
+        rows=list(GymSportUnit.objects.filter(gym_id=gym_id))
+        pending=any(getattr(row,"owner_setup_pending",False) for row in rows)
+        allowed={row.pk for row in rows if row.is_active or (
+            not gym.sport_units_enabled and actor_is_owner and getattr(row,"owner_setup_pending",False))}
+        explicit_selection="sport_unit_ids" in attrs
+        if explicit_selection:
+            units=attrs["sport_unit_ids"]
+            if len(units)!=len(set(units)):
+                raise serializers.ValidationError({"sport_unit_ids":"واحد تکراری مجاز نیست."})
+            if not set(units)<=allowed:
+                raise serializers.ValidationError({"sport_unit_ids":"واحد فعال یا آماده‌سازی مجاز متعلق به این باشگاه انتخاب کنید."})
+            if units and role=="owner":
+                raise serializers.ValidationError({"sport_unit_ids":"مالک به همه واحدها دسترسی دارد."})
+        else:
+            units=list(self.instance.sport_units.values_list("pk",flat=True)) if self.instance else []
+        active=attrs.get("is_active",getattr(self.instance,"is_active",True))
+        requires_units=gym.sport_units_enabled or bool(getattr(self.instance,"onboarding_unit_scope",False)) or ((pending or onboarding) and (self.instance is None or explicit_selection))
+        if role!="owner" and active and requires_units and not (set(units)&allowed):
+            raise serializers.ValidationError({"sport_unit_ids":"برای کارمند فعال حداقل یک واحد ورزشی مجاز انتخاب کنید."})
         account_keys = ("password", "phone_number", "username", "full_name", "gender")
         wants_account = any(attrs.get(k) for k in account_keys)
         if self.instance is not None:
@@ -263,7 +306,11 @@ class StaffAccessSerializer(serializers.ModelSerializer):
         from django.db import transaction
         from users.models import User
 
+        from .permission_teams import set_assignment
         unit_ids = validated_data.pop("sport_unit_ids", None)
+        mode=validated_data.pop("permission_mode",None)
+        validated_data.pop("permission_team_id",None)
+        codes=validated_data.pop("custom_permission_codes",[])
         account = {k: validated_data.pop(k, None) for k in ("password", "phone_number", "username", "full_name", "gender")}
         with transaction.atomic():
             if not validated_data.get("user"):
@@ -275,21 +322,33 @@ class StaffAccessSerializer(serializers.ModelSerializer):
             access = super().create(validated_data)
             if unit_ids is not None:
                 access.sport_units.set(unit_ids)
+            if mode:
+                set_assignment(access,mode,codes,getattr(self,"selected_team",None))
             return access
 
     def update(self, instance, validated_data):
+        from .permission_teams import set_assignment
         unit_ids = validated_data.pop("sport_unit_ids", None)
+        mode=validated_data.pop("permission_mode",None)
+        validated_data.pop("permission_team_id",None)
+        codes=validated_data.pop("custom_permission_codes",[])
         instance = super().update(instance, validated_data)
         if instance.role == "owner":
             instance.sport_units.clear()
         elif unit_ids is not None:
             instance.sport_units.set(unit_ids)
+        if instance.role=="owner" and instance.permission_team_id:
+            set_assignment(instance,"default")
+        elif mode:
+            set_assignment(instance,mode,codes,getattr(self,"selected_team",None))
         return instance
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data["username"] = instance.user.username  # سازگاری با کلاینت‌های قبلی (read)
-        data["sport_unit_ids"] = sorted(instance.sport_units.filter(is_active=True).values_list("id", flat=True))
+        data["sport_unit_ids"] = sorted(unit.pk for unit in instance.sport_units.all()
+            if unit.gym_id==instance.gym_id and (unit.is_active or (
+                not instance.gym.sport_units_enabled and getattr(unit,"owner_setup_pending",False))))
         return data
 
     def get_permission_codes(self, obj):
@@ -313,8 +372,9 @@ class StaffAccessSerializer(serializers.ModelSerializer):
 class StaffPermissionAssignSerializer(serializers.Serializer):
     codes = serializers.ListField(
         child=serializers.ChoiceField(choices=[x[0] for x in StaffPermission.CODE_CHOICES]),
-        allow_empty=True, max_length=len(StaffPermission.CODE_CHOICES),
+        allow_empty=True, max_length=len(StaffPermission.CODE_CHOICES), required=False, default=list,
     )
+    permission_team_id = serializers.IntegerField(required=False,min_value=1,allow_null=True)
     use_role_defaults = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs):
@@ -322,6 +382,10 @@ class StaffPermissionAssignSerializer(serializers.Serializer):
             raise serializers.ValidationError({"codes": "مجوز تکراری مجاز نیست."})
         if attrs["use_role_defaults"] and attrs["codes"]:
             raise serializers.ValidationError({"codes": "حالت پیش‌فرض نقش با مجوز سفارشی هم‌زمان مجاز نیست."})
+        if attrs.get("permission_team_id") and (attrs["use_role_defaults"] or attrs["codes"]):
+            raise serializers.ValidationError({"permission_team_id":"تخصیص گروه با حالت پیش‌فرض یا مجوز سفارشی هم‌زمان مجاز نیست."})
+        if "codes" not in self.initial_data and not attrs.get("permission_team_id"):
+            raise serializers.ValidationError({"codes":"در حالت انفرادی باید فهرست مجوزها مشخص شود."})
         return attrs
 
 

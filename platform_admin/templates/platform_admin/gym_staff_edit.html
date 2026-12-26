@@ -10,6 +10,7 @@
 <div class="form-grid">{% include "platform_admin/_field.html" with field=metadata.full_name %}{% include "platform_admin/_field.html" with field=metadata.password %}</div>
 </div>
 <div class="form-section"><div class="form-section-title"><i class="bi bi-shield-lock"></i> مجوزها و واحدهای ورزشی</div>
+{% if access.permission_team_id %}<p class="form-text">گروه مجوزها: {{ access.permission_team.name }}. تغییر مجوزهای اختصاصی در این فرم، کارمند را از گروه جدا می‌کند.</p>{% endif %}
 {% include "platform_admin/_membership_fields.html" %}
 </div>
 <div class="form-actions"><button class="btn btn-fp">ذخیره دسترسی</button></div>

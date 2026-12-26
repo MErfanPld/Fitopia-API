@@ -407,7 +407,9 @@ class GymForm(forms.ModelForm):
                 self.fields[name].disabled=True
         self.fields["staff_password"].help_text = "فقط برای حساب جدید. رمز حساب موجود از این فرم قابل تغییر نیست."
         if self.instance.pk:
-            self.fields["staff_units"].queryset = self.instance.sport_units.filter(is_active=True).select_related("sport").order_by("sport__name","gender")
+            assignable=[unit.pk for unit in self.instance.sport_units.all() if unit.is_active or (
+                not self.instance.sport_units_enabled and getattr(unit,"owner_setup_pending",False))]
+            self.fields["staff_units"].queryset = self.instance.sport_units.filter(pk__in=assignable).select_related("sport").order_by("sport__name","gender")
             for win in self.instance.peak_windows.filter(weekday__isnull=True).order_by("pk"):
                 group = "women" if win.gender == "female" else "men"
                 if win.slot in (1, 2):
@@ -720,8 +722,10 @@ class GymForm(forms.ModelForm):
             staff_units = cleaned.get("staff_units")
             if role == "owner" and staff_units:
                 self.add_error("staff_units","مالک به همه واحدها دسترسی دارد؛ انتخاب واحد لازم نیست.")
-            if self.instance.pk and self.instance.sport_units_enabled and role and role!="owner" and not staff_units:
-                self.add_error("staff_units","برای کارمند فعال حداقل یک واحد ورزشی فعال انتخاب کنید.")
+            from gym_panel.permission_teams import gym_owner_setup_in_progress
+            pending=self.instance.pk and gym_owner_setup_in_progress(self.instance)
+            if self.instance.pk and (self.instance.sport_units_enabled or pending) and role and role!="owner" and not staff_units:
+                self.add_error("staff_units","برای کارمند فعال حداقل یک واحد ورزشی مجاز انتخاب کنید.")
         return cleaned
 
     def _create_inline_sports(self):
@@ -783,10 +787,15 @@ class GymForm(forms.ModelForm):
             # second inline registration from silently changing permissions.
             raise forms.ValidationError("این کاربر از قبل به باشگاه متصل است؛ از ویرایش دسترسی استفاده کنید.")
         units = self.cleaned_data.get("staff_units")
-        if access.role != "owner" and gym.sport_units_enabled and not units:
-            raise forms.ValidationError("برای کارمند فعال حداقل یک واحد ورزشی فعال انتخاب کنید.")
+        from gym_panel.permission_teams import gym_owner_setup_in_progress
+        pending=gym_owner_setup_in_progress(gym)
+        if access.role != "owner" and (gym.sport_units_enabled or pending) and not units:
+            raise forms.ValidationError("برای کارمند فعال حداقل یک واحد ورزشی مجاز انتخاب کنید.")
         if units:
             access.sport_units.set(units)
+        if (hasattr(access,"onboarding_unit_scope") and access.role!="owner" and not gym.sport_units_enabled and pending and units):
+            access.onboarding_unit_scope=True
+            access.save(update_fields=["onboarding_unit_scope"])
         if not user.is_staff_user:
             # This flag enables only the role-scoped gym panel and is an
             # explicit consequence of attaching the account; never change

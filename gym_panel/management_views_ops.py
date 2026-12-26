@@ -89,7 +89,7 @@ class EmployeeListCreateView(generics.ListCreateAPIView):
         gym_id = self.kwargs["gym_id"]
         _gym_or_403(self.request.user, gym_id)
         _require_perm(self.request.user, gym_id, "employee.view")
-        return GymStaffAccess.objects.filter(gym_id=gym_id).select_related("user").prefetch_related("permissions")
+        return GymStaffAccess.objects.filter(gym_id=gym_id).select_related("user","gym","permission_team").prefetch_related("permissions","sport_units")
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
@@ -98,8 +98,14 @@ class EmployeeListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         from django.db import IntegrityError
+        from .permission_teams import assignment_codes, gym_owner_setup_in_progress
         gym, actor = self._employee_gym, self._employee_actor
-        _guard_employee_change(actor, new_role=serializer.validated_data["role"])
+        data=serializer.validated_data
+        mode=data.get("permission_mode")
+        if mode=="team" and actor.role!="owner":
+            raise PermissionDenied("تخصیص گروه مجوزها فقط توسط مالک انجام می‌شود.")
+        requested=assignment_codes(data["role"],mode,data.get("custom_permission_codes",[]),getattr(serializer,"selected_team",None)) if mode else None
+        _guard_employee_change(actor,new_role=data["role"],requested_codes=requested)
         if "sport_unit_ids" in serializer.validated_data and actor.role != "owner":
             raise PermissionDenied("تخصیص واحد ورزشی فقط توسط مالک انجام می‌شود.")
         existing_user = serializer.validated_data.get("user")
@@ -108,11 +114,19 @@ class EmployeeListCreateView(generics.ListCreateAPIView):
         try:
             with transaction.atomic():
                 access = serializer.save(gym=gym)
+                # The onboarding schema is added in its own additive
+                # migration. New staff with staged assignments must never
+                # fall back to broad legacy access before approval.
+                if (hasattr(access,"onboarding_unit_scope") and access.role!="owner"
+                    and gym_owner_setup_in_progress(gym)):
+                    access.onboarding_unit_scope=True
+                    access.save(update_fields=["onboarding_unit_scope"])
                 user = access.user
                 if not user.is_staff_user:
                     user.is_staff_user = True
                     user.save(update_fields=["is_staff_user"])
-                _audit(self.request.user, gym, "employee.create", access)
+                _audit(self.request.user, gym, "employee.create", access,
+                       {"permission_team_id":access.permission_team_id,"codes":list(access.permissions.values_list("code",flat=True))})
         except IntegrityError:
             raise ValidationError({"user": "حساب کاربری یا دسترسی قبلاً ثبت شده است."})
 
@@ -127,7 +141,7 @@ class EmployeeDetailView(generics.RetrieveUpdateDestroyAPIView):
         _gym_or_403(self.request.user, gym_id)
         if self.request.method in ("GET", "HEAD"):
             _require_perm(self.request.user, gym_id, "employee.view")
-        return GymStaffAccess.objects.filter(gym_id=gym_id).select_related("user").prefetch_related("permissions")
+        return GymStaffAccess.objects.filter(gym_id=gym_id).select_related("user","gym","permission_team").prefetch_related("permissions","sport_units")
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):
@@ -135,8 +149,15 @@ class EmployeeDetailView(generics.RetrieveUpdateDestroyAPIView):
         return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
-        _guard_employee_change(self._employee_actor, target_access=serializer.instance,
-                               new_role=serializer.validated_data.get("role"))
+        from .permission_teams import assignment_codes
+        actor=self._employee_actor
+        data=serializer.validated_data
+        mode=data.get("permission_mode")
+        if mode and actor.role!="owner" and (mode=="team" or serializer.instance.permission_team_id):
+            raise PermissionDenied("تغییر گروه مجوزها فقط توسط مالک انجام می‌شود.")
+        requested=assignment_codes(data.get("role",serializer.instance.role),mode,data.get("custom_permission_codes",[]),
+                                   getattr(serializer,"selected_team",None)) if mode else None
+        _guard_employee_change(actor,target_access=serializer.instance,new_role=data.get("role"),requested_codes=requested)
         if "sport_unit_ids" in serializer.validated_data and self._employee_actor.role != "owner":
             raise PermissionDenied("تخصیص واحد ورزشی فقط توسط مالک انجام می‌شود.")
         if "user" in serializer.validated_data and (
@@ -144,7 +165,13 @@ class EmployeeDetailView(generics.RetrieveUpdateDestroyAPIView):
         ):
             raise ValidationError({"user": "تغییر کاربر یک دسترسی مجاز نیست."})
         access = serializer.save()
-        _audit(self.request.user, access.gym, "employee.update", access)
+        if (actor.role=="owner" and "sport_unit_ids" in data and not access.gym.sport_units_enabled
+            and hasattr(access,"onboarding_unit_scope") and access.role!="owner"
+            and any(getattr(unit,"owner_setup_pending",False) for unit in access.sport_units.all())):
+            access.onboarding_unit_scope=True
+            access.save(update_fields=["onboarding_unit_scope"])
+        _audit(self.request.user, access.gym, "employee.update", access,
+               {"permission_team_id":access.permission_team_id,"codes":list(access.permissions.values_list("code",flat=True))})
 
     @transaction.atomic
     def destroy(self, request, *args, **kwargs):
@@ -170,6 +197,8 @@ class EmployeePermissionsView(views.APIView):
             "codes": sorted(explicit_permission_codes(access)),
             "effective_permissions": sorted(effective_permission_codes(access)),
             "use_role_defaults": inherits_role_defaults(access),
+            "permission_team_id":access.permission_team_id,
+            "permission_team_name":access.permission_team.name if access.permission_team_id else None,
             "available_permissions": [{"code": c, "label": label} for c, label in StaffPermission.CODE_CHOICES if c in grantable],
         }
 
@@ -182,25 +211,25 @@ class EmployeePermissionsView(views.APIView):
 
     @transaction.atomic
     def put(self, request, gym_id, pk):
-        from .permissions import ROLE_DEFAULTS
+        from .permission_teams import active_team, assignment_codes, set_assignment
         gym, actor = _employee_actor(request, gym_id)
         access = get_object_or_404(GymStaffAccess.objects.select_for_update(), id=pk, gym_id=gym_id)
         ser = StaffPermissionAssignSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         codes = ser.validated_data["codes"]
         defaults = ser.validated_data["use_role_defaults"]
-        _guard_employee_change(actor, target_access=access,
-                               requested_codes=ROLE_DEFAULTS.get(access.role, set()) if defaults else codes)
-        if access.role == "owner":
+        team_id=ser.validated_data.get("permission_team_id")
+        if actor.role!="owner" and (team_id or access.permission_team_id):
+            raise PermissionDenied("تغییر گروه مجوزها فقط توسط مالک انجام می‌شود.")
+        team=active_team(gym_id,team_id) if team_id else None
+        mode="team" if team else ("default" if defaults else "custom")
+        _guard_employee_change(actor,target_access=access,requested_codes=assignment_codes(access.role,mode,codes,team))
+        if access.role=="owner":
             raise PermissionDenied("مالک همواره تمام مجوزهای باشگاه را دارد.")
-        access.permissions.all().delete()
-        access.use_role_defaults = defaults
-        access.save(update_fields=["use_role_defaults"])
-        StaffPermission.objects.bulk_create([
-            StaffPermission(staff_access=access, code=c) for c in codes
-        ])
-        _audit(request.user, gym, "employee.permissions", access,
-               {"codes": codes, "use_role_defaults": defaults})
+        set_assignment(access,mode,codes,team)
+        _audit(request.user,gym,"employee.permissions",access,
+               {"codes":list(access.permissions.values_list("code",flat=True)),"use_role_defaults":access.use_role_defaults,
+                "permission_team_id":access.permission_team_id})
         return Response(self._payload(access, actor))
 
 

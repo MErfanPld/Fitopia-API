@@ -15,6 +15,53 @@
   <div class="col-md-4"><div class="card-fp">جمع پرداخت‌های ثبت‌شده<h4 class="mt-2">{{ paid|money }}</h4></div></div>
   <div class="col-md-4"><div class="card-fp">مانده قابل پرداخت<h4 class="mt-2" dir="ltr">{{ balance|money }}</h4>{% if balance < 0 %}پرداخت بیشتر از سهم ثبت‌شده{% endif %}</div></div>
 </div>
+<section id="weekly-payment" class="card-fp mb-4" aria-labelledby="weekly-payment-heading" style="scroll-margin-top: 6rem">
+  <h3 id="weekly-payment-heading" class="card-title-fp">ثبت واریز / تسویه هفته</h3>
+  <p class="form-text">پس از انجام انتقال بانکی، دوره را انتخاب کنید و مبلغ و اطلاعات واقعی واریز را وارد کنید. رسید الزامی است؛ فیتوپیا انتقال وجه انجام نمی‌دهد. مبلغ باید با کل سهم قطعی همان دوره برابر باشد.</p>
+  {% if not payable_weeks %}
+    <div class="alert alert-info" role="status">در حال حاضر دوره بسته و پرداخت‌نشده با مبلغ مثبت وجود ندارد. دوره جاری پس از پایان سه‌شنبه قابل تسویه است؛ دوره‌های تسویه‌شده یا نیازمند تطبیق دوباره پرداخت نمی‌شوند. <a href="#weekly-periods">مشاهده وضعیت دوره‌ها</a></div>
+  {% elif not bank_ready %}
+    <div class="alert alert-warning">برای ثبت واریز جدید ابتدا کارت و شبای معتبر باشگاه را در بخش حساب بانکی ثبت کنید. اگر قبلاً پرداختی ثبت شده، با اطلاعات و رسید همان پرداخت می‌توانید آن را تطبیق دهید.</div>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data" id="weekly-payment-form">{% csrf_token %}
+    <fieldset {% if not payable_weeks %}disabled{% endif %}>
+      <div class="row g-3">
+        <div class="col-12">
+          <label for="weekly-period" class="form-label">دوره قابل تسویه *</label>
+          <select required name="period_start" id="weekly-period" class="form-select">
+            {% for week in payable_weeks %}<option value="{{ week.start|date:'Y-m-d' }}" {% if week.start|date:'Y-m-d' == selected_period %}selected{% endif %}>{{ week.start|jalali }} تا {{ week.end|jalali }} · مبلغ قطعی {{ week.total|money }} تومان</option>
+            {% empty %}<option value="">دوره قابل تسویه وجود ندارد</option>{% endfor %}
+          </select>
+          <div class="form-text">مبلغ قطعی در کنار هر دوره نمایش داده می‌شود. مبلغ واردشده باید دقیقاً با آن برابر باشد.</div>
+        </div>
+        <div class="col-md-6">
+          <label for="weekly-amount" class="form-label">مبلغ واقعی واریز (تومان) *</label>
+          <input required name="amount" id="weekly-amount" type="number" min="1" max="1000000000000000" step="1" inputmode="numeric" dir="ltr" class="form-control" autocomplete="off" placeholder="مثلاً ۲۰۰۰۰۰">
+        </div>
+        <div class="col-md-6">
+          <label for="weekly-reference" class="form-label">کد پیگیری واقعی *</label>
+          <input required name="reference" id="weekly-reference" maxlength="80" autocomplete="off" class="form-control" dir="ltr">
+        </div>
+        <div class="col-md-6">
+          <label for="weekly-paid-at" class="form-label">تاریخ و ساعت واقعی واریز *</label>
+          <input required name="paid_at" id="weekly-paid-at" dir="ltr" data-jdp autocomplete="off" placeholder="۱۴۰۴/۰۱/۰۱ ۱۲:۳۰" class="form-control">
+        </div>
+        <div class="col-md-6">
+          <label for="weekly-receipt" class="form-label">تصویر رسید بانکی *</label>
+          <input type="file" name="receipt" id="weekly-receipt" accept="image/jpeg,image/png" required class="form-control" aria-describedby="weekly-receipt-help">
+          <div class="form-text" id="weekly-receipt-help">PNG یا JPEG، حداکثر ۵ مگابایت؛ رسید فقط در دسترس افراد مجاز است.</div>
+        </div>
+        <div class="col-12">
+          <label for="weekly-note" class="form-label">توضیحات (اختیاری)</label>
+          <textarea name="note" id="weekly-note" maxlength="300" rows="2" class="form-control"></textarea>
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-fp" name="action" value="confirm_week">تأیید واریز و ثبت تسویه</button>
+        </div>
+      </div>
+    </fieldset>
+  </form>
+</section>
 <div class="row g-3 mb-4">
   <div class="col-lg-6">
     <form method="post" class="card-fp">{% csrf_token %}
@@ -54,7 +101,7 @@
   {% if finances.unallocated_paid %}<p class="small mt-3">پرداخت‌های بدون تخصیص هفتگی: {{ finances.unallocated_paid|money }} تومان. برای تطبیق، از همان کد پیگیری و تاریخ پرداخت قبلی استفاده کنید؛ انتقال مجدد لازم نیست.</p>{% endif %}
   {% if finances.amount_unreconciled %}<p class="text-warning small">سوابق نیازمند تطبیق: {{ finances.amount_unreconciled|money }} تومان. پرداخت مجدد خودکار ممنوع است.</p>{% endif %}
 </div>
-<div class="card-fp mb-4">
+<div class="card-fp mb-4" id="weekly-periods">
   <div class="card-title-fp">تسویه هفتگی، چهارشنبه تا سه‌شنبه</div>
   <p class="form-text">فقط مبلغ واریزشده واقعی را ثبت یا پرداخت قبلی را به دوره متصل کنید. این سامانه انتقال وجه انجام نمی‌دهد.</p>
   <div class="table-scroll"><table class="table-modern stack">
@@ -75,16 +122,8 @@
         {% if week.status == 'settled' %}تأییدشده · {{ week.settlement.confirmed_at|jalali:"%Y/%m/%d %H:%M" }} {% if week.settlement.payout.evidence %}<a href="{% url 'platform_admin:gym_payout_receipt' gym.pk week.settlement.payout.pk %}">رسید</a>{% else %}<small>سابقه قدیمی بدون رسید</small>{% endif %}
         {% elif week.status == 'unreconciled' %}<span class="text-warning">نیازمند تطبیق · پرداخت مجدد ممنوع</span>
         {% elif week.finished and week.total > 0 %}
-        <details><summary class="small">ثبت / تطبیق پرداخت هفته · موعد {{ week.due_date|jalali }}</summary>
-          <form method="post" enctype="multipart/form-data" class="mt-2">{% csrf_token %}
-            <input type="hidden" name="period_start" value="{{ week.start|date:'Y-m-d' }}">
-            <input type="hidden" name="amount" value="{{ week.total|unlocalize }}">
-            <label class="form-label small">کد پیگیری واقعی<input required name="reference" maxlength="80" autocomplete="off" class="form-control form-control-sm"></label>
-            <label class="form-label small">تاریخ و ساعت واقعی<input required name="paid_at" dir="ltr" data-jdp autocomplete="off" placeholder="۱۴۰۴/۰۱/۰۱ ۱۲:۳۰" class="form-control form-control-sm"></label>
-            <label class="form-label small">تصویر رسید واقعی<input type="file" name="receipt" accept="image/jpeg,image/png" required class="form-control form-control-sm"></label>
-            <button class="btn btn-fp btn-sm" name="action" value="confirm_week">تأیید واریز</button>
-          </form>
-        </details>
+        <a class="btn btn-fp btn-sm" href="?period={{ week.start|date:'Y-m-d' }}#weekly-payment">ثبت / تطبیق پرداخت هفته</a>
+        <small class="d-block mt-1">موعد {{ week.due_date|jalali }}</small>
         {% elif week.finished %}بدون مبلغ قابل پرداخت
         {% else %}دوره جاری{% endif %}
       </td>
